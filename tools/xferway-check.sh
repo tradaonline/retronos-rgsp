@@ -13,7 +13,7 @@
 # The cable's address and name are the handheld's own (src/cableid.h), desk
 # mode's from its test serial: a Pixel 2 at 10.42.99.45, pixel2-4f2a.local
 # (tools/cableid-check.c holds the scheme). Over Wi-Fi the name is
-# zyperos.local, never the own one (src/mdns.h).
+# retronos.local, never the own one (src/mdns.h).
 # And Flash Drive's key (src/usbport.h, usbport_drive_key): Y "Flash Drive"
 # in the legend over the cable where the port offers it (--hare-drive-key),
 # under the loading bar, the way in and a stalled step's hint, before B
@@ -22,7 +22,7 @@
 set -u
 CABLE=10.42.99.45
 OWN=pixel2-4f2a.local
-WIFI=zyperos.local
+WIFI=retronos.local
 
 BIN=build-native/zyperos
 D=build-native/xferway-card

@@ -161,7 +161,7 @@ TG5050_RETROX ?= $(abspath $(CURDIR)/../../retrox)
 tg5050-image:
 	sh scripts/build-tg5050-image.sh out "$(TG5050_RETROX)"
 
-HOST ?= zyperos.local
+HOST ?= retronos.local
 tg5050-ota:
 	sh ../tools/tg5050-wifi-push.sh "$(HOST)" out/tg5050-ui-rootfs.squashfs
 

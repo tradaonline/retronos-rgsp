@@ -1489,7 +1489,7 @@ static void eh_poll(bool force)
 		s.ok[EH_WIFI] = g_eh_shot & (1 << EH_WIFI);
 		s.shared_port = !(g_eh_shot & 4);
 		s.builtin_wifi = !s.shared_port;
-		snprintf(s.cable_addr, sizeof s.cable_addr, "%s", s.shared_port ? "zyperos.local" : plat_cable_addr());
+		snprintf(s.cable_addr, sizeof s.cable_addr, "%s", s.shared_port ? "retronos.local" : plat_cable_addr());
 		s.drive = s.shared_port;
 	} else {
 		/* One port for the computer and the Wi-Fi adapter (the Pixel 2's,
@@ -1504,7 +1504,7 @@ static void eh_poll(bool force)
 		/* The Pixel 2 answers zyperos.local on the cable (mdns.h), a name
 		 * to type where its address is numbers to copy */
 		snprintf(s.cable_addr, sizeof s.cable_addr, "%s",
-		         s.shared_port && last_addr[0] ? "zyperos.local" : last_addr);
+		         s.shared_port && last_addr[0] ? "retronos.local" : last_addr);
 		s.drive = usb_drive_offered();
 		/* Wi-Fi File Transfer shows its address on a network, or makes its
 		 * own where it can (xfer_wants_hotspot): only the first needs

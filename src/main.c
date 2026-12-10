@@ -7728,7 +7728,7 @@ int main(int argc, char *argv[])
 			v->qr = qr;
 			v->url = P2_HOTSPOT_ADDR "/play";
 			if (!strcmp(kind, "connected"))      { v->st = P2_CONNECTED; v->guests = 1; }
-			else if (!strcmp(kind, "cable"))     { v->link = P2_CABLE; v->url = "zyperos.local/play"; }
+			else if (!strcmp(kind, "cable"))     { v->link = P2_CABLE; v->url = "retronos.local/play"; }
 			else if (!strcmp(kind, "off"))       v->st = P2_OFF;
 			else if (!strcmp(kind, "off-cable")) { v->st = P2_OFF; v->link = P2_CABLE; }
 			else if (!strcmp(kind, "none"))      { v->st = P2_OFF; v->link = P2_NO_LINK; }
@@ -7738,7 +7738,7 @@ int main(int argc, char *argv[])
 			else if (!strcmp(kind, "closing-cable")) {
 				v->closing = true;
 				v->link = P2_CABLE;
-				v->url = "zyperos.local/play";
+				v->url = "retronos.local/play";
 			}
 			/* On the Wi-Fi network the handheld has joined: its code with
 			 * the PIN, before A, once a phone is in, coming back from the

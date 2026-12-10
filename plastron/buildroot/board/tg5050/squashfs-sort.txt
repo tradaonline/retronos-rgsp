@@ -30,5 +30,4 @@ usr/share/retronos/ZyperOS/diatom 32744
 usr/share/retronos/ZyperOS/systems.cfg 32743
 usr/share/retronos/ZyperOS/menu.ttf 32742
 usr/share/retronos/ZyperOS/title.ttf 32741
-usr/share/retronos/ZyperOS/zyper.png 32740
 usr/share/retronos/ZyperOS/singles.png 32739

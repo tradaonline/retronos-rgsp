@@ -142,7 +142,7 @@ make check-rumble check-sidelights check-config
 - **On the handheld:** enable Wi-Fi and open **MENU → System Update** (checks `https://github.com/tradaonline/retronos/releases/latest/download/retronos-tg5050-update.txt` by default; place a custom URL in `.userdata/tg5050/update/source` for local LAN testing).
 - **Direct push from PC during development:**
   ```sh
-  make -C plastron tg5050-ota HOST=zyperos.local
+  make -C plastron tg5050-ota HOST=retronos.local
   ```
 - **Manual staging:** copy `tg5050-ui-rootfs.squashfs` to `RETRONOS/.dev/root-update.squashfs` and reboot. `p4 /init` verifies the `hsqs` magic, flashes `p5` atomically (amber LED for ~12–15 s), logs to `BOOTP4.LOG`, and boots the updated OS without touching ROMs or saves.
 

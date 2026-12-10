@@ -479,7 +479,7 @@ static bool name_ok(const char *s)
  * without the port */
 static bool host_ours(const char *host)
 {
-	return captive_host_is(host, g_addr) || captive_host_is(host, "zyperos.local");
+	return captive_host_is(host, g_addr) || captive_host_is(host, "retronos.local");
 }
 
 static void redirect(httpd_req *r, const char *to)
@@ -523,7 +523,7 @@ static void upgrade(httpd_req *r)
 	 * a site in another tab could open ws://zyperos.local/p2ws and take
 	 * player 2 or watch the game. Every browser sends Origin, so none is
 	 * not a browser on the page either. (Plan 2's HTTPS origin joins these.) */
-	if (!origin || !(origin_is(origin, g_addr) || origin_is(origin, "zyperos.local"))) {
+	if (!origin || !(origin_is(origin, g_addr) || origin_is(origin, "retronos.local"))) {
 		httpd_reply_status(r, 403, "only the play page may open this");
 		return;
 	}

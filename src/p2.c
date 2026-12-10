@@ -623,7 +623,7 @@ const char *p2_join_url(void)
 
 	switch (p2_link_on()) {
 	case P2_HOTSPOT: return "http://" P2_HOTSPOT_ADDR "/play/";
-	case P2_CABLE:   return "http://zyperos.local/play/";
+	case P2_CABLE:   return "http://retronos.local/play/";
 	case P2_NETWORK:
 		if (g.joining || !g.addr[0]) return "";
 		snprintf(url, sizeof url, "http://%s/play/", g.addr);

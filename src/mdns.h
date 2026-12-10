@@ -67,8 +67,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define MDNS_BASE      "zyperos"
-#define MDNS_HOST_MAX  32       /* "zyperos-99" and room to spare */
+#define MDNS_BASE      "retronos"
+#define MDNS_HOST_MAX  32       /* "retronos-99" and room to spare */
 #define MDNS_PORT      5353
 #define MDNS_TTL       120      /* seconds, RFC 6762's for an A record */
 #define MDNS_LEGACY_TTL 10      /* to a one-shot resolver (6.7) */
