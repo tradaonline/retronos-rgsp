@@ -90,6 +90,10 @@ for data_dev in /dev/mmcblk0p6 /dev/mmcblk0p1; do
 \t\tif [ -f "$UPD" ] && [ -f /mnt/p1/RETROLOG.ID ]; then
 \t\t\tread -r id < /mnt/p1/RETROLOG.ID 2>/dev/null || id=""
 \t\t\tif [ "$id" = "RETRONOS-RGSP-PLASTRON-BASE-1" ] || [ "$id" = "RETRONOS-RGSP" ]; then
+\t\t\t\t# A picture that says so on the panel: the check and the write
+\t\t\t\t# take minutes, and the screen otherwise holds the last frame
+\t\t\t\t# of the system before, which looks like a hang (2026-12-10)
+\t\t\t\t[ -c /dev/fb0 ] && [ -f /updating.fb ] && cat /updating.fb > /dev/fb0 2>/dev/null
 \t\t\t\twant=""
 \t\t\t\t[ -f "$UPD.sha256" ] && read -r want _ < "$UPD.sha256"
 \t\t\t\tsize=$(wc -c < "$UPD")
@@ -184,6 +188,39 @@ def cpio_entry(ino: int, name: str, mode: int, data: bytes = b'', rdev: tuple[in
     return bytes(out)
 
 
+UPDATING_FONT = Path(__file__).resolve().parent.parent / 'res' / 'fonts' / 'menu.ttf'
+
+
+def updating_fb(w: int = 720, h: int = 480) -> bytes:
+    """The OTA write's picture, as /dev/fb0 takes it (720x480, 32-bit BGRA,
+    stride 2880: rgsp.c's fb): a dark ground and two lines in Vietnamese and
+    English. Raw, so the initramfs needs nothing but cat; gzip takes it to a
+    few KiB in the initrd."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    img = Image.new('RGB', (w, h), (18, 18, 24))
+    d = ImageDraw.Draw(img)
+    big = ImageFont.truetype(str(UPDATING_FONT), 34)
+    small = ImageFont.truetype(str(UPDATING_FONT), 24)
+    lines = [
+        ('Đang cập nhật hệ thống', big, (240, 240, 240)),
+        ('Không tắt máy', small, (200, 200, 200)),
+        ('', small, (0, 0, 0)),
+        ('Updating the system', big, (240, 240, 240)),
+        ('Do not turn off', small, (200, 200, 200)),
+    ]
+    heights = [f.getbbox('Ay')[3] + 14 for _, f, _ in lines]
+    y = (h - sum(heights)) // 2
+    for (text, font, col), lh in zip(lines, heights):
+        if text:
+            tw = d.textlength(text, font=font)
+            d.text(((w - tw) / 2, y), text, font=font, fill=col)
+        y += lh
+    r, g, b = img.split()
+    a = Image.new('L', (w, h), 255)
+    return Image.merge('RGBA', (b, g, r, a)).tobytes()
+
+
 def build_initrd_cpio_gz(rootfs: Path, work: Path) -> bytes:
     """Build deterministic busybox initramfs (.cpio.gz) from Stage-1 rootfs binaries."""
     sq_dir = work / 'sq-extract'
@@ -225,6 +262,7 @@ def build_initrd_cpio_gz(rootfs: Path, work: Path) -> bytes:
         add(f'bin/{app}', 0o120777, b'busybox')
     add('sbin/switch_root', 0o120777, b'../bin/busybox')
     add('init', 0o100755, INITRD_SCRIPT)
+    add('updating.fb', 0o100644, updating_fb())
 
     chunks.append(cpio_entry(0, 'TRAILER!!!', 0))
     raw_cpio = b''.join(chunks)
