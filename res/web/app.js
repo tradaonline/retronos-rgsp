@@ -2664,11 +2664,11 @@ $('sgdbdel').addEventListener('click', delSgdb);
  * a link for each downloads exactly those to the computer, and they are
  * dropped here, or chosen, to go to the handheld. An image with no release key takes
  * no update at all, and the page says so (/api/update's "on" and "why"). */
-const RELEASES = 'https://api.github.com/repos/tradaonline/retronos/releases/latest';
+const RELEASES = 'https://api.github.com/repos/tradaonline/retronos-rgsp/releases/latest';
 /* On the handheld's Test channel (/api/update's "channel", docs/updates.md
  * "Channels"), the release list too: its newest release candidate, as the
  * update program picks it, when newer than the latest release */
-const RELEASE_LIST = 'https://api.github.com/repos/tradaonline/retronos/releases?per_page=30';
+const RELEASE_LIST = 'https://api.github.com/repos/tradaonline/retronos-rgsp/releases?per_page=30';
 let upd = null;           /* the handheld: /api/update */
 let rel = null;           /* GitHub's newest: { version, notes, assets: name -> { size, url } } */
 let relWhy = '';          /* why there is none */

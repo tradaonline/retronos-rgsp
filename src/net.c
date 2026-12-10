@@ -123,7 +123,7 @@ static void cfg_protocols(FILE *f)
  * does not; the project's address is that way, and nobody's email is. The
  * other services are sent the same line, since one client should say one
  * thing about itself. */
-#define NET_UA "Retronos/" ZYPEROS_VERSION " ( https://github.com/tradaonline/retronos )"
+#define NET_UA "Retronos/" ZYPEROS_VERSION " ( https://github.com/tradaonline/retronos-rgsp )"
 
 /* One request header, written as curl's config wants it. A header is how
  * SteamGridDB takes its key, so this is a credential: it goes into the 0600

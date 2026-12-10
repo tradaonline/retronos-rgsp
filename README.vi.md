@@ -5,83 +5,52 @@
   </picture>
 </p>
 
-# Retronos — TrimUI Smart Pro S (TG5050) (Tiếng Việt)
+<h3 align="center">Firmware chơi game retro nhanh, nhẹ, dựa trên ZyperOS, port cho Anbernic RG SP (Allwinner H700).</h3>
 
-> [Read in English (README.md)](README.md)
-
-**Retronos** là bản hệ điều hành mã nguồn mở tùy biến dựa trên [ZyperOS](https://github.com/tarikbc/ZyperOS) (tác giả gốc Tarik Caramanico), được port và tối ưu riêng cho **TrimUI Smart Pro S (`TG5050`)**. Toàn bộ hệ điều hành chạy độc lập trên thẻ nhớ microSD, **không đụng chạm phân vùng eMMC gốc** (tháo thẻ nhớ là máy khởi động lại vào ROM gốc bình thường).
-
----
-
-## Tính năng quan trọng & Cải tiến nổi bật
-
-- **Khởi động cực nhanh (~5–6 giây)** với splash **Retronos**: tắt `slub_debug=UFPZ` & `earlycon` (`loglevel=1 quiet`) trong U-Boot `p2`, strip gọn `mali_kbase.ko`, sắp xếp khối SquashFS (`squashfs-sort`), ép xung `performance` + `rcu_expedited=1` trong lúc boot, và hoãn nạp Wi-Fi/Bluetooth/SSH sang ngay sau khung hình UI đầu tiên qua FIFO `/tmp/zyperos_ready`.
-- **Tối ưu RAM & Pin tối đa cho game**:
-  - Loại bỏ dịch vụ chạy nền không cần thiết; daemon phần cứng `tg5050-fand` viết bằng **C thuần (< 300 KiB RAM, 0 fork ở trạng thái nghỉ)**.
-  - **Lazy-load Wi-Fi/Bluetooth (`aic8800_*`)**: chỉ nạp driver khi bật mạng; tự động ngắt Wi-Fi & gỡ module sau 10 phút rảnh (khi không có SSH) để tiết kiệm pin.
-  - Tinh chỉnh VM page cache (`vfs_cache_pressure=50`, `swappiness=20`, `dirty_writeback_centisecs=1500`).
-- **Quick Controls Overlay (`HOME`) — mở mọi lúc kể cả đang chơi game**:
-  - 6 ô điều khiển nhanh: **Hiệu năng**, **Quạt tản nhiệt**, **Wi-Fi**, **Bluetooth**, **Đèn cần gạt**, **Rung phản hồi**.
-  - Bấm nhanh `A` trên **Wi-Fi / Bluetooth** để bật/tắt bất đồng bộ (không khựng UI); **giữ `A` (~0.65s)** để nhảy thẳng vào màn hình quét mạng / ghép đôi thiết bị.
-- **3 chế độ Hiệu năng thực tế + Smart Balanced + đồng bộ với công tắc vật lý `FN`**:
-  - **Êm ái (`quiet`)**: CPU `schedutil` giới hạn trần `1.032 / 1.200 GHz`, GPU `simple_ondemand` trần `400 MHz`.
-  - **Cân bằng (`balanced`)**: tự động nâng xung khi chạy hệ máy nặng 3D (PS1, PSP, Dreamcast, N64, Saturn, NAOMI, Atomiswave, 3DO, NDS) và giữ mát/tiết kiệm pin cho các hệ máy nhẹ 2D.
-  - **Hiệu năng cao (`performance` / gạt `FN`)**: CPU `performance` khóa tối đa `1.416 / 2.160 GHz`, GPU `performance` khóa `888 MHz`.
-- **Hỗ trợ Tiếng Việt đầy đủ (`vi`)**: toàn bộ giao diện máy, Quick Controls và trang Web File Transfer, font Lexend hiển thị đầy đủ dấu tiếng Việt.
-- **Hệ sinh thái game & giải trí hoàn chỉnh**:
-  - 35+ core giả lập với autosave/resume, 6 slot lưu, shader CRT/LCD/Sharp-Shimmerless, RetroAchievements.
-  - Trình phát nhạc/video **MP3 / MP4 (`mp4d`)** dùng ALSA `dmix` 48 kHz chia sẻ âm thanh mượt mà với tiếng bấm UI.
-  - **Web File Transfer** truyền ROM/BIOS/nhạc qua trình duyệt có mã PIN bảo vệ, và **cập nhật OTA qua Wi-Fi** không cần tháo thẻ.
+<p align="center">
+  <a href="README.md">English</a>
+</p>
 
 ---
 
-## Ưu điểm so với ROM gốc (Stock Firmware)
+**Retronos** là bản fork mã nguồn mở của **[ZyperOS](https://github.com/tarikbc/ZyperOS)** do **Tarik Caramanico** tạo ra. Repo này là bản port cho **Anbernic RG SP**, dùng chung launcher với [Retronos cho TrimUI Smart Pro S](https://github.com/tradaonline/retronos). Retronos chạy hoàn toàn từ thẻ microSD và không đụng tới firmware gốc của máy. Đây không phải bản phát hành chính thức của ZyperOS.
 
-| Hạng mục | ROM gốc (Stock) | Retronos (TG5050) |
-|---|---|---|
-| **Cài đặt & an toàn eMMC** | Cài trên eMMC nội bộ | Chạy 100% từ microSD, không động eMMC |
-| **Thời gian khởi động** | ~25–35 giây | **~5–6 giây**, boot splash Retronos đồng nhất |
-| **RAM trống khả dụng** | ~650 MB | **~807 MB / 960 MB** |
-| **Giao diện & trải nghiệm** | Cơ bản, ít tùy biến | UI 60fps hiện đại (Light/Dark, 10 màu nhấn, box art + video preview, Quick Controls `HOME`) |
-| **Ngôn ngữ Tiếng Việt** | Không có / thiếu dấu | **Tiếng Việt 100%** |
-| **Quản lý RAM & Pin** | Nhiều tiến trình nền | Daemon C < 300 KiB RAM, lazy-load & auto-idle `aic8800` |
-| **Kiểm soát Hiệu năng & Quạt** | Hạn chế | 3 mức xung CPU/GPU thật + 6 mức quạt PWM (`Tự động` / `0..4`) + `FN` |
-| **Chép game & Cập nhật OS** | Tháo thẻ nhớ | Web File Transfer + **OTA Wi-Fi** trực tiếp vào phân vùng `p5` |
+## Tình trạng trên RG SP
 
----
+| Phần | Tình trạng |
+|---|---|
+| Khởi động, logo `RETRONOS` | Chạy |
+| Màn hình 720×480, GPU Mali-G31 (GLES2, vsync) | Chạy |
+| Nút bấm, rung | Chạy |
+| Wi-Fi (RTL8821CS) | Chạy |
+| Phân vùng `RETRONOS` tự mở rộng hết thẻ | Chạy |
+| Âm thanh, chạy game | Đang thử |
+| Bluetooth, HDMI, ngủ | Chưa thử |
 
-## Cài đặt lần đầu lên thẻ microSD
+Chỉ những gì đã thấy chạy trên máy thật mới được ghi là "Chạy".
 
-File image: `plastron/out/retronos-tg5050.img.xz` (kiểm tra SHA-256 trong `plastron/out/SHA256SUMS`).
+## Cài đặt
 
-- **Windows / macOS / Linux**: dùng **BalenaEtcher**, **Rufus**, hoặc **Raspberry Pi Imager** — chọn file `.img.xz` và ghi ra thẻ (tối thiểu 8 GB).
-- **Linux CLI**:
-  ```bash
-  xzcat plastron/out/retronos-tg5050.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
-  ```
+1. Ghi `retronos-rgsp-ui.img` vào thẻ microSD (từ 8 GB) bằng BalenaEtcher, Rufus, Raspberry Pi Imager, hoặc trên Linux:
+   ```sh
+   sudo dd if=retronos-rgsp-ui.img of=/dev/sdX bs=4M status=progress conv=fsync
+   ```
+2. Cắm thẻ vào RG SP và bật máy. Các thư mục `Roms/`, `Bios/`, `Saves/`, `Music/` được tạo trên phân vùng `RETRONOS`.
 
-### Bố cục 5 phân vùng GPT của thẻ nhớ
-| Phân vùng | Dung lượng | Định dạng | Chức năng |
-|---|---|---|---|
-| `p1` | 5 GiB | FAT32 (`RETRONOS`) | `RETROLOG.ID`, `bootlogo.bmp`, ROMs, BIOS, Saves, Music, `.userdata/`, `.dev/` |
-| `p2` | 16 MiB | Raw | Biến môi trường U-Boot |
-| `p3` | 96 MiB | Android boot.img | Linux Kernel 5.15.147 + DTB |
-| `p4` | 8 MiB | ext4 | `init` giai đoạn 1 (khôi phục độ sáng sớm + tự động nạp OTA vào `p5`) |
-| `p5` | 512 MiB | SquashFS (LZ4) | Rootfs Retronos (`tg5050-ui-rootfs.squashfs`) |
+Truyền file qua Wi-Fi: mở **File Transfer** trên máy rồi vào `http://retronosflip.local` trên trình duyệt.
 
----
+## Build và cập nhật qua Wi-Fi
 
-## Build & Cập nhật OTA
-
-```bash
-make -C plastron tg5050-ui       # out/tg5050-ui-rootfs.squashfs
-make -C plastron tg5050-image    # đóng gói retronos-tg5050.img.xz + retronos-tg5050-update.txt + SHA256SUMS
+```sh
+make -C plastron rgsp-ui DEV=1   # plastron/out/rgsp-ui-rootfs.squashfs
+make -C plastron rgsp-stage2     # plastron/out/retronos-rgsp-ui.img
+make -C plastron rgsp-ota HOST=retronosflip.local   # hoặc HOST=<IP của máy>
 ```
 
-- **OTA qua Wi-Fi trực tiếp trên máy**: bật Wi-Fi → **MENU → Cập nhật hệ thống** (mặc định kiểm tra manifest từ GitHub Releases `tradaonline/retronos`; hoặc trỏ sang URL riêng qua `.userdata/tg5050/update/source`).
-- **Đẩy nhanh qua Wi-Fi từ PC**: `make -C plastron tg5050-ota HOST=retronos.local`.
+Bản build dev chỉ cho đăng nhập SSH bằng key: key trong `plastron/local/authorized_keys` (không đưa lên git) và các file `*.pub` trong thư mục `Developer/` trên thẻ. Bản cập nhật qua Wi-Fi được kiểm tra SHA-256 ở cả hai đầu, initramfs kiểm tra lại trước khi ghi `p5` và đọc lại sau khi ghi, kết quả nằm trong `.dev/root-update.log`. Thay đổi ở initramfs (`p4`) chỉ có hiệu lực khi ghi lại toàn bộ thẻ.
 
----
+Chi tiết phân vùng, credits và giấy phép: xem [README.md](README.md).
 
-## Giấy phép (License)
-Retronos được phát hành theo [GNU General Public License v3.0](LICENSE) kèm [NOTICE](NOTICE) và [TRADEMARK.md](TRADEMARK.md), phát triển dựa trên mã nguồn mở ZyperOS của Tarik Caramanico.
+## Giấy phép và nhãn hiệu
+
+Mã nguồn theo **[GPL-3.0](LICENSE)**, kèm [NOTICE](NOTICE) giữ bản quyền gốc và điều khoản mục 7. Theo [TRADEMARK.md](TRADEMARK.md), tên **ZyperOS**, chú chó **Zyper** cùng hình ảnh và logo của ZyperOS thuộc về Tarik Caramanico và không được dùng trong Retronos.

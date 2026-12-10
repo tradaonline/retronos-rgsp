@@ -160,10 +160,10 @@ static int handheld_rows(about_view *v, menu_row *out, int room_rows, const char
  * **text-soft** filled to the column, and at the tile's foot the code's name
  * in **meta** **text** over its address in **meta** **text-soft**, to type.
  * The panel is as tall on both pages: the taller of the two. */
-#define SUPPORT_DISCORD_QR   "https://github.com/tradaonline/retronos"
-#define SUPPORT_DISCORD      "github.com/tradaonline/retronos"
-#define SUPPORT_TIP_QR       "https://github.com/tradaonline/retronos/issues"
-#define SUPPORT_TIP          "github.com/tradaonline/retronos/issues"
+#define SUPPORT_DISCORD_QR   "https://github.com/tradaonline/retronos-rgsp"
+#define SUPPORT_DISCORD      "github.com/tradaonline/retronos-rgsp"
+#define SUPPORT_TIP_QR       "https://github.com/tradaonline/retronos-rgsp/issues"
+#define SUPPORT_TIP          "github.com/tradaonline/retronos-rgsp/issues"
 #define SUPPORT_LINES        10
 #define SUPPORT_GAP          (4 * DS_GRID)   /* the tile to its column */
 #define SUPPORT_NAME_GAP     DS_SECTION      /* the words to the name, at least */

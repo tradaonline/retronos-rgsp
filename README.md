@@ -5,146 +5,113 @@
   </picture>
 </p>
 
-<h3 align="center">A fast, lightweight retro gaming firmware based on ZyperOS, ported and tuned for the TrimUI Smart Pro S (TG5050).</h3>
+<h3 align="center">A fast, lightweight retro gaming firmware based on ZyperOS, ported to the Anbernic RG SP (Allwinner H700).</h3>
 
 <p align="center">
-  <b>Boots to the UI in ~5–6 seconds from microSD. Leaves stock internal storage untouched.</b><br>
-  Forty-five systems with box art, PortMaster ports, RetroAchievements, music &amp; video playback, smart power/fan control, and Wi-Fi OTA updates. Free and open source under GPL-3.0.
+  <b>Runs entirely from the microSD card. The handheld's stock firmware is left as it is.</b><br>
+  Box art, Favorites and Recents, a browser-based file transfer, and Wi-Fi system updates. Free and open source under GPL-3.0.
 </p>
 
 <p align="center">
-  <a href="https://github.com/tradaonline/retronos/releases/latest"><b>Releases</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/tradaonline/retronos-rgsp/releases/latest"><b>Releases</b></a> &nbsp;·&nbsp;
   <a href="#features">Features</a> &nbsp;·&nbsp;
-  <a href="#supported-systems">Systems</a> &nbsp;·&nbsp;
-  <a href="#retronos-enhancements--tg5050-port">TG5050 Enhancements</a> &nbsp;·&nbsp;
-  <a href="#install--build-tg5050">Install &amp; Build</a> &nbsp;·&nbsp;
+  <a href="#rg-sp-port-status">RG SP status</a> &nbsp;·&nbsp;
+  <a href="#install--build-rg-sp">Install &amp; Build</a> &nbsp;·&nbsp;
   <a href="README.vi.md">Tiếng Việt</a>
 </p>
 
 ---
 
-**Retronos** is an open-source fork of **[ZyperOS](https://github.com/tarikbc/ZyperOS)** (originally created by **Tarik Caramanico**), maintained here to support and optimize the **TrimUI Smart Pro S (`TG5050`)**. It runs 100% from a microSD card and never writes to the handheld's internal eMMC: remove the card and the device boots its stock firmware normally.
+**Retronos** is an open-source fork of **[ZyperOS](https://github.com/tarikbc/ZyperOS)**, created by **Tarik Caramanico**. This repository is the port to the **Anbernic RG SP**. It shares its launcher with [Retronos for the TrimUI Smart Pro S](https://github.com/tradaonline/retronos) and adds its own board support: a Plastron (Buildroot) system for the H700, an SDL2 video driver for the Mali fbdev, and the RG SP device profile.
+
+Retronos is not an official ZyperOS release, and the ZyperOS name and artwork are not used in it (see [License & Trademarks](#license--trademarks)).
 
 ## Features
 
 Inherited from the ZyperOS base (see [the guide](docs/guide.md) for general usage):
 
-- **Forty-five systems,** from Atari 2600 and SG-1000 to PlayStation, PSP, Dreamcast, Saturn, Arcade, MAME, Doom, ScummVM, PICO-8, and OpenBOR ([the list](#supported-systems)).
-- **Ports:** one-press [PortMaster](https://portmaster.games) setup and in-game menu integration over ports.
-- **Bring your own PICO-8:** drop your official Raspberry Pi PICO-8 files onto the card for native carts and Splore; without it, FAKE-08 runs carts automatically.
-- **Nintendo DS:** [DSperate](https://github.com/beebono/DSperate) with multiple screen layouts, d-pad stylus, and per-game language selection.
-- **Zipped ROMs:** supports Stored, Deflate, and LZMA archives directly.
-- **Pixel-art home:** Spotlight, Gallery, and Grid home styles with Favorites, Recents (including last played timestamps & screenshots), Collections, Search Games, and Random Game.
-- **9 languages:** English, Chinese (Simplified), Spanish, Portuguese (Brazil), French, German, Japanese, Italian, and **Vietnamese** (`vi`, 2,189 translated strings), configurable on first start or in **MENU > Language**.
-- **Display & shaders:** Light and Dark themes with 10 accent colors, Night Mode, screen color/gamma calibration, Sharp-Shimmerless, CRT, Scanlines, and LCD Grid shaders, plus handheld borders.
-- **Built-in Scraper & Downloads:** fetches covers, video snaps, cheats, and RetroAchievements directly on-device from libretro, ScreenScraper, and SteamGridDB, with offline-queued RetroAchievements support.
-- **Wi-Fi File Transfer & Media Player:** manage ROMs, BIOS, music, and saves from any browser behind a 4-digit PIN, plus an MP3/MP4 (`mp4d`) player with background playback and a 5-band equalizer.
-- **Autosave, save slots & hotkeys:** six save slots, quick save/load, per-game/per-system button remapping, core options, cheats, rumble, and screenshots (`MENU + L1`).
+- **Pixel-art home:** Spotlight, Gallery and Grid home styles with Favorites, Recents, Collections, Search Games and Random Game.
+- **Forty-six system shelves,** from Atari 2600 and SG-1000 to PlayStation, PSP, Dreamcast, Arcade, MAME, Doom, ScummVM, PICO-8 and OpenBOR. Which of them run well on the H700 is still being measured (see below).
+- **Zipped ROMs:** Stored, Deflate and LZMA archives are read directly.
+- **9 languages:** English, Chinese (Simplified), Spanish, Portuguese (Brazil), French, German, Japanese, Italian and Vietnamese, chosen on first start or in **MENU > Language**.
+- **Display:** Light and Dark themes with accent colors, Night Mode, and the Sharp-Shimmerless, CRT, Scanlines and LCD Grid shaders.
+- **Scraper & downloads:** covers, video snaps, cheats and RetroAchievements fetched on the device from libretro, ScreenScraper and SteamGridDB.
+- **Wi-Fi File Transfer:** manage ROMs, BIOS, music and saves from any browser at `http://retronosflip.local`, behind a 4-digit PIN.
+- **Saves & hotkeys:** autosave, six save slots, per-game and per-system button remapping, core options and cheats.
 
-## Supported systems
-
-| | |
-|---|---|
-| **Nintendo** | NES, SNES, Nintendo 64, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Virtual Boy, Pokémon Mini, Game & Watch |
-| **Sega** | SG-1000, Master System, Genesis, Game Gear, Sega CD, 32X, Saturn, Dreamcast |
-| **Sony** | PlayStation, PSP |
-| **Atari** | Atari 2600, Atari 5200, Atari 7800, Atari Lynx |
-| **Others** | TurboGrafx-16 and CD, Neo Geo, Neo Geo CD, Neo Geo Pocket and Color, WonderSwan and Color, ColecoVision, Vectrex, MSX2, 3DO |
-| **Arcade and more** | Arcade, MAME, NAOMI, Atomiswave, Doom, ScummVM, PICO-8, TIC-80, OpenBOR, J2ME, and PortMaster's ports |
-
-Place games under `Roms/<system>/` (both ZyperOS and EmulationStation folder names such as `nds`, `gba`, `psx`, and `megadrive` work out of the box) and BIOS files loose in `Bios/`.
+Place games under `Roms/<system>/` (ZyperOS and EmulationStation folder names such as `gba`, `snes`, `psx` and `megadrive` both work) and BIOS files loose in `Bios/`.
 
 ---
 
-## Retronos Enhancements & TG5050 Port
+## RG SP port status
 
-These additions and optimizations are implemented specifically for the **TrimUI Smart Pro S (`TG5050` — Allwinner A523/T527 + Mali-G57 MC1)**:
+Hardware: Allwinner **H700** (4× Cortex-A53), **Mali-G31 MP2**, **720×480** panel, Realtek **RTL8821CS** Wi-Fi/Bluetooth, sunxi audio codec, AXP2202 power, rumble motor. The stock Anbernic Linux **4.9.170** kernel and device tree are kept, unchanged.
 
-### Highlights
-
-- **~5–6s cold boot:** trimmed U-Boot `p2` bootargs (`loglevel=1 quiet`, disabling `slub_debug=UFPZ` & `earlycon`), DWARF-stripped `mali_kbase.ko` (30 MB → 1.1 MB), block-sorted SquashFS (`squashfs-sort`), boot-time `performance` clocks + `rcu_expedited=1`, seamless `RETRONOS` U-Boot `bootlogo.bmp` → DRM `splash` handoff, and deferred Wi-Fi/BT/SSH initialization after the first UI frame via `/tmp/zyperos_ready`.
-- **~807 MB free RAM & zero-fork hardware daemon:** native C `tg5050-fand` daemon (`< 300 KiB` RSS, zero steady-state forks), lazy-loaded `aic8800_*` Wi-Fi/Bluetooth kernel modules with 10-minute idle auto-unmount when SSH is inactive, and tuned VM cache settings.
-- **Quick Controls Overlay (`HOME` button — works anywhere, even in-game):** 6-tile instant overlay for **Performance**, **Fan Speed**, **Wi-Fi**, **Bluetooth**, **Stick LEDs**, and **Rumble**. Press `A` to toggle radios asynchronously; hold `A` (`~0.65s`) on Wi-Fi or Bluetooth to jump straight to network scan / pairing.
-- **3 real hardware power profiles + Smart Balanced + physical `FN` lock:**
-  - **Quiet:** CPU `schedutil` capped at `1.032 / 1.200 GHz`, GPU `simple_ondemand` capped at `400 MHz`.
-  - **Balanced (Smart):** automatically boosts to full clocks for 3D systems (PS1, PSP, Dreamcast, N64, Saturn, NAOMI, Atomiswave, 3DO, NDS) while keeping 2D consoles cool and efficient.
-  - **Performance (or `FN` switch ON):** locks CPU (`1.416 / 2.160 GHz`) and Mali-G57 GPU (`888 MHz`). When `FN` locks Performance or Mute, manual UI overrides explain why and stay synchronized.
-- **Full Vietnamese localization (`vi`):** 2,189 strings across the launcher UI, Quick Controls overlay, and Web File Transfer with full diacritic support in Lexend.
-- **Shared ALSA `dmix` audio & Bluetooth audio:** 48 kHz `dmix` mixing across UI sounds, `mp4d`, and emulators plus seamless speaker / 3.5 mm / Bluetooth switching (`bt-alsa`).
-- **Native Wi-Fi OTA updater (`zyperos-update`):** downloads SquashFS `p5` and optional `p4` updates directly on-device, verifies `hsqs`/`ext4` headers and SHA-256 checksums, stages atomically to `.dev/`, and flashes safely on reboot with orange LED feedback and logging to `BOOTP4.LOG`.
-
-### Comparison with Stock TG5050 Firmware
-
-| Item | Stock Firmware | Retronos (TG5050) |
+| Subsystem | Status | How it is driven |
 |---|---|---|
-| **Install & eMMC safety** | Modifies internal eMMC | Runs 100% from microSD, eMMC untouched |
-| **Cold boot time** | ~25–35 s | **~5–6 s** with unified Retronos boot splash |
-| **Available free RAM** | ~650 MB | **~807 MB / 960 MB** |
-| **Launcher & UX** | Basic stock frontend | 60 fps UI (Light/Dark, box art + video, in-game `HOME` overlay) |
-| **Vietnamese UI** | Partial / broken accents | **100% complete (`vi`)** |
-| **Power & thermal control** | Limited | Real CPU/GPU scaling, Smart Balanced, 6-level PWM fan, `FN` sync |
-| **Transfers & updates** | Card removal required | Browser File Transfer + **Wi-Fi OTA** to `p5` |
+| **Boot** | Working | Stock boot0/U-Boot; a small busybox initramfs in `p4` mounts the `p5` SquashFS. `RETRONOS` boot logo from `p2`. |
+| **Display & GPU** | Working | SDL2 `malifb` driver + OpenGL ES 2 on Mali-G31 (fbdev, vsync); the 1152×768 canvas is scaled onto 720×480. |
+| **Controls & rumble** | Working | evdev (`ANBERNIC-keys`, d-pad from `ABS_HAT0X/Y`) with `EV_FF` rumble. |
+| **Wi-Fi** | Working | RTL8821CS (`8821cs`) with `wpa_supplicant`; joins saved networks at boot. |
+| **SD card storage** | Working | `p6` grows to fill the card on first boot. |
+| **Audio** | In test | sunxi `audiocodec` (speaker + `lineout volume`, headphone sense on `extcon0`). |
+| **Games** | In test | libretro cores under Diatom; per-system performance not yet measured. |
+| **Bluetooth, HDMI, sleep** | Not yet tested | — |
 
-### TG5050 Hardware Support
-
-| Subsystem | Support Details |
-|---|---|
-| **SoC & GPU** | Allwinner A523/T527 (4× A55 `1.416 GHz` + 4× A55 `2.160 GHz`) + Mali-G57 MC1 (`888 MHz`, KMSDRM/GBM/EGL/GLES2) |
-| **Display & Backlight** | 1280×720 IPS 60 Hz VSync; early brightness restore in `p4 /init`; screen lock via `MENU + L2` |
-| **Active Cooling Fan** | PWM `/sys/class/hwmon/hwmon0/pwm1` curve across `thermal_zone0..2` or manual levels `0..4` |
-| **Wi-Fi 6 & Bluetooth 5.4** | AIC8800 (`aic8800_bsp` / `aic8800_fdrv` / BlueSleep LPM) with rfkill & BT game audio |
-| **Audio** | Stereo speakers, 3.5 mm jack auto-switch, Bluetooth audio, 48 kHz ALSA `dmix` + 5-band EQ |
-| **Rumble** | `pwm-vibrator` (`/dev/input/event1`) in-game & Quick Controls haptic feedback |
-| **Stick RGB LEDs** | Kernel `/sys/class/led_anim/` driver synced with accent theme and instant on/off toggle |
-| **Physical `FN` Switch** | `GPIO 363` (active-LOW): **Mute / High Performance / Wi-Fi Off / Disabled** with OSD notifications |
-| **Controls** | D-Pad, dual calibrated analog sticks, `A/B/X/Y`, `L1/L2/R1/R2`, `SELECT`, `START`, `MENU`, `HOME`, `VOL+/-`, `POWER` |
+Only what has been seen working on the device is marked as working.
 
 ---
 
-## Install & Build (TG5050)
+## Install & Build (RG SP)
 
 ### 1. First-time microSD install
 
-1. Download `retronos-tg5050.img.xz` from **[Releases](https://github.com/tradaonline/retronos/releases/latest)** (or build it locally to `plastron/out/retronos-tg5050.img.xz`) and verify against `SHA256SUMS`.
-2. Flash directly to a microSD card (>= 8 GB) using **BalenaEtcher**, **Rufus**, **Raspberry Pi Imager**, or Linux CLI:
+1. Flash `retronos-rgsp-ui.img` to a microSD card (8 GB or more) with **BalenaEtcher**, **Rufus**, **Raspberry Pi Imager**, or on Linux:
    ```sh
-   xzcat retronos-tg5050.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
+   sudo dd if=retronos-rgsp-ui.img of=/dev/sdX bs=4M status=progress conv=fsync
    ```
-3. Boot the TrimUI Smart Pro S from the card. Folders (`Roms/`, `Bios/`, `Saves/`, `Music/`, `.userdata/tg5050/`) are initialized automatically.
+2. Boot the RG SP from the card. `Roms/`, `Bios/`, `Saves/`, `Music/` and `.userdata/rgsp/` are created on the `RETRONOS` partition.
 
-#### GPT 5-partition layout
+#### GPT 6-partition layout
+
 | Partition | Size | Format | Role |
 |---|---|---|---|
-| `p1` | 5 GiB | FAT32 (`RETRONOS`) | `RETROLOG.ID`, `bootlogo.bmp`, ROMs, BIOS, Saves, Music, `.userdata/`, `.dev/` |
-| `p2` | 16 MiB | Raw | U-Boot environment |
-| `p3` | 96 MiB | Android boot.img | Linux 5.15.147 kernel + DTB |
-| `p4` | 8 MiB | ext4 | Stage-1 `/init` (early backlight restore + atomic OTA flasher) |
-| `p5` | 512 MiB | SquashFS (LZ4) | Read-only Retronos rootfs (`tg5050-ui-rootfs.squashfs`) |
+| boot area | 36 MiB | Raw | Stock boot0 and U-Boot package, copied verbatim |
+| `p1` | 1 MiB | Raw | Reserved (`special`) |
+| `p2` | 32 MiB | FAT32 (`VOLUMN`) | `bootlogo.bmp` (720×480) |
+| `p3` | 16 MiB | Raw | Stock U-Boot environment, unchanged |
+| `p4` | 64 MiB | Android boot image v2 | Stock 4.9.170 kernel and DTB + Retronos initramfs (mounts `p5`, applies system updates) |
+| `p5` | 512 MiB | SquashFS (LZ4) | Read-only Retronos system (`rgsp-ui-rootfs.squashfs`) |
+| `p6` | rest of card | FAT32 (`RETRONOS`) | `RETROLOG.ID`, ROMs, BIOS, saves, music, `.userdata/`, `.dev/`, `Developer/` |
 
 ### 2. Building from source
 
-Requires Docker on Linux and the vendor BSP/blobs directory (`../retrox/tg5050-blobs`):
+Requires Docker on Linux. The image keeps Anbernic's boot chain, kernel and Mali user-space driver, which are not in this repository: they are read from a dump of your own stock card (`../reference/`) and from `../rgsp-blobs/` (`libmali`).
 
 ```sh
-make -C plastron tg5050-ui       # builds plastron/out/tg5050-ui-rootfs.squashfs
-make -C plastron tg5050-image    # packs retronos-tg5050.img.xz + OTA manifests + SHA256SUMS
+make -C plastron rgsp-ui DEV=1   # plastron/out/rgsp-ui-rootfs.squashfs
+make -C plastron rgsp-stage2     # plastron/out/retronos-rgsp-ui.img
 ```
+
+A development build (`DEV=1`, or any build without `PLASTRON_RELEASE=1`) starts SSH at boot, with **keys only**. It accepts the keys in `plastron/local/authorized_keys` (git-ignored, baked into the image) and any `*.pub` file in the card's `Developer/` folder.
 
 Host checks:
 
 ```sh
-python3 tools/i18n.py
-make check-rumble check-sidelights check-config
+make check-mdns check-devices
 ```
 
-### 3. Updating via Wi-Fi OTA
+### 3. Updating over Wi-Fi
 
-- **On the handheld:** enable Wi-Fi and open **MENU → System Update** (checks `https://github.com/tradaonline/retronos/releases/latest/download/retronos-tg5050-update.txt` by default; place a custom URL in `.userdata/tg5050/update/source` for local LAN testing).
-- **Direct push from PC during development:**
-  ```sh
-  make -C plastron tg5050-ota HOST=retronos.local
-  ```
-- **Manual staging:** copy `tg5050-ui-rootfs.squashfs` to `RETRONOS/.dev/root-update.squashfs` and reboot. `p4 /init` verifies the `hsqs` magic, flashes `p5` atomically (amber LED for ~12–15 s), logs to `BOOTP4.LOG`, and boots the updated OS without touching ROMs or saves.
+From a computer on the same network, with a development image and your key on the handheld:
+
+```sh
+make -C plastron rgsp-ota HOST=retronosflip.local   # or HOST=<the RG SP's IP>
+```
+
+`tools/rgsp-wifi-push.sh` checks the SquashFS header and size, uploads to `.dev/root-update.squashfs.part`, compares SHA-256 on both ends, writes `.dev/root-update.squashfs.sha256`, moves the file into place and reboots. Nothing is written to a partition over the network. At the next boot the initramfs checks the file and its SHA-256 again, writes `p5`, reads `p5` back against the same SHA-256, and records the result in `.dev/root-update.log`. A file that fails the check is renamed `root-update.squashfs.bad` and `p5` is left as it was.
+
+The initramfs lives in `p4`, so changes to it (such as these checks) arrive only with a full reflash, not with a Wi-Fi update.
 
 ---
 
@@ -152,12 +119,13 @@ make check-rumble check-sidelights check-config
 
 Retronos is built on the work of the upstream ZyperOS author and community:
 
-- **Tarik Caramanico**, creator of **[ZyperOS](https://github.com/tarikbc/ZyperOS)**, which provides the core launcher, UI design system, scraping/downloads, Diatom integrations, and Plastron build infrastructure.
-- **Eric Reinsmidt**, for [TortOS](https://github.com/ericreinsmidt/TortOS), [TortOS Installer](https://github.com/ericreinsmidt/TortOS-Installer), [plastron](https://github.com/ericreinsmidt/plastron), and [Diatom](https://github.com/ericreinsmidt/diatom). His code retains his original notices ([LICENSES/](LICENSES/)).
-- **[ROCKNIX](https://github.com/ROCKNIX/distribution)**, **[PortMaster](https://portmaster.games)**, **[plorpOS](https://github.com/thwonp/plorpOS)**, **OpenBOR**, **libretro** core authors, **OpenGameArt** CC0 composers, **Lexend**, **zadpos**, and **Timothy Lottes** (see [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md)).
+- **Tarik Caramanico**, creator of **[ZyperOS](https://github.com/tarikbc/ZyperOS)**, which provides the launcher, UI design system, scraping and downloads, Diatom integration and the Plastron build infrastructure.
+- **Eric Reinsmidt**, for [TortOS](https://github.com/ericreinsmidt/TortOS), [TortOS Installer](https://github.com/ericreinsmidt/TortOS-Installer), [plastron](https://github.com/ericreinsmidt/plastron) and [Diatom](https://github.com/ericreinsmidt/diatom). His code keeps its original notices ([LICENSES/](LICENSES/)).
+- **[ROCKNIX](https://github.com/ROCKNIX/distribution)**, **[PortMaster](https://portmaster.games)**, **[plorpOS](https://github.com/thwonp/plorpOS)**, **OpenBOR**, the **libretro** core authors, **OpenGameArt** CC0 composers, **Lexend**, **zadpos** and **Timothy Lottes** (see [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md)).
+- **Anbernic**, whose stock boot chain, kernel and GPU driver the RG SP image runs on. They are not part of this repository.
 
 ## License & Trademarks
 
-- Source code is licensed under the **[GNU General Public License v3.0](LICENSE)** (`GPL-3.0-only`), with [NOTICE](NOTICE) preserving upstream copyright and section 7 terms.
-- [`diatom/`](diatom/) is under the Mozilla Public License 2.0 ([diatom/LICENSE](diatom/LICENSE)); [`plastron/`](plastron/) is under GNU GPL v3 ([plastron/LICENSE](plastron/LICENSE)); third-party assets and cores keep their respective licenses ([THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md)).
-- Per [TRADEMARK.md](TRADEMARK.md) and [NOTICE](NOTICE) section 7(e), the **ZyperOS** name, **Zyper** mascot/dog artwork, logos, and `zyperos.com` marks belong exclusively to Tarik Caramanico. **Retronos** is an independent community fork/port and is not an official ZyperOS release.
+- Source code is licensed under the **[GNU General Public License v3.0](LICENSE)** (`GPL-3.0-only`), with [NOTICE](NOTICE) preserving the upstream copyright and its section 7 terms.
+- [`diatom/`](diatom/) is under the Mozilla Public License 2.0 ([diatom/LICENSE](diatom/LICENSE)); [`plastron/`](plastron/) is under GNU GPL v3 ([plastron/LICENSE](plastron/LICENSE)); third-party assets and cores keep their own licenses ([THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md)).
+- Per [TRADEMARK.md](TRADEMARK.md) and [NOTICE](NOTICE) section 7(e), the **ZyperOS** name, the **Zyper** mascot and artwork, the ZyperOS logos and `zyperos.com` belong to Tarik Caramanico and are not used in Retronos builds. **Retronos** is an independent community fork, not an official ZyperOS release.
