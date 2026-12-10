@@ -507,6 +507,24 @@ static void lid_read(void)
 	if (!f) return;
 	if (fgets(buf, sizeof buf, f) && (buf[0] == '0' || buf[0] == '1')) plat_lid_set(buf[0] == '0');
 	fclose(f);
+	/* hallkey is set only by the driver's interrupt: a power-on with the
+	 * lid shut gives none, and it reads "1", open (dmesg: no
+	 * hall_switch_isr at boot, 2026-12-10). The PMIC's register 0xea read
+	 * 0x40 with the lid shut and 0x00 open on one unit; said beside
+	 * hallkey here, to see whether it holds at a power-on with the lid
+	 * shut before anything reads it. A diagnostic, not used. */
+	{
+		char line[64];
+		FILE *r = fopen("/sys/kernel/debug/regmap/5-0034/registers", "r");
+
+		while (r && fgets(line, sizeof line, r))
+			if (!strncmp(line, "ea:", 3)) {
+				line[strcspn(line, "\n")] = '\0';
+				fprintf(stderr, "lid: at start, hallkey %c, PMIC %s\n", buf[0] ? buf[0] : '?', line);
+				break;
+			}
+		if (r) fclose(r);
+	}
 }
 #endif
 
