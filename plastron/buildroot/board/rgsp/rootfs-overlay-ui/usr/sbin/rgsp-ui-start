@@ -6,7 +6,7 @@
 #   3. Auto-expand last partition (p6 Roms) to fill the SD card on first boot,
 #      then mount verified removable SD FAT32 (p6, or legacy p1) at /mnt/SDCARD
 #   4. Bind-mount /usr/share/retronos/ZyperOS -> /mnt/SDCARD/ZyperOS
-#   5. Initialize audiocodec mixer, start SSH (dev), Diatom + zyperos.elf
+#   5. Initialize audiocodec mixer, start Diatom + zyperos.elf
 
 # Avoid SDL2 evdev skipping /dev/input when kernel RTC starts at epoch 0
 touch -c -d @1 /dev/input 2>/dev/null || true
@@ -125,7 +125,10 @@ mkfifo /tmp/zyperos_ready
 	done
 ) &
 
-# Non-blocking background housekeeping (zRAM, standby policy, PPSSPP assets, Wi-Fi restore, LED)
+# Non-blocking background housekeeping (standby policy, page cache, PPSSPP
+# assets, Wi-Fi restore, LED). No zRAM: the RG SP's kernel is built without
+# it (reference/rgsp-kernel.config: CONFIG_ZRAM is not set, and no zram.ko
+# in its modules), so there is no swap and nothing to tune for one.
 (
 	os_sleep=/sys/class/power_supply/axp2202-battery/os_sleep
 	[ -w "$os_sleep" ] && printf '16\n' > "$os_sleep" 2>/dev/null || true
@@ -133,12 +136,6 @@ mkfifo /tmp/zyperos_ready
 	[ -w /proc/sys/vm/vfs_cache_pressure ] && printf '50\n' > /proc/sys/vm/vfs_cache_pressure 2>/dev/null || true
 	[ -w /proc/sys/vm/dirty_writeback_centisecs ] && printf '1500\n' > /proc/sys/vm/dirty_writeback_centisecs 2>/dev/null || true
 	[ -w /proc/sys/vm/dirty_expire_centisecs ] && printf '3000\n' > /proc/sys/vm/dirty_expire_centisecs 2>/dev/null || true
-	[ -w /proc/sys/vm/swappiness ] && printf '20\n' > /proc/sys/vm/swappiness 2>/dev/null || true
-	if [ -w /sys/block/zram0/disksize ] && [ -b /dev/zram0 ]; then
-		[ -w /sys/block/zram0/comp_algorithm ] && printf 'lz4\n' > /sys/block/zram0/comp_algorithm 2>/dev/null || true
-		printf '268435456\n' > /sys/block/zram0/disksize 2>/dev/null && \
-			mkswap /dev/zram0 >/dev/null 2>&1 && swapon -p 100 /dev/zram0 2>/dev/null || true
-	fi
 
 	if [ -d /mnt/SDCARD/ZyperOS/ppsspp ] && [ ! -f /mnt/SDCARD/Bios/PPSSPP/compat.ini ]; then
 		mkdir -p /mnt/SDCARD/Bios/PPSSPP
