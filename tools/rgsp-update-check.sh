@@ -74,6 +74,9 @@ manifest 1.0.0 "$SUM"; up check
 check "the same version: up to date ($(status))" sh -c "head -1 '$W/card/.userdata/rgsp/update/status' | grep -q uptodate"
 
 echo 0.9.0 > "$W/card/ZyperOS/VERSION"
+mv "$W/www/retronos-rgsp-update.txt" "$W/www/held.txt"; up check
+check "no manifest published (404): up to date, not an error ($(status))" sh -c "head -1 '$W/card/.userdata/rgsp/update/status' | grep -q uptodate && grep -q 'no release published' '$W/card/.userdata/rgsp/update/status'"
+mv "$W/www/held.txt" "$W/www/retronos-rgsp-update.txt"
 manifest 1.0.0 0000000000000000000000000000000000000000000000000000000000000000; up check; up download
 check "a SHA-256 that does not match: nothing staged ($(status))" sh -c "[ ! -f '$DEV/root-update.squashfs' ] && [ ! -f '$DEV/root-update.squashfs.sha256' ]"
 

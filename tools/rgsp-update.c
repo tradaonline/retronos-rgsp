@@ -409,6 +409,12 @@ static bool load_cached_manifest(manifest_t *m)
 	return m->version[0] && m->size > 0 && valid_sha_hex(m->sha256) && m->url[0];
 }
 
+/* The last fetch_manifest was answered 404: the server is there and has
+ * no manifest at that address, which on GitHub is a repository with no
+ * release yet (releases/latest/download/... of none) or a release without
+ * this channel's manifest. Not a failure of the network: nothing published. */
+static bool g_none_published;
+
 static bool fetch_manifest(manifest_t *m, char *err, size_t errn)
 {
 	char url[1280];
@@ -439,6 +445,7 @@ static bool fetch_manifest(manifest_t *m, char *err, size_t errn)
 	rc = curl_easy_perform(curl);
 	curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &code);
 	curl_easy_cleanup(curl);
+	g_none_published = rc == CURLE_OK && strncmp(url, "http", 4) == 0 && code == 404;
 
 	if (rc != CURLE_OK || (strncmp(url, "http", 4) == 0 && code != 200)) {
 		snprintf(err, errn, "fetch failed (%s, rc=%d, http %ld)",
@@ -693,6 +700,11 @@ static int cmd_check(void)
 
 	write_status("checking", "", 0, 0, 0, 0, "");
 	if (!fetch_manifest(&m, err, sizeof err)) {
+		/* Nothing published is nothing newer: up to date, said why */
+		if (g_none_published) {
+			write_status("uptodate", g_cfg.installed, 0, 0, 0, 0, "no release published yet");
+			return 0;
+		}
 		write_status("error", "", 0, 0, 0, 0, err);
 		return 1;
 	}
