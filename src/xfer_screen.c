@@ -788,14 +788,19 @@ static void mp4_after_rename(const char *from, const char *to, bool tidied)
 }
 
 /* No network to be on, and an adapter that can be one: the screen makes the
- * handheld its own network (src/hotspot.h). On a network means an address,
- * as the screen needs it; a join still waiting for one is not. */
+ * handheld its own network (src/hotspot.h). A join on its way (associated,
+ * its DHCP lease not there yet) is a network to be on: the hotspot would
+ * turn that Wi-Fi off under it, and the page waits for the address instead
+ * (xs_tick follows it). Seen on the RG SP: File Transfer opened 9 s before
+ * the lease, the Wi-Fi went off for ZyperOS-102B, back only on the close. */
 static bool xfer_wants_hotspot(void)
 {
-	char ip[64];
-
 	if (!hotspot_available()) return false;
-	return wifi_status(NULL, 0, ip, sizeof ip) != WIFI_CONNECTED || !ip[0];
+	switch (wifi_status(NULL, 0, NULL, 0)) {
+	case WIFI_CONNECTED:
+	case WIFI_CONNECTING: return false;
+	default:              return true;
+	}
 }
 
 static const system_cfg *xfer_sys_of(const char *folder)
