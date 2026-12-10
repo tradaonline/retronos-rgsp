@@ -34,7 +34,10 @@
  * shelf for libretro, whose open book is now the names and details, and a
  * wand with its sparkles for cheats. And the Link Cable's two (11.72): a dot
  * with two arcs each side, sending out, for Host, and a magnifying glass
- * for Join. */
+ * for Join. And RomM's (11.80): two drawers of a server for the library,
+ * two arrows chasing round for Save Sync, a floppy for a save, a triangle
+ * with a bang for what went wrong, a keyboard to type the address, a chip
+ * for a BIOS and a handheld for this one. */
 typedef enum {
 	UI_GLYPH_REPEAT, UI_GLYPH_REPEAT_ONE, UI_GLYPH_SHUFFLE,
 	UI_GLYPH_CHARGE, UI_GLYPH_TRANSFER, UI_GLYPH_TERMINAL,
@@ -47,6 +50,8 @@ typedef enum {
 	UI_GLYPH_CLOUD, UI_GLYPH_BOOK, UI_GLYPH_GRID, UI_GLYPH_HEART, UI_GLYPH_CLOCK,
 	UI_GLYPH_TROPHY, UI_GLYPH_SHELF, UI_GLYPH_WAND,
 	UI_GLYPH_BEACON, UI_GLYPH_SEARCH,
+	UI_GLYPH_SERVER, UI_GLYPH_SYNC, UI_GLYPH_SAVE, UI_GLYPH_WARN,
+	UI_GLYPH_KEYBOARD, UI_GLYPH_CHIP, UI_GLYPH_HANDHELD,
 	UI_GLYPH_COUNT
 } ui_glyph;
 void ui_glyph_draw(SDL_Renderer *r, ui_glyph g, int cx, int cy, int size,

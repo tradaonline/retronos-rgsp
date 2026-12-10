@@ -205,7 +205,8 @@ static void catalog(void)
 {
 	romm_platform p = { .id = 3, .slug = "gba", .fs_slug = "gba", .name = "Game\tBoy Advance", .roms = 2 };
 	romm_rom r1 = { .id = 101, .platform = 3, .name = "Advance Wars", .file = "Advance Wars (USA).gba",
-	                .bytes = 4194304, .region = "USA", .year = 2002 };
+	                .bytes = 4194304, .region = "USA", .year = 2002,
+	                .cover = "/assets/romm/resources/roms/3/101/cover/small.png" };
 	romm_rom r2 = { .id = 102, .platform = 3, .name = "Line\nbreak", .file = "Disc set", .bytes = 5000000000LL,
 	                .multi = true };
 	char *text = NULL, *copy;
@@ -215,7 +216,7 @@ static void catalog(void)
 	const rommcat_rom *roms;
 	const romm_platform *pl;
 
-	rommcat_write_head(f, 1765400000, "https://r.example");
+	rommcat_write_head(f, 1765400000, "https://r.example", "jack", "5.5.2");
 	rommcat_write_platform(f, &p);
 	rommcat_write_rom(f, &r1);
 	rommcat_write_rom(f, &r2);
@@ -237,7 +238,28 @@ static void catalog(void)
 	check(pl && !strcmp(pl->name, "Game Boy Advance") && pl->roms == 2 && pl->tag && !strcmp(pl->tag, "GBA"),
 	      "catalog: the platform, a tab in its name a space, its shelf");
 	check(rommcat_when() == 1765400000, "catalog: when it was fetched");
+	check(!strcmp(rommcat_user(), "jack") && !strcmp(rommcat_version(), "5.5.2"),
+	      "catalog: the account and RomM's version");
+	check(n == 2 && !strcmp(roms[0].cover, "/assets/romm/resources/roms/3/101/cover/small.png") &&
+	      !roms[1].cover[0], "catalog: a cover's path, and none");
 	check(!rommcat_parse(strdup("not a catalog\n"), 14, "https://r.example"), "catalog: not one is refused");
+}
+
+static void server_facts(void)
+{
+	static const char hb[] = "{\"SYSTEM\":{\"VERSION\":\"5.5.2\",\"GIT_BRANCH\":null}}";
+	static const char me[] = "{\"id\":1,\"username\":\"jack\",\"role\":\"admin\"}";
+	char out[64], url[256];
+
+	check(romm_read_version(hb, sizeof hb - 1, out, sizeof out) && !strcmp(out, "5.5.2"), "heartbeat: the version");
+	check(!romm_read_version("{}", 2, out, sizeof out), "heartbeat: none");
+	check(romm_read_user(me, sizeof me - 1, out, sizeof out) && !strcmp(out, "jack"), "users/me: the name");
+	check(romm_cover_url("https://r.example", "/assets/romm/resources/roms/3/1/cover/small.png?ts=9", url, sizeof url) &&
+	      !strcmp(url, "https://r.example/assets/romm/resources/roms/3/1/cover/small.png?ts=9"), "cover: from the root");
+	check(romm_cover_url("https://r.example", "roms/3/1/cover/small.png", url, sizeof url) &&
+	      !strcmp(url, "https://r.example/assets/romm/resources/roms/3/1/cover/small.png"), "cover: under resources");
+	check(!romm_cover_url("https://r.example", "", url, sizeof url) &&
+	      !romm_cover_url("https://r.example", "/../etc", url, sizeof url), "cover: none, or a way out");
 }
 
 int main(void)
@@ -251,6 +273,7 @@ int main(void)
 	urls();
 	errors();
 	catalog();
+	server_facts();
 	if (!fails) printf("romm-check: addresses, platforms, games, files, shelves, pairing, URLs, failures and the catalog\n");
 	return fails ? 1 : 0;
 }

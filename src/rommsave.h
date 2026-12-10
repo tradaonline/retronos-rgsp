@@ -66,6 +66,22 @@ bool   rommsave_push_waiting(void);
 #include <time.h>
 time_t rommsave_last_sync(void);
 
+/* Each game's last sync, newest first, up to `max`: Save Sync's Latest.
+ * `warn` for one left to decide (both changed, decided later). How many. */
+typedef struct {
+	char tag[8];
+	char file[256];
+	time_t when;
+	bool warn;
+} rommsave_event;
+int rommsave_latest(rommsave_event *out, int max);
+/* One game's, false when it never synced */
+bool rommsave_last_of(const char *tag, const char *file, rommsave_event *out);
+/* A shelf's games whose save is in step with RomM, how many */
+int rommsave_synced(const char *tag);
+/* Both changed and the player decided later: Latest says so */
+void rommsave_later(const char *tag, const char *file);
+
 /* A conflict settled: the server's save kept (fetched over this one, which
  * is kept in Saves/.romm/ first) or this one's (sent over the server's) */
 rommsave_result rommsave_resolve(const char *tag, const char *core, const char *file,

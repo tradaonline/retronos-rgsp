@@ -88,7 +88,14 @@ typedef struct {
 	int field_w, field_h;
 	char note[128];     /* kb_note_next's words in the quiet line, or empty */
 	char hint[256];     /* kb_placeholder_next's, in the empty field */
+	kb_live live;       /* kb_live_next's, or none */
+	char count[48];     /* what live.typed said, at the field's end */
+	char counted[512];  /* ...for this text */
+	bool counted_once;
 } kb_state;
+
+/* The panel's left while a prompt with kb_live_next's x is up; < 0 centred */
+static int g_kb_x = -1;
 
 /* Neither a retained panel nor the shared UI text cache owns typed text.
  * The caller owns the result; all private copies and textures end here. */
@@ -197,7 +204,7 @@ static kb_geo kb_geometry(void)
 	  + g.pad / 2 + LINE_GLYPH + g.pad / 2;
 	g.panel.w = KB_GRID_W + 2 * g.pad;
 	g.panel.h = h;
-	g.panel.x = (ZYPEROS_SCREEN_W - g.panel.w) / 2;
+	g.panel.x = g_kb_x >= 0 ? g_kb_x : (ZYPEROS_SCREEN_W - g.panel.w) / 2;
 	g.panel.y = (ZYPEROS_SCREEN_H - h) / 2;
 	if (g.panel.y < KB_TOP) g.panel.y = KB_TOP;
 	g.field_y = g.panel.y + g.head + g.pad / 2;
@@ -533,6 +540,16 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 
 		ui_round_rect(r, &f, DS_RADIUS_KEY, ui_col(t->edge, 255));
 		ui_round_rect(r, &in, DS_RADIUS_KEY - DS_RULE, ui_col(t->ground, 255));
+		/* kb_live_next's count at the field's end, in **meta** **text-dim**:
+		 * how many the text so far finds. The words have the room before it */
+		if (k->count[0]) {
+			int cw = ui_text_width(fm, k->count);
+
+			ui_text(r, fm, k->count, f.x + f.w - FIELD_PAD, ui_cap_y(fm, f.y + f.h / 2), 1,
+			        ui_col(t->text_dim, 255));
+			room -= cw + FIELD_PAD;
+			clip.w -= cw + FIELD_PAD;
+		}
 		/* The empty field's placeholder (kb_placeholder_next), in
 		 * **text-dim**, the caret before it: what START on nothing gives.
 		 * Data, not a password, so the shared text cache may have it. */
@@ -739,12 +756,21 @@ void kb_placeholder_next(const char *text)
 	snprintf(g_hint_next, sizeof g_hint_next, "%s", text ? text : "");
 }
 
+static kb_live g_live_next;
+void kb_live_next(const kb_live *l)
+{
+	if (l) g_live_next = *l;
+	else memset(&g_live_next, 0, sizeof g_live_next);
+}
+
 /* kb_note_next's words and kb_placeholder_next's, taken once */
 static void note_take(kb_state *k)
 {
 	snprintf(k->note, sizeof k->note, "%s", g_note_next);
 	snprintf(k->hint, sizeof k->hint, "%s", g_hint_next);
 	g_note_next[0] = g_hint_next[0] = '\0';
+	k->live = g_live_next;
+	memset(&g_live_next, 0, sizeof g_live_next);
 }
 
 static void preview(SDL_Renderer *r, const char *title, const char *text,
@@ -762,9 +788,14 @@ static void preview(SDL_Renderer *r, const char *title, const char *text,
 	k.col = col;
 	kb_clamp(&k.row, &k.col);
 	note_take(&k);
+	/* kb_live_next's, as the prompt draws it: its count and what is beside */
+	g_kb_x = k.live.draw ? k.live.x : -1;
+	if (k.live.typed) k.live.typed(k.live.ctx, k.buf, k.count, sizeof k.count);
+	if (k.live.draw) { kb_geo kg = kb_geometry(); k.live.draw(k.live.ctx, r, &kg.panel); }
 	if (pressed) kb_pop_press(&k.pop[k.row][k.col], 0);
 	if (pose) kb_draw_pose(r, &k, title, now, *pose);
 	else kb_draw(r, &k, title, now, true);
+	g_kb_x = -1;
 	kb_clear(&k);
 }
 
@@ -858,6 +889,7 @@ kb_result kb_prompt(SDL_Renderer *r, in_state *in, const char *title,
 	first = g_capital_next && k.len == 0;
 	g_capital_next = false;
 	note_take(&k);
+	g_kb_x = k.live.draw ? k.live.x : -1;
 	if (first) k.layer = 1;
 	if (panel) panel(ctx, KB_PANEL_OPEN, false);
 
@@ -980,14 +1012,22 @@ kb_result kb_prompt(SDL_Renderer *r, in_state *in, const char *title,
 			pressed = false; /* This press starts the leave; the next cuts it. */
 		}
 draw:
+		/* What the text so far finds, asked again only when it changed */
+		if (k.live.typed && (!k.counted_once || strcmp(k.counted, k.buf))) {
+			k.counted_once = true;
+			snprintf(k.counted, sizeof k.counted, "%s", k.buf);
+			k.live.typed(k.live.ctx, k.buf, k.count, sizeof k.count);
+		}
 		if (panel) pose = panel(ctx, KB_PANEL_FRAME, pressed);
 		if (closing && !pose.moving) goto out;
+		if (k.live.draw) { kb_geo kg = kb_geometry(); k.live.draw(k.live.ctx, r, &kg.panel); }
 		kb_draw_pose(r, &k, title, plat_now_ms(), pose);
 		plat_draw_osd(r);
 		plat_present();
 		ui_frame_rest(8);
 	}
 out:
+	g_kb_x = -1;
 	if (result == KB_ACCEPT) snprintf(buf, (size_t)cap, "%s", k.buf);
 	kb_clear(&k);
 	if (panel) panel(ctx, KB_PANEL_FINISH, false);

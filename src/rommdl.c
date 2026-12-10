@@ -5,6 +5,7 @@
 #include "db.h"
 #include "net.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -289,6 +290,27 @@ void rommdl_clear_done(void)
 		}
 	}
 	g_n = w;
+}
+
+void rommdl_remove(int at)
+{
+	char dest[800], part[810];
+	int i;
+
+	if (at < 0 || at >= g_n) return;
+	/* What it got so far goes with it: a removed game leaves nothing */
+	if (at == g_cur) {
+		net_async_abort();
+		g_cur = -1;
+	}
+	if (!over(g_q[at].state) && dest_of(&g_q[at], dest, sizeof dest)) {
+		snprintf(part, sizeof part, "%s.part", dest);
+		if (unlink(part) != 0 && errno != ENOENT)
+			fprintf(stderr, "romm: %s not removed: %s\n", part, strerror(errno));
+	}
+	for (i = at; i + 1 < g_n; i++) g_q[i] = g_q[i + 1];
+	g_n--;
+	if (g_cur > at) g_cur--;
 }
 
 int rommdl_waiting(bool net)

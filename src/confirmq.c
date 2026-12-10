@@ -110,8 +110,6 @@ static const cq_def CQ[CQ_COUNT] = {
 	                   CANCEL, S_XFER_PHONE_NET_YES, 0 },
 	[CQ_ROMM_FORGET] = { "romm-forget", S_ROMM_FORGET, S_ROMM_FORGET_Q, NONE,
 	                     CANCEL, S_ROMM_FORGET_YES, CQ_LOSES },
-	[CQ_ROMM_CONFLICT] = { "romm-conflict", S_ROMM_CONFLICT_HEADING, S_ROMM_CONFLICT_TITLE,
-	                       S_ROMM_CONFLICT_BODY, S_ROMM_KEEP_HERE, S_ROMM_KEEP_SERVER, CQ_B_NONE },
 };
 
 const cq_def *cq_of(cq_id q)

@@ -569,7 +569,12 @@ typedef struct {
 	ui_glyph mark;
 	const char *label, *value;
 	bool off;
+	bool tick;   /* a tick before the value: Save Sync in step with RomM */
 } dl_row;
+
+/* The rows' right edge when something stands at their right (RomM's panel
+ * on the hub), 0 for the page's own */
+static int g_rows_x1;
 
 static void rows_draw(dl_view *v, dl_frame *f, const dl_row *rows, int n, int rule_after, int y0, int sel,
                       unsigned now)
@@ -577,7 +582,7 @@ static void rows_draw(dl_view *v, dl_frame *f, const dl_row *rows, int n, int ru
 	app *a = v->a;
 	const ds_theme *t = theme();
 	TTF_Font *fm = ui_font(UI_F_MENU), *fs = ui_font(UI_F_META);
-	int x0 = DS_INSET + 8, x1 = ZYPEROS_SCREEN_W - DS_INSET - 8;
+	int x0 = DS_INSET + 8, x1 = g_rows_x1 ? g_rows_x1 : ZYPEROS_SCREEN_W - DS_INSET - 8;
 	int i, y = y0, fy = y0;
 	char lab[160], val[96];
 
@@ -603,6 +608,11 @@ static void rows_draw(dl_view *v, dl_frame *f, const dl_row *rows, int n, int ru
 			ui_fit_text(fs, rows[i].value, val, sizeof val, (x1 - x0) / 2);
 			vw = ui_text_width(fs, val);
 			ui_text(a->r, fs, val, x1 - DL_ROW_PAD, ui_cap_y(fs, cy), 1, vk);
+			if (rows[i].tick) {
+				ui_glyph_draw(a->r, UI_GLYPH_CHECK, x1 - DL_ROW_PAD - vw - 8 - 13, cy, 26,
+				              on ? ui_col(t->on_accent, 255) : ui_col(t->accent_ink, 255));
+				vw += 34;
+			}
 		}
 		if (rows[i].mark != UI_GLYPH_COUNT) {
 			ui_glyph_draw(a->r, rows[i].mark, lx + DL_MARK / 2, cy, DL_MARK, ink);
@@ -803,6 +813,8 @@ static void hub_window(dl_frame *f)
 {
 	if (f->sel < f->win) f->win = f->sel;
 	if (f->sel >= f->win + HUB_SHOWN) f->win = f->sel - HUB_SHOWN + 1;
+	/* On RomM's rows both of them show: they are read together */
+	if (f->sel >= HUB_LIB) f->win = HUB_N - HUB_SHOWN;
 	if (f->win > HUB_N - HUB_SHOWN) f->win = HUB_N - HUB_SHOWN;
 	if (f->win < 0) f->win = 0;
 }
@@ -828,9 +840,9 @@ static void hub_rows_draw(dl_view *v, dl_frame *f, const dl_row *rows, int y0, i
 	rule = hub_rule(f);
 	rows_draw(v, f, rows + f->win, HUB_SHOWN, rule, y0, sel >= 0 ? sel - f->win : -1, now);
 	if (f->win > 0)
-		ds_more(v->a->r, ZYPEROS_SCREEN_W / 2.0f, (float)(y0 - DS_MORE_H - 4), true, UI_TEXT_DIM);
+		ds_more(v->a->r, g_rows_x1 ? (DS_INSET + g_rows_x1) / 2.0f : ZYPEROS_SCREEN_W / 2.0f, (float)(y0 - DS_MORE_H - 4), true, UI_TEXT_DIM);
 	if (f->win + HUB_SHOWN < HUB_N)
-		ds_more(v->a->r, ZYPEROS_SCREEN_W / 2.0f,
+		ds_more(v->a->r, g_rows_x1 ? (DS_INSET + g_rows_x1) / 2.0f : ZYPEROS_SCREEN_W / 2.0f,
 		        (float)(y0 + HUB_SHOWN * DL_ROW + (rule >= 0 ? DL_RULE_H : 0) + 4), false, UI_TEXT_DIM);
 }
 
@@ -846,8 +858,22 @@ static void hub_draw(dl_view *v, dl_frame *f, unsigned now)
 	sub_of(v, -1, sub, sizeof sub, &mark);
 	ds_page_head(a->r, &pf, DS_HEAD_SUB, page_title(v), sub, mark, now);
 	romm_row_values(vals[HUB_LIB], sizeof vals[0], vals[HUB_SYNC], sizeof vals[0]);
-	rows[HUB_LIB] = (dl_row){ UI_GLYPH_CLOUD, T(S_ROMM_LIBRARY_ROW), vals[HUB_LIB], false };
-	rows[HUB_SYNC] = (dl_row){ UI_GLYPH_REPEAT, T(S_ROMM_SYNC_TITLE), vals[HUB_SYNC], !romm_paired() };
+	rows[HUB_LIB] = (dl_row){ UI_GLYPH_SERVER, T(S_ROMM_LIBRARY_ROW), vals[HUB_LIB], false, false };
+	rows[HUB_SYNC] = (dl_row){ UI_GLYPH_SYNC, T(S_ROMM_SYNC_TITLE), vals[HUB_SYNC], !romm_paired(), romm_sync_ok() };
+	/* On RomM's rows: its server's panel at the right where there is room,
+	 * and what the two rows are on the line */
+	g_rows_x1 = 0;
+	if (sel >= HUB_LIB) {
+		ds_line_item it = { UI_GLYPH_SERVER, T(romm_paired() ? S_ROMM_HUB_LINE : S_ROMM_HUB_PAIR), DS_TONE_INFO };
+
+		if (romm_hub_side()) {
+			int colw = 440, px = ZYPEROS_SCREEN_W - 64 - colw;
+
+			g_rows_x1 = px - 32;
+			romm_hub_panel(a, px, pf.body_y, colw, 352);
+		}
+		ds_page_line(a->r, &pf, &it, 1);
+	}
 	if (no_games(v)) {
 		/* What the page gets, dim, with no value and no focus; over the
 		 * keys what to do first */
@@ -859,7 +885,16 @@ static void hub_draw(dl_view *v, dl_frame *f, unsigned now)
 		for (k = 0; k < DLK_KINDS; k++) rows[1 + k] = (dl_row){ KIND_MARK[k], kind_name((dl_kind)k), "", true };
 		/* RomM's rows still go: its games are what there is to get */
 		hub_rows_draw(v, f, rows, pf.body_y, sel >= HUB_LIB ? sel : -1, now);
-		ds_page_line(a->r, &pf, &it, 1);
+		g_rows_x1 = 0;
+		if (sel < HUB_LIB) ds_page_line(a->r, &pf, &it, 1);
+		if (sel >= HUB_LIB) {
+			const char *K3[3] = { "A", "START", "B" };
+			const char *W3[3] = { romm_paired() ? T(S_DOWNLOADS_KEY_OPEN) : T(S_ROMM_PAIR), T(S_HOME_SETTINGS),
+			                      T(S_SCRAPER_KEY_CLOSE) };
+
+			foot(v, &pf, K3, W3, 3);
+			return;
+		}
 		foot(v, &pf, K, W, 2);
 		return;
 	}
@@ -871,9 +906,12 @@ static void hub_draw(dl_view *v, dl_frame *f, unsigned now)
 		                        v->c && !strcmp(vals[1 + k], T(S_SCRAPER_OFF)) };
 	}
 	hub_rows_draw(v, f, rows, pf.body_y, sel, now);
+	g_rows_x1 = 0;
 	/* Over the keys: why it cannot, the room a download takes, or where the
 	 * kind under the cursor comes from */
-	if (v->c && !online()) {
+	if (sel >= HUB_LIB) {
+		/* RomM's line, above */
+	} else if (v->c && !online()) {
 		ds_line_item it = { UI_GLYPH_COUNT, no_net_line(), DS_TONE_INFO };
 
 		ds_page_line(a->r, &pf, &it, 1);
@@ -909,7 +947,8 @@ static void hub_draw(dl_view *v, dl_frame *f, unsigned now)
 	}
 	if (sel >= HUB_LIB) {
 		const char *K[3] = { "A", "START", "B" };
-		const char *W[3] = { T(S_DOWNLOADS_KEY_OPEN), T(S_HOME_SETTINGS), T(S_SCRAPER_KEY_CLOSE) };
+		const char *W[3] = { romm_paired() ? T(S_DOWNLOADS_KEY_OPEN) : T(S_ROMM_PAIR), T(S_HOME_SETTINGS),
+		                     T(S_SCRAPER_KEY_CLOSE) };
 
 		foot(v, &pf, K, W, 3);
 	} else if (sel == 0) {
@@ -3749,6 +3788,7 @@ void downloads_shot(app *a)
 	push(&v, V_HUB);
 	if (st == 6 || st == 7) top_of(&v)->sel = 1;
 	if (st == 25) top_of(&v)->sel = 1 + DLK_NAMES;
+	if (st == 29) top_of(&v)->sel = HUB_LIB;   /* on RomM's rows */
 	if (st == 21) snprintf(v.only, sizeof v.only, "SNES");
 	if (st == 8 || st == 9 || st == 10 || st == 23 || st == 26) {
 		push(&v, V_KIND);

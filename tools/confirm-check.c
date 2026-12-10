@@ -49,8 +49,7 @@ static const char *const LOSES[] = {
 	"dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget", "storage-ds-copies",
 	"link-gambatte", "sticks-reset", "romm-forget",
 };
-static const char *const B_NONE[] = { "pico8-restart-buttons", "splore-wifi", "cheats-crash", "usb-offer",
-	"romm-conflict" };
+static const char *const B_NONE[] = { "pico8-restart-buttons", "splore-wifi", "cheats-crash", "usb-offer" };
 
 static bool listed(const char *const *list, size_t n, const char *name)
 {
@@ -120,7 +119,7 @@ int main(void)
 	int q, l, loses = 0, bnone = 0;
 	char text[2048], what[256];
 
-	check(CQ_COUNT == 46, "46 questions with two answers", NULL);
+	check(CQ_COUNT == 45, "45 questions with two answers", NULL);
 	/* The phone's tethering on a port that is a host by default: its yes
 	 * goes online through it, nothing is lost, and B is Cancel */
 	check(cq_of(CQ_PHONE_NET)->right == S_XFER_PHONE_NET_YES &&
@@ -142,7 +141,7 @@ int main(void)
 		bnone += !!(d->flags & CQ_B_NONE);
 	}
 	check(loses == 37, "37 questions lose something", NULL);
-	check(bnone == 5, "5 questions where B gives no answer", NULL);
+	check(bnone == 4, "4 questions where B gives no answer", NULL);
 	keys();
 
 	for (l = 0; l < LANG_COUNT; l++) {
@@ -167,7 +166,7 @@ int main(void)
 		}
 	}
 	if (!fails)
-		printf("check-confirm: 46 questions, 37 marked as losing something, B the safe answer or "
+		printf("check-confirm: 45 questions, 37 marked as losing something, B the safe answer or "
 		       "none, the keys, and the words in %d languages\n", LANG_COUNT);
 	return fails ? 1 : 0;
 }

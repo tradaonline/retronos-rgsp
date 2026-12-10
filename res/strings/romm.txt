@@ -75,18 +75,6 @@ ja = この本体
 it = Questa console
 vi = Máy này
 
-[romm.paired]
-note = The value of romm.pairing: the handheld is paired.
-en = Paired
-zh-Hans = 已配对
-es = Vinculada
-pt-BR = Pareado
-fr = Associée
-de = Gekoppelt
-ja = ペアリング済み
-it = Associata
-vi = Đã ghép nối
-
 [romm.pair]
 note = The value of romm.pairing while not paired: A pairs it. A verb.
 en = Pair
@@ -98,54 +86,6 @@ de = Koppeln
 ja = ペアリング
 it = Associa
 vi = Ghép nối
-
-[romm.library]
-note = A row label: the games on the RomM server, by system.
-en = Library
-zh-Hans = 游戏库
-es = Biblioteca
-pt-BR = Biblioteca
-fr = Bibliothèque
-de = Bibliothek
-ja = ライブラリ
-it = Libreria
-vi = Thư viện
-
-[romm.queue]
-note = A row label and a page heading: the games being downloaded from RomM.
-en = Downloads
-zh-Hans = 下载
-es = Descargas
-pt-BR = Downloads
-fr = Téléchargements
-de = Downloads
-ja = ダウンロード
-it = Download
-vi = Đang tải
-
-[romm.queue_going]
-note = The value of romm.queue: how far the downloads have got, in percent.
-en = %d%%
-zh-Hans = %d%%
-es = %d%%
-pt-BR = %d%%
-fr = %d %%
-de = %d %%
-ja = %d%%
-it = %d%%
-vi = %d%%
-
-[romm.queue_none]
-note = The value of romm.queue when nothing is downloading.
-en = None
-zh-Hans = 无
-es = Ninguna
-pt-BR = Nenhum
-fr = Aucun
-de = Keine
-ja = なし
-it = Nessuno
-vi = Không có
 
 [romm.forget]
 note = A row and the heading of its question: this handheld's pairing with RomM forgotten; the server address stays.
@@ -206,42 +146,6 @@ de = Code wird angefordert ...
 ja = RomM にコードを要求中…
 it = Richiesta di un codice a RomM...
 vi = Đang xin mã từ RomM...
-
-[romm.pair_code]
-note = A row label on the pairing page; its value is the code to type on RomM's web page, like ABCD-1234.
-en = Code
-zh-Hans = 代码
-es = Código
-pt-BR = Código
-fr = Code
-de = Code
-ja = コード
-it = Codice
-vi = Mã
-
-[romm.pair_open]
-note = A row label on the pairing page; its value is the web page to open on a phone or computer, also shown as a QR code.
-en = Open
-zh-Hans = 打开
-es = Abre
-pt-BR = Abra
-fr = Ouvrez
-de = Öffne
-ja = 開く
-it = Apri
-vi = Mở
-
-[romm.pair_waiting]
-note = The pairing page's note while it waits for the owner to approve the code on RomM's web page.
-en = Scan the code or open the page, sign in to RomM and approve this handheld.
-zh-Hans = 扫描二维码或打开该页面，登录 RomM 并批准本机。
-es = Escanea el código o abre la página, entra en RomM y aprueba esta consola.
-pt-BR = Leia o código ou abra a página, entre no RomM e aprove este portátil.
-fr = Scannez le code ou ouvrez la page, connectez-vous à RomM et approuvez cette console.
-de = Code scannen oder Seite öffnen, bei RomM anmelden und dieses Gerät freigeben.
-ja = コードを読み取るかページを開き、RomM にログインしてこの本体を承認してください。
-it = Inquadra il codice o apri la pagina, accedi a RomM e approva questa console.
-vi = Quét mã hoặc mở trang, đăng nhập RomM và duyệt máy này.
 
 [romm.pair_done]
 note = tight. The handheld was paired.
@@ -347,18 +251,6 @@ it.one = %d gioco
 it.other = %d giochi
 vi = %d game
 
-[romm.on_card]
-note = A game's value in the library list: the game is already on the card.
-en = On Card
-zh-Hans = 已在卡上
-es = En la tarjeta
-pt-BR = No cartão
-fr = Sur la carte
-de = Auf der Karte
-ja = カードにあり
-it = Sulla scheda
-vi = Đã có
-
 [romm.queued]
 note = A game's value: it waits its turn to download.
 en = Queued
@@ -383,31 +275,6 @@ ja = 失敗
 it = Non riuscito
 vi = Lỗi
 
-[romm.search_all]
-note = The library's first row, and its keyboard's title: search the games of every system on the server by name. Each result names its system.
-en = Search All Systems
-zh-Hans = 搜索所有系统
-es = Buscar en todos los sistemas
-pt-BR = Buscar em todos os sistemas
-fr = Rechercher dans tous les systèmes
-de = Alle Systeme durchsuchen
-ja = すべてのシステムを検索
-it = Cerca in tutti i sistemi
-vi = Tìm trên mọi hệ máy
-
-
-[romm.page]
-note = A note under a system's list of games: which page of the list is shown, the first number of the second. L1 and R1 turn the pages.
-en = Page %ld of %ld · L1 R1 turn · Y searches
-zh-Hans = 第 %ld/%ld 页 · L1 R1 翻页 · Y 搜索
-es = Página %ld de %ld · L1 R1 pasan · Y busca
-pt-BR = Página %ld de %ld · L1 R1 viram · Y busca
-fr = Page %ld sur %ld · L1 R1 tournent · Y cherche
-de = Seite %ld von %ld · L1 R1 blättern · Y sucht
-ja = %ld / %ld ページ · L1 R1 でめくる · Y で検索
-it = Pagina %ld di %ld · L1 R1 sfogliano · Y cerca
-vi = Trang %ld/%ld · L1 R1 lật trang · Y tìm
-
 [romm.empty]
 note = A list's only row when it has no games (a search that found none).
 en = No games.
@@ -419,66 +286,6 @@ de = Keine Spiele.
 ja = ゲームがありません。
 it = Nessun gioco.
 vi = Không có game.
-
-[romm.clear_done]
-note = A row on the downloads page: the finished and failed downloads taken off the list.
-en = Clear Finished
-zh-Hans = 清除已完成
-es = Quitar terminadas
-pt-BR = Limpar concluídos
-fr = Effacer les terminés
-de = Fertige entfernen
-ja = 完了分を消去
-it = Rimuovi completati
-vi = Xóa mục đã xong
-
-[romm.save_sync]
-note = The panel's line as a game starts while its save is synced with RomM.
-en = Syncing the save with RomM...
-zh-Hans = 正在与 RomM 同步存档...
-es = Sincronizando la partida con RomM...
-pt-BR = Sincronizando o save com o RomM...
-fr = Synchronisation de la sauvegarde avec RomM...
-de = Spielstand wird mit RomM abgeglichen ...
-ja = RomM とセーブを同期中…
-it = Sincronizzazione del salvataggio con RomM...
-vi = Đang đồng bộ save với RomM...
-
-[romm.conflict_heading]
-note = The heading of the question as a game starts whose save changed both on this handheld and on RomM since they last synced. A heading.
-en = Save
-zh-Hans = 存档
-es = Partida
-pt-BR = Save
-fr = Sauvegarde
-de = Spielstand
-ja = セーブ
-it = Salvataggio
-vi = Save
-
-[romm.conflict_title]
-note = The question's first sentence, under romm.conflict_heading; romm.conflict_body follows it.
-en = This game's save changed here and on RomM.
-zh-Hans = 此游戏的存档在本机和 RomM 上都有改动。
-es = La partida cambió aquí y en RomM.
-pt-BR = O save mudou aqui e no RomM.
-fr = La sauvegarde a changé ici et sur RomM.
-de = Der Spielstand wurde hier und auf RomM geändert.
-ja = このゲームのセーブがこの本体と RomM の両方で変わりました。
-it = Il salvataggio è cambiato qui e su RomM.
-vi = Save của game này đã đổi ở cả máy này và trên RomM.
-
-[romm.conflict_body]
-note = The question's second sentence. The one not kept is kept aside, nothing is lost.
-en = Which one to play? The other is kept aside.
-zh-Hans = 要使用哪一个？另一个会被保留。
-es = ¿Con cuál jugar? La otra se guarda aparte.
-pt-BR = Com qual jogar? O outro fica guardado.
-fr = Laquelle utiliser ? L'autre est mise de côté.
-de = Welcher soll es sein? Der andere wird aufbewahrt.
-ja = どちらで遊びますか？もう一方は保管されます。
-it = Con quale giocare? L'altro viene conservato.
-vi = Chơi bản nào? Bản còn lại được giữ riêng.
 
 [romm.keep_here]
 note = The question's first answer: this handheld's save is kept and sent to RomM.
@@ -744,18 +551,6 @@ ja = すべてのシステム · %d
 it = Tutti i sistemi · %d
 vi = Mọi hệ máy · %d
 
-[romm.filter_one]
-note = The line over search results filtered to one system: %s is the system, %d how many. X changes the system.
-en = %s · %d · X changes
-zh-Hans = %s · %d · X 切换
-es = %s · %d · X cambia
-pt-BR = %s · %d · X troca
-fr = %s · %d · X change
-de = %s · %d · X wechselt
-ja = %s · %d · X で切替
-it = %s · %d · X cambia
-vi = %s · %d · X đổi hệ
-
 [romm.no_results]
 note = Search results with nothing found for what was typed, %s.
 en = Nothing found for “%s”
@@ -816,30 +611,6 @@ ja = セーブ同期
 it = Sincronizza salvataggi
 vi = Đồng bộ save
 
-[romm.sync_last]
-note = A row on the Save Sync page: when a save last went to or came from RomM.
-en = Last Sync
-zh-Hans = 上次同步
-es = Última sincronización
-pt-BR = Última sincronização
-fr = Dernière synchro
-de = Letzter Abgleich
-ja = 前回の同期
-it = Ultima sincronizzazione
-vi = Lần đồng bộ gần nhất
-
-[romm.sync_never]
-note = The Last Sync value when no save has been synced yet.
-en = Never
-zh-Hans = 从未
-es = Nunca
-pt-BR = Nunca
-fr = Jamais
-de = Nie
-ja = なし
-it = Mai
-vi = Chưa có
-
 [romm.sync_waiting]
 note = A row on the Save Sync page, and the Save Sync row's value in Downloads: saves played with RomM out of reach, to send when it is back. %d is how many.
 en.one = %d save waiting
@@ -870,26 +641,1160 @@ ja = 今すぐ同期
 it = Sincronizza ora
 vi = Đồng bộ ngay
 
-[romm.sync_note]
-note = The note on the Save Sync page.
-en = A RomM game's save comes from RomM as it starts and goes back as it ends. The last 5 of each game are kept in Saves/.romm-backup.
-zh-Hans = RomM 游戏开始时从 RomM 取回存档，结束时发回。每个游戏最近 5 份保存在 Saves/.romm-backup。
-es = La partida de un juego de RomM llega de RomM al empezar y vuelve al terminar. Se guardan las 5 últimas de cada juego en Saves/.romm-backup.
-pt-BR = O save de um jogo do RomM vem do RomM ao começar e volta ao terminar. Os 5 últimos de cada jogo ficam em Saves/.romm-backup.
-fr = La sauvegarde d'un jeu RomM vient de RomM au lancement et y retourne à la fin. Les 5 dernières de chaque jeu restent dans Saves/.romm-backup.
-de = Der Spielstand eines RomM-Spiels kommt beim Start von RomM und geht am Ende zurück. Die letzten 5 je Spiel liegen in Saves/.romm-backup.
-ja = RomM のゲームのセーブは開始時に RomM から取得し、終了時に戻します。各ゲーム直近 5 件を Saves/.romm-backup に保存します。
-it = Il salvataggio di un gioco RomM arriva da RomM all'avvio e torna alla fine. Gli ultimi 5 di ogni gioco restano in Saves/.romm-backup.
-vi = Save của game RomM được lấy từ RomM khi bắt đầu và gửi lại khi chơi xong. 5 bản gần nhất của mỗi game được giữ trong Saves/.romm-backup.
+[romm.account]
+note = A row label in RomM's settings: the RomM account this handheld is paired with; its value is the user name.
+en = Account
+zh-Hans = 账户
+es = Cuenta
+pt-BR = Conta
+fr = Compte
+de = Konto
+ja = アカウント
+it = Account
+vi = Tài khoản
 
-[romm.set_up_row]
-note = The RomM Library row's value in Downloads before a server is paired: A sets it up.
-en = Set Up
-zh-Hans = 设置
-es = Configurar
-pt-BR = Configurar
-fr = Configurer
-de = Einrichten
-ja = 設定する
-it = Configura
-vi = Thiết lập
+[romm.after_game]
+note = A row on Save Sync: what happens to a game's save when the game ends. Its value is romm.send_it.
+en = After a Game
+zh-Hans = 游戏结束后
+es = Después de jugar
+pt-BR = Depois de jogar
+fr = Après une partie
+de = Nach dem Spiel
+ja = プレイ後
+it = Dopo il gioco
+vi = Sau khi chơi
+
+[romm.all_came]
+note = The line under the Downloading heading when every download in the queue came.
+en = Everything came
+zh-Hans = 全部下载完成
+es = Todo descargado
+pt-BR = Tudo baixado
+fr = Tout est arrivé
+de = Alles ist da
+ja = すべて完了
+it = Tutto scaricato
+vi = Đã tải xong tất cả
+
+[romm.all_match]
+note = The line under Save Sync's heading: every save is the same as RomM's; %s is when the last sync was (a clock time or a date).
+en = All saves match RomM · %s
+zh-Hans = 所有存档与 RomM 一致 · %s
+es = Todas las partidas coinciden con RomM · %s
+pt-BR = Todos os saves iguais ao RomM · %s
+fr = Toutes les sauvegardes sont à jour · %s
+de = Alle Spielstände wie in RomM · %s
+ja = すべて RomM と一致 · %s
+it = Tutti i salvataggi come su RomM · %s
+vi = Mọi save khớp với RomM · %s
+
+[romm.approve_phone]
+note = The pairing's second step: approve the handheld on your phone.
+en = Approve on Your Phone
+zh-Hans = 在手机上批准
+es = Aprueba en tu móvil
+pt-BR = Aprove no celular
+fr = Approuvez sur votre téléphone
+de = Auf dem Handy bestätigen
+ja = スマホで承認
+it = Approva sul telefono
+vi = Duyệt trên điện thoại
+
+[romm.ask_me]
+note = The value of romm.both_changed: the handheld asks which save to keep.
+en = Ask Me
+zh-Hans = 询问我
+es = Preguntarme
+pt-BR = Perguntar
+fr = Me demander
+de = Nachfragen
+ja = 確認する
+it = Chiedimi
+vi = Hỏi tôi
+
+[romm.backups]
+note = A row on Save Sync: how many older saves are kept aside.
+en = Backups
+zh-Hans = 备份
+es = Copias
+pt-BR = Backups
+fr = Sauvegardes de secours
+de = Sicherungen
+ja = バックアップ
+it = Backup
+vi = Bản lưu dự phòng
+
+[romm.before_game]
+note = A row on Save Sync: what happens to a game's save before it starts. Its value is romm.get_newest.
+en = Before a Game
+zh-Hans = 游戏开始前
+es = Antes de jugar
+pt-BR = Antes de jogar
+fr = Avant une partie
+de = Vor dem Spiel
+ja = プレイ前
+it = Prima del gioco
+vi = Trước khi chơi
+
+[romm.bios_here]
+note = A system's fact: the BIOS it needs, %s its file name, is on the card.
+en = BIOS %s here
+zh-Hans = BIOS %s 已就绪
+es = BIOS %s presente
+pt-BR = BIOS %s presente
+fr = BIOS %s présent
+de = BIOS %s vorhanden
+ja = BIOS %s あり
+it = BIOS %s presente
+vi = Có BIOS %s
+
+[romm.bios_missing]
+note = A system's fact: the BIOS it needs, %s its file name, is not in Bios/.
+en = BIOS %s missing
+zh-Hans = 缺少 BIOS %s
+es = Falta la BIOS %s
+pt-BR = Falta a BIOS %s
+fr = BIOS %s manquant
+de = BIOS %s fehlt
+ja = BIOS %s がありません
+it = Manca il BIOS %s
+vi = Thiếu BIOS %s
+
+[romm.both_changed]
+note = A row on Save Sync: when the save changed both here and on RomM. Its value is romm.ask_me.
+en = Both Changed
+zh-Hans = 两边都有变更
+es = Ambas cambiaron
+pt-BR = Os dois mudaram
+fr = Les deux ont changé
+de = Beide geändert
+ja = 両方変更あり
+it = Entrambi cambiati
+vi = Cả hai đều đổi
+
+[romm.changed_both]
+note = The line under Two Saves: %s is the game; its save changed on this handheld and on RomM.
+en = %s changed here and on RomM since the last sync.
+zh-Hans = %s 自上次同步后在本机和 RomM 上都有变更。
+es = %s cambió aquí y en RomM desde la última sincronización.
+pt-BR = %s mudou aqui e no RomM desde a última sincronização.
+fr = %s a changé ici et sur RomM depuis la dernière synchro.
+de = %s wurde hier und in RomM seit dem letzten Abgleich geändert.
+ja = %s は前回の同期以降、本機と RomM の両方で変更されました。
+it = %s è cambiato qui e su RomM dall'ultima sincronizzazione.
+vi = %s đã đổi ở máy này và trên RomM từ lần đồng bộ trước.
+
+[romm.connected_to]
+note = The line under the pairing's first step: the Wi-Fi network, %s.
+en = Connected to %s
+zh-Hans = 已连接到 %s
+es = Conectado a %s
+pt-BR = Conectado a %s
+fr = Connecté à %s
+de = Verbunden mit %s
+ja = %s に接続中
+it = Connesso a %s
+vi = Đã kết nối %s
+
+[romm.decide_later]
+note = B on the Two Saves question: nothing changes, the game starts on this handheld's save, and the next sync asks again.
+en = Decide Later
+zh-Hans = 稍后决定
+es = Decidir luego
+pt-BR = Decidir depois
+fr = Décider plus tard
+de = Später entscheiden
+ja = 後で決める
+it = Decidi dopo
+vi = Để sau
+
+[romm.downloading]
+note = The queue page's heading.
+en = Downloading
+zh-Hans = 正在下载
+es = Descargando
+pt-BR = Baixando
+fr = Téléchargements
+de = Downloads
+ja = ダウンロード中
+it = Download
+vi = Đang tải
+
+[romm.downloading_pct]
+note = A fact's label on the RomM panel: how many download, then %d%% how far the one going is.
+en = downloading · %d%%
+zh-Hans = 下载中 · %d%%
+es = descargando · %d%%
+pt-BR = baixando · %d%%
+fr = en cours · %d%%
+de = laden · %d%%
+ja = ダウンロード中 · %d%%
+it = in download · %d%%
+vi = đang tải · %d%%
+
+[romm.downloading_word]
+note = A fact's label on the RomM panel, after a number: how many are downloading.
+en = downloading
+zh-Hans = 下载中
+es = descargando
+pt-BR = baixando
+fr = en cours
+de = laden
+ja = ダウンロード中
+it = in download
+vi = đang tải
+
+[romm.failed_http]
+note = A download's line: it failed, RomM answered with the HTTP status %d.
+en = Failed · HTTP %d
+zh-Hans = 失败 · HTTP %d
+es = Error · HTTP %d
+pt-BR = Falhou · HTTP %d
+fr = Échec · HTTP %d
+de = Fehlgeschlagen · HTTP %d
+ja = 失敗 · HTTP %d
+it = Non riuscito · HTTP %d
+vi = Lỗi · HTTP %d
+
+[romm.all]
+note = The filter chip of a system's games: every game, before a count.
+en = All
+zh-Hans = 全部
+es = Todos
+pt-BR = Todos
+fr = Tous
+de = Alle
+ja = すべて
+it = Tutti
+vi = Tất cả
+
+[romm.filter_here]
+note = The filter chip of a system's games: only those on the card.
+en = On This Card
+zh-Hans = 本卡上
+es = En esta tarjeta
+pt-BR = Neste cartão
+fr = Sur cette carte
+de = Auf dieser Karte
+ja = このカード
+it = Su questa scheda
+vi = Trên thẻ này
+
+[romm.filter_not_here]
+note = The filter chip of a system's games: only those not on the card yet.
+en = Not Here
+zh-Hans = 不在本卡
+es = No están aquí
+pt-BR = Não estão aqui
+fr = Pas ici
+de = Nicht hier
+ja = 未ダウンロード
+it = Non qui
+vi = Chưa có
+
+[romm.games_systems]
+note = A count line: %d games in %d systems.
+en = %d games · %d systems
+zh-Hans = %d 个游戏 · %d 个系统
+es = %d juegos · %d sistemas
+pt-BR = %d jogos · %d sistemas
+fr = %d jeux · %d systèmes
+de = %d Spiele · %d Systeme
+ja = %d 本 · %d システム
+it = %d giochi · %d sistemi
+vi = %d game · %d hệ máy
+
+[romm.games_word]
+note = A tile's label under a number when the handheld was paired: games on RomM.
+en = Games
+zh-Hans = 游戏
+es = Juegos
+pt-BR = Jogos
+fr = Jeux
+de = Spiele
+ja = ゲーム
+it = Giochi
+vi = Game
+
+[romm.get_newest]
+note = The value of romm.before_game: the newer save of the two is used.
+en = Get the Newest
+zh-Hans = 获取最新
+es = Traer la más reciente
+pt-BR = Pegar o mais recente
+fr = Prendre la plus récente
+de = Neuesten holen
+ja = 最新を取得
+it = Prendi il più recente
+vi = Lấy bản mới nhất
+
+[romm.getting_save]
+note = The line on a game's loading screen while its save comes from RomM.
+en = Getting your save from RomM
+zh-Hans = 正在从 RomM 获取存档
+es = Trayendo tu partida de RomM
+pt-BR = Pegando seu save do RomM
+fr = Récupération de la sauvegarde sur RomM
+de = Spielstand wird von RomM geholt
+ja = RomM からセーブを取得中
+it = Recupero del salvataggio da RomM
+vi = Đang lấy save từ RomM
+
+[romm.go_to]
+note = A row label in RomM's settings: where downloaded games go.
+en = Downloads Go To
+zh-Hans = 下载位置
+es = Las descargas van a
+pt-BR = Downloads vão para
+fr = Les téléchargements vont dans
+de = Downloads landen in
+ja = 保存先
+it = I download vanno in
+vi = Lưu game tải về vào
+
+[romm.go_to_where]
+note = The value of romm.go_to: each game into its system's own folder.
+en = Its System's Folder
+zh-Hans = 对应系统的文件夹
+es = La carpeta de su sistema
+pt-BR = A pasta do sistema
+fr = Le dossier de son système
+de = Ordner des Systems
+ja = システムのフォルダ
+it = La cartella del sistema
+vi = Thư mục của hệ máy
+
+[romm.here]
+note = A search result's state: the game is on the card.
+en = Here
+zh-Hans = 已在本机
+es = Aquí
+pt-BR = Aqui
+fr = Ici
+de = Hier
+ja = あり
+it = Qui
+vi = Đã có
+
+[romm.in_background]
+note = B on the queue page: leave it, the downloads go on.
+en = Continue in Background
+zh-Hans = 后台继续
+es = Seguir en segundo plano
+pt-BR = Continuar em segundo plano
+fr = Continuer en arrière-plan
+de = Im Hintergrund weiter
+ja = バックグラウンドで続行
+it = Continua in background
+vi = Chạy nền
+
+[romm.keep_5]
+note = The value of romm.backups: the last five are kept.
+en = Keep 5
+zh-Hans = 保留 5 个
+es = Guardar 5
+pt-BR = Manter 5
+fr = Garder 5
+de = 5 behalten
+ja = 5 件保持
+it = Tieni 5
+vi = Giữ 5 bản
+
+[romm.key_edit_search]
+note = A key's word on search results: type the search again.
+en = Edit Search
+zh-Hans = 修改搜索
+es = Editar búsqueda
+pt-BR = Editar busca
+fr = Modifier
+de = Suche ändern
+ja = 検索を編集
+it = Modifica ricerca
+vi = Sửa tìm kiếm
+
+[romm.key_filter]
+note = A key's word on a system's games: All, On This Card, Not Here in turn.
+en = Filter
+zh-Hans = 筛选
+es = Filtrar
+pt-BR = Filtrar
+fr = Filtrer
+de = Filter
+ja = 絞り込み
+it = Filtra
+vi = Lọc
+
+[romm.key_page]
+note = A key's word: L1 and R1 move a page at a time.
+en = Page
+zh-Hans = 翻页
+es = Página
+pt-BR = Página
+fr = Page
+de = Seite
+ja = ページ
+it = Pagina
+vi = Trang
+
+[romm.key_queue]
+note = A key's word on the library: SELECT opens what is downloading.
+en = Queue
+zh-Hans = 队列
+es = Cola
+pt-BR = Fila
+fr = File
+de = Warteschlange
+ja = キュー
+it = Coda
+vi = Hàng đợi
+
+[romm.key_system]
+note = A key's word on search results: X shows one system's results in turn, then all.
+en = System
+zh-Hans = 系统
+es = Sistema
+pt-BR = Sistema
+fr = Système
+de = System
+ja = システム
+it = Sistema
+vi = Hệ máy
+
+[romm.later]
+note = In the Latest list on Save Sync, the time of save states: they come in a later version.
+en = later
+zh-Hans = 稍后
+es = más adelante
+pt-BR = em breve
+fr = plus tard
+de = später
+ja = 今後
+it = in seguito
+vi = sau này
+
+[romm.latest]
+note = The heading of the list of the last saves synced, on Save Sync.
+en = Latest
+zh-Hans = 最近
+es = Recientes
+pt-BR = Recentes
+fr = Récents
+de = Zuletzt
+ja = 最近
+it = Recenti
+vi = Gần đây
+
+[romm.new_code]
+note = X on the pairing page: ask RomM for a new code.
+en = New Code
+zh-Hans = 新代码
+es = Nuevo código
+pt-BR = Novo código
+fr = Nouveau code
+de = Neuer Code
+ja = 新しいコード
+it = Nuovo codice
+vi = Mã mới
+
+[romm.n_found]
+note = In the keyboard's field while a search is typed: how many games it finds so far, %d.
+en = %d found
+zh-Hans = 找到 %d 个
+es = %d encontrados
+pt-BR = %d encontrados
+fr = %d trouvés
+de = %d gefunden
+ja = %d 件
+it = %d trovati
+vi = Tìm thấy %d
+
+[romm.n_here]
+note = A system's value in the library: %d games on RomM, %d of them on this card.
+en = %d · %d here
+zh-Hans = %d · 本机 %d
+es = %d · %d aquí
+pt-BR = %d · %d aqui
+fr = %d · %d ici
+de = %d · %d hier
+ja = %d · %d 件あり
+it = %d · %d qui
+vi = %d · có %d
+
+[romm.no_answer_kept]
+note = The warning on the queue page: RomM did not answer within %d seconds; the download goes on from where it stopped.
+en = RomM gave no answer in %d s · it goes on from where it stopped
+zh-Hans = RomM %d 秒未响应 · 将从中断处继续
+es = RomM no respondió en %d s · seguirá donde se quedó
+pt-BR = O RomM não respondeu em %d s · continua de onde parou
+fr = RomM n'a pas répondu en %d s · reprise là où ça s'est arrêté
+de = RomM antwortete %d s nicht · es geht dort weiter, wo es stoppte
+ja = RomM が %d 秒応答なし · 中断した所から再開します
+it = RomM non ha risposto in %d s · riprende da dove si è fermato
+vi = RomM không trả lời sau %d giây · sẽ tải tiếp từ chỗ đã dừng
+
+[romm.no_bios]
+note = A game's fact: its system needs no BIOS.
+en = No BIOS needed
+zh-Hans = 无需 BIOS
+es = No necesita BIOS
+pt-BR = Não precisa de BIOS
+fr = Aucun BIOS requis
+de = Kein BIOS nötig
+ja = BIOS 不要
+it = Nessun BIOS richiesto
+vi = Không cần BIOS
+
+[romm.n_of_n]
+note = The line under Downloading: the %d-th of %d downloads, and how far the one going is, %d%%.
+en = %d of %d · %d%%
+zh-Hans = 第 %d/%d 个 · %d%%
+es = %d de %d · %d%%
+pt-BR = %d de %d · %d%%
+fr = %d sur %d · %d%%
+de = %d von %d · %d%%
+ja = %d / %d · %d%%
+it = %d di %d · %d%%
+vi = %d / %d · %d%%
+
+[romm.n_on_card]
+note = A system's fact: %d of its games are on this card, %s in all (a size).
+en = %d on this card · %s
+zh-Hans = 本卡 %d 个 · %s
+es = %d en esta tarjeta · %s
+pt-BR = %d neste cartão · %s
+fr = %d sur cette carte · %s
+de = %d auf dieser Karte · %s
+ja = このカードに %d 本 · %s
+it = %d su questa scheda · %s
+vi = %d trên thẻ này · %s
+
+[romm.none_here]
+note = A system's value in the library: %d games on RomM, none on this card.
+en = %d · none here
+zh-Hans = %d · 本机无
+es = %d · ninguno aquí
+pt-BR = %d · nenhum aqui
+fr = %d · aucun ici
+de = %d · keins hier
+ja = %d · なし
+it = %d · nessuno qui
+vi = %d · chưa có
+
+[romm.no_romm_queue]
+note = The library's warning line when RomM did not answer.
+en = RomM is out of reach · downloads wait in the queue
+zh-Hans = 无法连接 RomM · 下载在队列中等待
+es = RomM no responde · las descargas esperan en la cola
+pt-BR = O RomM está fora do alcance · os downloads aguardam na fila
+fr = RomM injoignable · les téléchargements attendent
+de = RomM nicht erreichbar · Downloads warten
+ja = RomM に接続できません · ダウンロードは待機中
+it = RomM non raggiungibile · i download restano in coda
+vi = Không kết nối được RomM · game chờ trong hàng đợi
+
+[romm.no_wifi_queue]
+note = The library's warning line with no Wi-Fi.
+en = No Wi-Fi · downloads wait in the queue
+zh-Hans = 无 Wi-Fi · 下载在队列中等待
+es = Sin Wi-Fi · las descargas esperan en la cola
+pt-BR = Sem Wi-Fi · os downloads aguardam na fila
+fr = Pas de Wi-Fi · les téléchargements attendent
+de = Kein WLAN · Downloads warten
+ja = Wi-Fi なし · ダウンロードは待機中
+it = Nessun Wi-Fi · i download restano in coda
+vi = Không có Wi-Fi · game chờ trong hàng đợi
+
+[romm.on]
+note = A tile's value when the handheld was paired: Save Sync is on.
+en = On
+zh-Hans = 开启
+es = Activado
+pt-BR = Ativado
+fr = Activé
+de = An
+ja = オン
+it = Attivo
+vi = Bật
+
+[romm.on_romm_save]
+note = The second answer's line on Two Saves: the save on RomM.
+en = The save on RomM
+zh-Hans = RomM 上的存档
+es = La partida de RomM
+pt-BR = O save no RomM
+fr = La sauvegarde sur RomM
+de = Spielstand in RomM
+ja = RomM のセーブ
+it = Il salvataggio su RomM
+vi = Save trên RomM
+
+[romm.on_this_card]
+note = A fact's words: on this card (a game, or after a count).
+en = on this card
+zh-Hans = 在本卡上
+es = en esta tarjeta
+pt-BR = neste cartão
+fr = sur cette carte
+de = auf dieser Karte
+ja = このカードに
+it = su questa scheda
+vi = trên thẻ này
+
+[romm.open_library]
+note = A on the Paired page.
+en = Open the Library
+zh-Hans = 打开游戏库
+es = Abrir la biblioteca
+pt-BR = Abrir a biblioteca
+fr = Ouvrir la bibliothèque
+de = Bibliothek öffnen
+ja = ライブラリを開く
+it = Apri la libreria
+vi = Mở thư viện
+
+[romm.or_open]
+note = On the pairing page, beside the code to scan: the page to open on a phone, %s, to type the code on.
+en = Or open %s and type
+zh-Hans = 或打开 %s 并输入
+es = O abre %s y escribe
+pt-BR = Ou abra %s e digite
+fr = Ou ouvrez %s et tapez
+de = Oder %s öffnen und eingeben
+ja = または %s を開いて入力
+it = Oppure apri %s e digita
+vi = Hoặc mở %s và nhập
+
+[romm.other_kept]
+note = The foot of the Two Saves question.
+en = The other is kept as a backup.
+zh-Hans = 另一份会保留为备份。
+es = La otra se guarda como copia.
+pt-BR = O outro fica como backup.
+fr = L'autre est gardée en secours.
+de = Der andere wird gesichert.
+ja = もう一方はバックアップされます。
+it = L'altro resta come backup.
+vi = Bản còn lại được giữ làm dự phòng.
+
+[romm.pair_first]
+note = The RomM Library row's value in Downloads before the handheld is paired.
+en = Pair First
+zh-Hans = 请先配对
+es = Primero empareja
+pt-BR = Pareie primeiro
+fr = Associer d'abord
+de = Erst koppeln
+ja = 先にペアリング
+it = Prima associa
+vi = Cần ghép nối
+
+[romm.pair_note]
+note = The note under RomM's settings while not paired, and the line under Downloads' rows.
+en = Pair once with your RomM: a code on this screen, approved on your phone
+zh-Hans = 与你的 RomM 配对一次：本屏显示代码，在手机上批准
+es = Empareja una vez con tu RomM: un código en esta pantalla, aprobado en tu móvil
+pt-BR = Pareie uma vez com seu RomM: um código nesta tela, aprovado no celular
+fr = Associez une fois votre RomM : un code ici, approuvé sur votre téléphone
+de = Einmal mit deinem RomM koppeln: Code hier, auf dem Handy bestätigen
+ja = RomM と一度ペアリング：この画面のコードをスマホで承認
+it = Associa una volta il tuo RomM: un codice qui, approvato sul telefono
+vi = Ghép nối một lần với RomM: mã trên màn hình này, duyệt trên điện thoại
+
+[romm.queue_empty]
+note = The queue page when nothing was asked to download.
+en = Nothing to download
+zh-Hans = 没有下载
+es = Nada que descargar
+pt-BR = Nada para baixar
+fr = Rien à télécharger
+de = Nichts zu laden
+ja = ダウンロードなし
+it = Niente da scaricare
+vi = Không có gì đang tải
+
+[romm.remove]
+note = X on the queue page: take the selected download out of the queue.
+en = Remove
+zh-Hans = 移除
+es = Quitar
+pt-BR = Remover
+fr = Retirer
+de = Entfernen
+ja = 削除
+it = Rimuovi
+vi = Bỏ
+
+[romm.replaces_here]
+note = The second answer's second line on Two Saves.
+en = Replaces the one on this handheld
+zh-Hans = 替换本机上的存档
+es = Sustituye la de esta consola
+pt-BR = Substitui o deste aparelho
+fr = Remplace celle de cette console
+de = Ersetzt den auf diesem Gerät
+ja = 本機のセーブを置き換えます
+it = Sostituisce quello di questa console
+vi = Thay bản trên máy này
+
+[romm.save_decide]
+note = A game's fact: its save changed on both sides and waits for a choice; %s is when.
+en = Save to decide · %s
+zh-Hans = 存档待决定 · %s
+es = Partida por decidir · %s
+pt-BR = Save a decidir · %s
+fr = Sauvegarde à trancher · %s
+de = Spielstand offen · %s
+ja = セーブ要確認 · %s
+it = Salvataggio da decidere · %s
+vi = Save chờ chọn · %s
+
+[romm.saves_synced]
+note = A system's fact: how many of its saves are synced with RomM, %d.
+en.one = %d save synced
+en.other = %d saves synced
+zh-Hans = %d 个存档已同步
+es.one = %d partida sincronizada
+es.other = %d partidas sincronizadas
+pt-BR.one = %d save sincronizado
+pt-BR.other = %d saves sincronizados
+fr.one = %d sauvegarde synchro
+fr.other = %d sauvegardes synchro
+de.one = %d Spielstand abgeglichen
+de.other = %d Spielstände abgeglichen
+ja = %d 件のセーブを同期済み
+it.one = %d salvataggio sincronizzato
+it.other = %d salvataggi sincronizzati
+vi = %d save đã đồng bộ
+
+[romm.saves_waiting]
+note = A fact's label on the RomM panel, after a number: saves waiting to go to RomM.
+en = saves waiting
+zh-Hans = 个存档待发送
+es = partidas en espera
+pt-BR = saves aguardando
+fr = sauvegardes en attente
+de = Spielstände warten
+ja = 件のセーブ待機中
+it = salvataggi in attesa
+vi = save đang chờ
+
+[romm.save_synced]
+note = A game's fact: its save was last synced with RomM at %s.
+en = Save synced · %s
+zh-Hans = 存档已同步 · %s
+es = Partida sincronizada · %s
+pt-BR = Save sincronizado · %s
+fr = Sauvegarde synchro · %s
+de = Spielstand abgeglichen · %s
+ja = セーブ同期済み · %s
+it = Salvataggio sincronizzato · %s
+vi = Save đã đồng bộ · %s
+
+[romm.search_all_key]
+note = Y on the library: search every system's games.
+en = Search All
+zh-Hans = 全部搜索
+es = Buscar en todo
+pt-BR = Buscar em tudo
+fr = Tout chercher
+de = Alles suchen
+ja = 全体検索
+it = Cerca ovunque
+vi = Tìm tất cả
+
+[romm.search_romm]
+note = The keyboard's title for a search of RomM's games.
+en = Search RomM
+zh-Hans = 搜索 RomM
+es = Buscar en RomM
+pt-BR = Buscar no RomM
+fr = Chercher dans RomM
+de = RomM durchsuchen
+ja = RomM を検索
+it = Cerca su RomM
+vi = Tìm trên RomM
+
+[romm.send_it]
+note = The value of romm.after_game: the save goes to RomM.
+en = Send It
+zh-Hans = 发送
+es = Enviarla
+pt-BR = Enviar
+fr = L'envoyer
+de = Senden
+ja = 送信
+it = Invialo
+vi = Gửi lên
+
+[romm.sent_after]
+note = The first answer's second line on Two Saves.
+en = Sent to RomM after you play
+zh-Hans = 游戏结束后发送到 RomM
+es = Se envía a RomM al terminar
+pt-BR = Enviado ao RomM depois de jogar
+fr = Envoyée à RomM après la partie
+de = Nach dem Spiel an RomM
+ja = プレイ後 RomM に送信
+it = Inviato a RomM dopo il gioco
+vi = Gửi lên RomM sau khi chơi
+
+[romm.shows_as]
+note = On the Paired page: the name RomM shows this handheld by, %s.
+en = Shows in RomM as “%s”
+zh-Hans = 在 RomM 中显示为“%s”
+es = Aparece en RomM como «%s»
+pt-BR = Aparece no RomM como “%s”
+fr = Apparaît dans RomM sous « %s »
+de = In RomM als „%s“
+ja = RomM での表示名「%s」
+it = In RomM appare come “%s”
+vi = Hiện trên RomM là “%s”
+
+[romm.states]
+note = In the Latest list on Save Sync: save states, which sync in a later version.
+en = Save states
+zh-Hans = 即时存档
+es = Estados guardados
+pt-BR = Save states
+fr = États de jeu
+de = Speicherstände
+ja = ステートセーブ
+it = Stati salvati
+vi = Save state
+
+[romm.states_later]
+note = The line at the foot of Save Sync.
+en = Save states sync between your handhelds comes later
+zh-Hans = 掌机之间的即时存档同步将在以后提供
+es = La sincronización de estados entre consolas llegará más adelante
+pt-BR = A sincronização de save states entre aparelhos vem depois
+fr = La synchro des états entre consoles arrivera plus tard
+de = Abgleich von Speicherständen zwischen Geräten kommt später
+ja = 携帯機間のステート同期は今後対応予定
+it = La sincronizzazione degli stati tra console arriverà più avanti
+vi = Đồng bộ save state giữa các máy sẽ có sau
+
+[romm.step_approve]
+note = The pairing's third step: %s is the name the handheld shows in RomM.
+en = Tap Approve for “%s”
+zh-Hans = 为“%s”点按批准
+es = Toca Aprobar para «%s»
+pt-BR = Toque em Aprovar para “%s”
+fr = Touchez Approuver pour « %s »
+de = Bei „%s“ auf Bestätigen tippen
+ja = 「%s」の承認をタップ
+it = Tocca Approva per “%s”
+vi = Nhấn Duyệt cho “%s”
+
+[romm.step_n]
+note = The line under the pairing's heading: step %d of %d.
+en = Step %d of %d
+zh-Hans = 第 %d 步，共 %d 步
+es = Paso %d de %d
+pt-BR = Passo %d de %d
+fr = Étape %d sur %d
+de = Schritt %d von %d
+ja = ステップ %d / %d
+it = Passo %d di %d
+vi = Bước %d/%d
+
+[romm.step_scan]
+note = The pairing's first step.
+en = Scan the code with your phone
+zh-Hans = 用手机扫描代码
+es = Escanea el código con el móvil
+pt-BR = Escaneie o código com o celular
+fr = Scannez le code avec votre téléphone
+de = Code mit dem Handy scannen
+ja = スマホでコードを読み取る
+it = Scansiona il codice col telefono
+vi = Quét mã bằng điện thoại
+
+[romm.step_sign_in]
+note = The pairing's second step.
+en = Sign in to RomM if asked
+zh-Hans = 如有提示请登录 RomM
+es = Inicia sesión en RomM si lo pide
+pt-BR = Entre no RomM se pedir
+fr = Connectez-vous à RomM si demandé
+de = Bei RomM anmelden, falls gefragt
+ja = 必要なら RomM にログイン
+it = Accedi a RomM se richiesto
+vi = Đăng nhập RomM nếu được hỏi
+
+[romm.syncing]
+note = The line under Save Sync's heading while saves are being sent.
+en = Syncing…
+zh-Hans = 同步中…
+es = Sincronizando…
+pt-BR = Sincronizando…
+fr = Synchronisation…
+de = Abgleich…
+ja = 同期中…
+it = Sincronizzazione…
+vi = Đang đồng bộ…
+
+[romm.sync_none_yet]
+note = The line under Save Sync's heading before any save synced.
+en = Nothing synced yet
+zh-Hans = 尚未同步
+es = Aún nada sincronizado
+pt-BR = Nada sincronizado ainda
+fr = Rien de synchronisé
+de = Noch nichts abgeglichen
+ja = まだ同期なし
+it = Ancora nulla sincronizzato
+vi = Chưa đồng bộ gì
+
+[romm.systems_word]
+note = A tile's label under a number when the handheld was paired: systems on RomM.
+en = Systems
+zh-Hans = 系统
+es = Sistemas
+pt-BR = Sistemas
+fr = Systèmes
+de = Systeme
+ja = システム
+it = Sistemi
+vi = Hệ máy
+
+[romm.this_handheld]
+note = The first answer's line on Two Saves when the save's time is not known.
+en = This handheld
+zh-Hans = 本机
+es = Esta consola
+pt-BR = Este aparelho
+fr = Cette console
+de = Dieses Gerät
+ja = 本機
+it = Questa console
+vi = Máy này
+
+[romm.this_handheld_at]
+note = The first answer's line on Two Saves: the save on this handheld, changed at %s.
+en = This handheld · %s
+zh-Hans = 本机 · %s
+es = Esta consola · %s
+pt-BR = Este aparelho · %s
+fr = Cette console · %s
+de = Dieses Gerät · %s
+ja = 本機 · %s
+it = Questa console · %s
+vi = Máy này · %s
+
+[romm.two_saves]
+note = The heading of the question when a save changed both here and on RomM.
+en = Two Saves
+zh-Hans = 两份存档
+es = Dos partidas
+pt-BR = Dois saves
+fr = Deux sauvegardes
+de = Zwei Spielstände
+ja = 2 つのセーブ
+it = Due salvataggi
+vi = Hai bản save
+
+[romm.type_address]
+note = The tile on the pairing's first step: type the RomM server's address.
+en = Type the Address
+zh-Hans = 输入地址
+es = Escribir la dirección
+pt-BR = Digitar o endereço
+fr = Saisir l'adresse
+de = Adresse eingeben
+ja = アドレスを入力
+it = Digita l'indirizzo
+vi = Nhập địa chỉ
+
+[romm.unpair]
+note = A row in RomM's settings: forget the pairing.
+en = Unpair
+zh-Hans = 取消配对
+es = Desemparejar
+pt-BR = Desparear
+fr = Dissocier
+de = Entkoppeln
+ja = ペアリング解除
+it = Dissocia
+vi = Hủy ghép nối
+
+[romm.unpair_note]
+note = The note under RomM's settings while paired.
+en = Unpairing takes this handheld's access back. Games and saves stay on the card.
+zh-Hans = 取消配对会收回本机的访问权限。游戏和存档仍保留在卡上。
+es = Desemparejar retira el acceso de esta consola. Los juegos y partidas siguen en la tarjeta.
+pt-BR = Desparear remove o acesso deste aparelho. Jogos e saves ficam no cartão.
+fr = Dissocier retire l'accès de cette console. Jeux et sauvegardes restent sur la carte.
+de = Entkoppeln entzieht diesem Gerät den Zugriff. Spiele und Spielstände bleiben auf der Karte.
+ja = 解除すると本機のアクセスは取り消されます。ゲームとセーブはカードに残ります。
+it = Dissociare revoca l'accesso di questa console. Giochi e salvataggi restano sulla scheda.
+vi = Hủy ghép nối sẽ thu hồi quyền của máy này. Game và save vẫn ở trên thẻ.
+
+[romm.waiting]
+note = A download's value: it waits its turn, or for RomM.
+en = Waiting
+zh-Hans = 等待中
+es = En espera
+pt-BR = Aguardando
+fr = En attente
+de = Wartet
+ja = 待機中
+it = In attesa
+vi = Đang chờ
+
+[romm.waiting_approval]
+note = The line on the pairing page: waiting for the phone; a new code comes in %d minutes and %02d seconds.
+en = Waiting for your approval · a new code in %d:%02d
+zh-Hans = 等待你的批准 · %d:%02d 后换新代码
+es = Esperando tu aprobación · nuevo código en %d:%02d
+pt-BR = Aguardando sua aprovação · novo código em %d:%02d
+fr = En attente de votre accord · nouveau code dans %d:%02d
+de = Warte auf deine Bestätigung · neuer Code in %d:%02d
+ja = 承認待ち · %d:%02d 後に新しいコード
+it = In attesa di approvazione · nuovo codice tra %d:%02d
+vi = Đang chờ bạn duyệt · mã mới sau %d:%02d
+
+[romm.waiting_romm]
+note = The line under Downloading when RomM stopped answering; %d%% is how far the download got.
+en = Waiting for RomM · %d%%
+zh-Hans = 等待 RomM · %d%%
+es = Esperando a RomM · %d%%
+pt-BR = Aguardando o RomM · %d%%
+fr = En attente de RomM · %d%%
+de = Warte auf RomM · %d%%
+ja = RomM 待ち · %d%%
+it = In attesa di RomM · %d%%
+vi = Chờ RomM · %d%%
+
+[romm.where]
+note = The pairing's first step: the question.
+en = Where is your RomM?
+zh-Hans = 你的 RomM 在哪里？
+es = ¿Dónde está tu RomM?
+pt-BR = Onde está seu RomM?
+fr = Où est votre RomM ?
+de = Wo ist dein RomM?
+ja = RomM はどこ？
+it = Dov'è il tuo RomM?
+vi = RomM của bạn ở đâu?
+
+[romm.who_on]
+note = On the Paired page: the user name %s on the server %s.
+en = %s on %s
+zh-Hans = %s @ %s
+es = %s en %s
+pt-BR = %s em %s
+fr = %s sur %s
+de = %s auf %s
+ja = %s（%s）
+it = %s su %s
+vi = %s trên %s
+
+[romm.why]
+note = X on the library when RomM did not answer: show which step failed.
+en = Why
+zh-Hans = 原因
+es = Por qué
+pt-BR = Por quê
+fr = Pourquoi
+de = Warum
+ja = 理由
+it = Perché
+vi = Lý do
+
+[romm.wifi_connected]
+note = The Wi-Fi step's value on the page that says RomM could not be reached: connected to %s.
+en = Connected · %s
+zh-Hans = 已连接 · %s
+es = Conectado · %s
+pt-BR = Conectado · %s
+fr = Connecté · %s
+de = Verbunden · %s
+ja = 接続済み · %s
+it = Connesso · %s
+vi = Đã kết nối · %s
+
+[romm.x_of_y]
+note = A download's line: %s the system, then %s of %s (sizes).
+en = %s · %s of %s
+zh-Hans = %s · %s / %s
+es = %s · %s de %s
+pt-BR = %s · %s de %s
+fr = %s · %s sur %s
+de = %s · %s von %s
+ja = %s · %s / %s
+it = %s · %s di %s
+vi = %s · %s / %s
+
+[romm.n_on_romm]
+note = A system's fact: how many games RomM has for it, %d.
+en.one = %d game on RomM
+en.other = %d games on RomM
+zh-Hans = RomM 上 %d 个游戏
+es.one = %d juego en RomM
+es.other = %d juegos en RomM
+pt-BR.one = %d jogo no RomM
+pt-BR.other = %d jogos no RomM
+fr.one = %d jeu sur RomM
+fr.other = %d jeux sur RomM
+de.one = %d Spiel in RomM
+de.other = %d Spiele in RomM
+ja = RomM に %d 本
+it.one = %d gioco su RomM
+it.other = %d giochi su RomM
+vi = %d game trên RomM
+
+[romm.games_systems_label]
+note = A fact's label on the RomM panel after the number of games: in how many systems, %d.
+en.one = games · %d system
+en.other = games · %d systems
+zh-Hans = 个游戏 · %d 个系统
+es.one = juegos · %d sistema
+es.other = juegos · %d sistemas
+pt-BR.one = jogos · %d sistema
+pt-BR.other = jogos · %d sistemas
+fr.one = jeux · %d système
+fr.other = jeux · %d systèmes
+de.one = Spiele · %d System
+de.other = Spiele · %d Systeme
+ja = 本 · %d システム
+it.one = giochi · %d sistema
+it.other = giochi · %d sistemi
+vi = game · %d hệ máy
+
+[romm.save_later]
+note = The line on a game's loading screen when RomM could not be reached: the game starts on the card's save, which goes to RomM when it is back.
+en = RomM is out of reach · playing on this card's save
+zh-Hans = 无法连接 RomM · 使用本卡上的存档
+es = RomM no responde · se juega con la partida de la tarjeta
+pt-BR = O RomM está fora do alcance · jogando com o save do cartão
+fr = RomM injoignable · partie sur la sauvegarde de la carte
+de = RomM nicht erreichbar · Spielstand der Karte wird genutzt
+ja = RomM に接続できません · カードのセーブで起動
+it = RomM non raggiungibile · si gioca col salvataggio della scheda
+vi = Không kết nối được RomM · chơi bằng save trên thẻ
+
+[romm.hub_line]
+note = The line over Downloads' keys on RomM's two rows once the handheld is paired.
+en = Your RomM games, and saves that sync by themselves
+zh-Hans = 你的 RomM 游戏，以及自动同步的存档
+es = Tus juegos de RomM y partidas que se sincronizan solas
+pt-BR = Seus jogos do RomM e saves que sincronizam sozinhos
+fr = Vos jeux RomM, et des sauvegardes synchronisées toutes seules
+de = Deine RomM-Spiele und Spielstände, die sich selbst abgleichen
+ja = RomM のゲームと、自動で同期するセーブ
+it = I tuoi giochi RomM e salvataggi che si sincronizzano da soli
+vi = Game RomM của bạn, và save tự đồng bộ
+
+[romm.hub_pair]
+note = The line over Downloads' keys on RomM's two rows before the handheld is paired. tight.
+en = Pair once: a code here, approved on your phone
+zh-Hans = 配对一次：此处显示代码，在手机上批准
+es = Empareja una vez: un código aquí, aprobado en tu móvil
+pt-BR = Pareie uma vez: um código aqui, aprovado no celular
+fr = Une seule fois : un code ici, approuvé sur le téléphone
+de = Einmal koppeln: Code hier, auf dem Handy bestätigen
+ja = 一度だけ：ここのコードをスマホで承認
+it = Associa una volta: codice qui, approvato sul telefono
+vi = Ghép nối một lần: mã ở đây, duyệt trên điện thoại

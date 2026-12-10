@@ -15,6 +15,16 @@ void romm_library(app *a);
 void romm_sync_page(app *a);
 #include <stddef.h>
 void romm_row_values(char *lib, size_t ln, char *sync, size_t sn);
+/* Save Sync's row has its tick: paired, nothing waits, and it synced */
+bool romm_sync_ok(void);
+/* The hub has room for the server's panel at its right, and is paired */
+bool romm_hub_side(void);
+/* That panel, at (px, top), colw by h */
+void romm_hub_panel(app *a, int px, int top, int colw, int h);
+
+/* --romm SCREEN: one of the pages on a made-up catalog (src/shots.c) */
+extern const char *shot_romm;
+void romm_shot(app *a);
 
 /* Every frame from the shelf's loop: a save sent behind it settled, and
  * what waited for the network started once it is back */

@@ -16,9 +16,9 @@
  * One text file, <userdata>/romm/catalog.tsv, written whole to a .new beside
  * it and renamed over, so a refresh cut short leaves the last one standing:
  *
- *   #rommcat 1 <TAB> <unix time> <TAB> <server>
+ *   #rommcat 2 <TAB> <unix time> <TAB> <server> <TAB> <account> <TAB> <RomM's version>
  *   P <TAB> id <TAB> slug <TAB> fs_slug <TAB> name <TAB> games
- *   R <TAB> id <TAB> platform <TAB> bytes <TAB> multi <TAB> year <TAB> region <TAB> name <TAB> file
+ *   R <TAB> id <TAB> platform <TAB> bytes <TAB> multi <TAB> year <TAB> region <TAB> cover <TAB> name <TAB> file
  *
  * A tab or a line's end inside a field is written as a space. Read into one
  * buffer, the fields pointed into it: ten thousand games are a few hundred
@@ -29,7 +29,7 @@ typedef struct {
 	long long bytes;
 	bool multi;
 	int year;
-	const char *region, *name, *file;
+	const char *region, *cover, *name, *file;
 } rommcat_rom;
 
 #define ROMMCAT_PLATFORMS 128
@@ -37,6 +37,9 @@ typedef struct {
 /* Read the file kept for the server paired now. False with nothing kept
  * (or kept for another server): an empty catalog. */
 bool rommcat_load(void);
+/* The account it was fetched for and RomM's version then, "" unknown */
+const char *rommcat_user(void);
+const char *rommcat_version(void);
 /* When the catalog in memory was fetched, 0 for none */
 time_t rommcat_when(void);
 /* Goes up each time the catalog in memory is replaced: a page holding
@@ -63,7 +66,8 @@ void          rommcat_drop(void);
 /* Written whole from parsed pages, pure, for tools/romm-check.c: a header
  * line, the platforms, and one game's line into `f`. */
 #include <stdio.h>
-void rommcat_write_head(FILE *f, time_t when, const char *server);
+void rommcat_write_head(FILE *f, time_t when, const char *server, const char *user,
+                        const char *version);
 void rommcat_write_platform(FILE *f, const romm_platform *p);
 void rommcat_write_rom(FILE *f, const romm_rom *r);
 /* A file's text read into the catalog in memory: its buffer is taken (freed

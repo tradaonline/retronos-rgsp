@@ -7568,6 +7568,13 @@ int main(int argc, char *argv[])
 		/* --radl-page STATE: MENU > Achievements' page (radl_page_shot) */
 		else if (!strcmp(argv[i], "--radl-page") && i + 1 < argc)
 			shot_radl_page = atoi(argv[++i]);
+		/* --canvas W: a canvas this wide, after --device, for a screen of a
+		 * shape no profile has yet (3:2's 1152) */
+		else if (!strcmp(argv[i], "--canvas") && i + 1 < argc)
+			canvas_w = atoi(argv[++i]);
+		/* --romm SCREEN: one of RomM's pages (romm_shot) */
+		else if (!strcmp(argv[i], "--romm") && i + 1 < argc)
+			shot_romm = argv[++i];
 		/* --downloads STATE: MENU > Downloads (downloads_shot) */
 		else if (!strcmp(argv[i], "--downloads") && i + 1 < argc)
 			shot_downloads = atoi(argv[++i]);

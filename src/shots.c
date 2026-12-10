@@ -22,6 +22,7 @@
 #include "devmode_screen.h"
 #include "diskpopup.h"
 #include "dl_screen.h"
+#include "romm_screen.h"
 #include "ds/page.h"
 #include "emptyhome.h"
 #include "gamedel_screen.h"
@@ -2120,6 +2121,10 @@ static void shot_compose_once(app *a)
 		return;
 	}
 	/* MENU > Downloads (--downloads STATE) */
+	if (shot_romm) {
+		romm_shot(a);
+		return;
+	}
 	if (shot_downloads >= 0) {
 		downloads_shot(a);
 		return;

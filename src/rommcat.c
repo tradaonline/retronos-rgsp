@@ -18,7 +18,7 @@
 #ifndef ROMMCAT_PAGE
 #define ROMMCAT_PAGE 250
 #endif
-#define HEAD "#rommcat 1"
+#define HEAD "#rommcat 2"
 
 /* The device's own folder (src/platform.h, which brings SDL with it: this
  * file is pure but for its thread, and tools/romm-check.c builds it bare) */
@@ -31,6 +31,7 @@ static int           g_nrom;
 static char         *g_text;
 static time_t        g_when;
 static unsigned      g_gen;
+static char          g_user[64], g_version[32];
 
 /* ---- the file -------------------------------------------------------------- */
 
@@ -50,10 +51,15 @@ static void put(FILE *f, const char *s)
 	for (; s && *s; s++) fputc(*s == '\t' || *s == '\n' || *s == '\r' ? ' ' : *s, f);
 }
 
-void rommcat_write_head(FILE *f, time_t when, const char *server)
+void rommcat_write_head(FILE *f, time_t when, const char *server, const char *user,
+                        const char *version)
 {
 	fprintf(f, HEAD "\t%lld\t", (long long)when);
 	put(f, server);
+	fputc('\t', f);
+	put(f, user);
+	fputc('\t', f);
+	put(f, version);
 	fputc('\n', f);
 }
 
@@ -74,6 +80,8 @@ void rommcat_write_rom(FILE *f, const romm_rom *r)
 	        r->year);
 	put(f, r->region);
 	fputc('\t', f);
+	put(f, r->cover);
+	fputc('\t', f);
 	put(f, r->name);
 	fputc('\t', f);
 	put(f, r->file);
@@ -89,6 +97,7 @@ static void forget_mem(void)
 	g_text = NULL;
 	g_nrom = g_nplat = 0;
 	g_when = 0;
+	g_user[0] = g_version[0] = '\0';
 }
 
 /* The line's fields, its tabs made ends: up to `max`, how many */
@@ -104,7 +113,7 @@ static int fields(char *line, char **f, int max)
 
 bool rommcat_parse(char *text, size_t len, const char *server)
 {
-	char *p = text, *end = text + len, *nl, *f[10];
+	char *p = text, *end = text + len, *nl, *f[11];
 	int lines = 0, nr = 0, np = 0;
 	rommcat_rom *roms;
 	long long when;
@@ -115,18 +124,20 @@ bool rommcat_parse(char *text, size_t len, const char *server)
 	for (nl = text; nl < end; nl++) lines += *nl == '\n';
 	if (!(nl = memchr(p, '\n', len))) { free(text); return false; }
 	*nl = '\0';
-	if (fields(p, f, 3) != 3 || strcmp(f[2], server ? server : "")) { free(text); return false; }
+	if (fields(p, f, 5) != 5 || strcmp(f[2], server ? server : "")) { free(text); return false; }
 	when = strtoll(f[1], NULL, 10);
 	p = nl + 1;
 	if (!(roms = calloc((size_t)(lines > 0 ? lines : 1), sizeof *roms))) { free(text); return false; }
 
 	forget_mem();
+	snprintf(g_user, sizeof g_user, "%s", f[3]);
+	snprintf(g_version, sizeof g_version, "%s", f[4]);
 	while (p < end) {
 		int n;
 
 		if (!(nl = memchr(p, '\n', (size_t)(end - p)))) nl = end;
 		*nl = '\0';
-		n = fields(p, f, 9);
+		n = fields(p, f, 10);
 		if (p[0] == 'P' && n == 6 && np < ROMMCAT_PLATFORMS) {
 			romm_platform *pl = &g_plat[np];
 
@@ -138,7 +149,7 @@ bool rommcat_parse(char *text, size_t len, const char *server)
 			pl->roms = (int)strtol(f[5], NULL, 10);
 			pl->tag = romm_tag_for(pl->slug, pl->fs_slug);
 			np++;
-		} else if (p[0] == 'R' && n == 9 && f[8][0]) {
+		} else if (p[0] == 'R' && n == 10 && f[9][0]) {
 			rommcat_rom *r = &roms[nr++];
 
 			r->id = strtol(f[1], NULL, 10);
@@ -147,8 +158,9 @@ bool rommcat_parse(char *text, size_t len, const char *server)
 			r->multi = f[4][0] == '1';
 			r->year = (int)strtol(f[5], NULL, 10);
 			r->region = f[6];
-			r->name = f[7];
-			r->file = f[8];
+			r->cover = f[7];
+			r->name = f[8];
+			r->file = f[9];
 		}
 		p = nl + 1;
 	}
@@ -192,6 +204,8 @@ bool rommcat_load(void)
 }
 
 time_t rommcat_when(void) { return g_when; }
+const char *rommcat_user(void) { return g_user; }
+const char *rommcat_version(void) { return g_version; }
 unsigned rommcat_gen(void) { return g_gen; }
 
 const romm_platform *rommcat_platforms(int *n)
@@ -248,7 +262,7 @@ static char *fetch(const char *url, const char *to, size_t *len)
 
 static void *refresh_main(void *arg)
 {
-	char dir[512], url[ROMM_URL_MAX + 512], page[600], tmp[600];
+	char dir[512], url[ROMM_URL_MAX + 512], page[600], tmp[600], user[64] = "", version[32] = "";
 	romm_platform *plats = NULL;
 	romm_rom *roms = NULL;
 	FILE *out = NULL;
@@ -264,6 +278,17 @@ static void *refresh_main(void *arg)
 	snprintf(page, sizeof page, "%s/page.json", dir);
 	path_of(tmp, sizeof tmp, ".new");
 
+	/* Whose and which RomM, for the Downloads' panel and the account:
+	 * part of the catalog, so what it says is as old as the list */
+	snprintf(url, sizeof url, "%s/api/heartbeat", g_base);
+	if (!(text = fetch(url, page, &len))) goto done;
+	romm_read_version(text, len, version, sizeof version);
+	free(text);
+	snprintf(url, sizeof url, "%s/api/users/me", g_base);
+	if (!(text = fetch(url, page, &len))) goto done;
+	romm_read_user(text, len, user, sizeof user);
+	free(text);
+
 	snprintf(url, sizeof url, "%s/api/platforms", g_base);
 	if (!(plats = calloc(ROMMCAT_PLATFORMS, sizeof *plats)) ||
 	    !(roms = calloc(ROMMCAT_PAGE, sizeof *roms)))
@@ -273,7 +298,7 @@ static void *refresh_main(void *arg)
 	free(text);
 
 	if (!(out = fopen(tmp, "w"))) goto done;
-	rommcat_write_head(out, time(NULL), g_base);
+	rommcat_write_head(out, time(NULL), g_base, user, version);
 	for (i = 0; i < np; i++) rommcat_write_platform(out, &plats[i]);
 	while (offset < total) {
 		int n;

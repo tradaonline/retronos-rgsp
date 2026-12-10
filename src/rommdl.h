@@ -71,6 +71,9 @@ void rommdl_clear_done(void);
  * (rescan_all) and calls this */
 bool rommdl_shelf_due(bool take);
 
+/* The item at `at` taken out of the queue: stopped if it is the one going,
+ * its .part deleted; the next goes on */
+void rommdl_remove(int at);
 /* Downloads waiting, for the Wi-Fi (`net`) or for RomM */
 int  rommdl_waiting(bool net);
 /* Start again what waits (and what failed, with `failed`), from where each

@@ -389,6 +389,9 @@ static rommsave_result sync_one(const game *g, const char *saves_dir, int timeou
  * threads hand back what happened, and rommsave_push_poll settles it. */
 #define K_WAIT "romm.wait."
 #define K_LAST "romm.sync.last"
+/* Each game's last sync: when, and whether it ended well or waits on the
+ * player (both changed, decided later), for Save Sync's Latest */
+#define K_DONE "romm.synced."
 
 static void wait_key(const char *tag, const char *file, char *out, size_t n)
 {
@@ -404,6 +407,15 @@ static void mark_waiting(const char *tag, const char *core, const char *file, co
 	if (!db_set_str(db_dev(), k, v)) fprintf(stderr, "romm: %s's save not marked to send\n", file);
 }
 
+static void done_mark(const char *tag, const char *file, char state)
+{
+	char k[16 + 8 + ROMM_FILE_MAX], v[32];
+
+	snprintf(k, sizeof k, K_DONE "%s/%s", tag, file);
+	snprintf(v, sizeof v, "%lld\t%c", (long long)time(NULL), state);
+	if (!db_set_str(db_dev(), k, v)) fprintf(stderr, "romm: %s's sync not noted\n", file);
+}
+
 static void synced(const char *tag, const char *file)
 {
 	char k[16 + 8 + ROMM_FILE_MAX];
@@ -411,6 +423,77 @@ static void synced(const char *tag, const char *file)
 	wait_key(tag, file, k, sizeof k);
 	db_del(db_dev(), k);
 	db_set_int(db_dev(), K_LAST, (int)time(NULL));
+	done_mark(tag, file, 'k');
+}
+
+void rommsave_later(const char *tag, const char *file)
+{
+	done_mark(tag, file, 'w');
+}
+
+typedef struct {
+	rommsave_event *out;
+	int max, n;
+	const char *tag;      /* rommsave_synced: one shelf's */
+} latest_ctx;
+
+static bool latest_one(const char *key, const char *value, void *ctx)
+{
+	latest_ctx *c = ctx;
+	rommsave_event e;
+	const char *slash, *tab;
+	int i;
+
+	memset(&e, 0, sizeof e);
+	key += strlen(K_DONE);
+	if (!(slash = strchr(key, '/')) || (size_t)(slash - key) >= sizeof e.tag) return true;
+	memcpy(e.tag, key, (size_t)(slash - key));
+	snprintf(e.file, sizeof e.file, "%s", slash + 1);
+	e.when = (time_t)strtoll(value, NULL, 10);
+	e.warn = (tab = strchr(value, '\t')) && tab[1] == 'w';
+	if (c->tag) {
+		c->n += !strcmp(c->tag, e.tag) && !e.warn;
+		return true;
+	}
+	/* Newest first: put in its place, the oldest falling off the end */
+	if (c->n < c->max) c->n++;
+	else if (e.when <= c->out[c->max - 1].when) return true;
+	for (i = c->n - 1; i > 0 && c->out[i - 1].when < e.when; i--) c->out[i] = c->out[i - 1];
+	c->out[i] = e;
+	return true;
+}
+
+bool rommsave_last_of(const char *tag, const char *file, rommsave_event *out)
+{
+	char k[16 + 8 + ROMM_FILE_MAX], v[32];
+	const char *tab;
+
+	snprintf(k, sizeof k, K_DONE "%s/%s", tag, file);
+	db_get_str(db_dev(), k, v, sizeof v, "");
+	if (!v[0]) return false;
+	memset(out, 0, sizeof *out);
+	snprintf(out->tag, sizeof out->tag, "%s", tag);
+	snprintf(out->file, sizeof out->file, "%s", file);
+	out->when = (time_t)strtoll(v, NULL, 10);
+	out->warn = (tab = strchr(v, '\t')) && tab[1] == 'w';
+	return true;
+}
+
+int rommsave_latest(rommsave_event *out, int max)
+{
+	latest_ctx c = { out, max, 0, NULL };
+
+	if (max <= 0) return 0;
+	db_each_prefix(db_dev(), K_DONE, latest_one, &c);
+	return c.n;
+}
+
+int rommsave_synced(const char *tag)
+{
+	latest_ctx c = { NULL, 0, 0, tag };
+
+	db_each_prefix(db_dev(), K_DONE, latest_one, &c);
+	return c.n;
 }
 
 static bool count_one(const char *key, const char *value, void *ctx)

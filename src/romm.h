@@ -4,6 +4,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <time.h>
 
 /* RomM, a self-hosted game library (romm.app), as a store on the handheld.
  *
@@ -100,12 +101,22 @@ typedef struct {
 	bool multi;                    /* more than one file: a disc set, a folder */
 	char region[24];               /* its first region, "" for none */
 	int  year;                     /* when it came out, 0 unknown */
+	char cover[ROMM_URL_MAX];      /* path_cover_small: its cover's path on the server, "" none */
 } romm_rom;
 
 /* /api/platforms: the platforms with games, up to `max`. Pure. */
 int  romm_read_platforms(const char *json, size_t len, romm_platform *out, int max);
 /* /api/roms: one page of games, up to `max`, and how many match in all. */
 int  romm_read_roms(const char *json, size_t len, romm_rom *out, int max, long *total);
+
+/* /api/heartbeat: RomM's version ("5.5.2"); /api/users/me: the account's
+ * name. Pure; false when the reply has none. */
+bool romm_read_version(const char *json, size_t len, char *out, size_t n);
+bool romm_read_user(const char *json, size_t len, char *out, size_t n);
+/* A cover's address from its path as the server gives it: RomM 5 gives
+ * one from the root ("/assets/romm/resources/..."), older ones under the
+ * resources' folder. False when it does not fit. */
+bool romm_cover_url(const char *base, const char *path, char *out, size_t n);
 
 /* One of a game's files, for a game of more than one (romm_read_files) */
 typedef struct {
@@ -169,6 +180,8 @@ void            romm_pair_stop(void);
  * the code already in it, for the QR */
 const char *romm_pair_code(void);
 const char *romm_pair_link(void);
+/* When the code shown expires (RomM's expires_in) */
+time_t romm_pair_until(void);
 
 /* The /api/auth/device/token reply read, pure: the state the status and the
  * body say, and the token and device id for PAIRED. */

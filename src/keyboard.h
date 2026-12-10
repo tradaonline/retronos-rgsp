@@ -72,6 +72,19 @@ void kb_note_next(const char *note);
 /* The next kb_prompt (or preview) shows `text` dimmed in its field while
  * the field is empty: what START on nothing gives. Once. */
 void kb_placeholder_next(const char *text);
+/* The next prompt finds as it is typed (RomM's search, 11.80): `typed` is
+ * told the text each time it changes and says what the field shows at its
+ * end ("18 found"); `draw`, every frame before the panel, draws what stands
+ * beside it (the ground first: it is drawn over the screen behind), given
+ * the panel's place; the panel's left at `x` (`draw` set; < 0 centred).
+ * NULL for none; taken once, as the note is. */
+typedef struct {
+	void (*typed)(void *ctx, const char *text, char *count, size_t n);
+	void (*draw)(void *ctx, SDL_Renderer *r, const SDL_Rect *panel);
+	int x;
+	void *ctx;
+} kb_live;
+void kb_live_next(const kb_live *l);
 
 kb_result kb_prompt(SDL_Renderer *r, in_state *in, const char *title,
                     char *buf, int cap, kb_panel panel, kb_idle idle,

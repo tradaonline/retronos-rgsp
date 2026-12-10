@@ -258,6 +258,7 @@ int romm_read_roms(const char *json, size_t len, romm_rom *out, int max, long *t
 		if (!r->name[0]) snprintf(r->name, sizeof r->name, "%s", r->file);
 		r->bytes = ll_of(e, "fs_size_bytes");
 		r->multi = js_member(e, "has_multiple_files", &v) && js_is_true(v);
+		str_of(e, "path_cover_small", r->cover, sizeof r->cover);
 		/* Its first region, as the file's tags say it ("USA", "Europe") */
 		{
 			jsv regions, rit = { 0 }, first;
@@ -281,6 +282,31 @@ int romm_read_roms(const char *json, size_t len, romm_rom *out, int max, long *t
 		n++;
 	}
 	return n;
+}
+
+bool romm_read_version(const char *json, size_t len, char *out, size_t n)
+{
+	jsv root = js_root(json, len), sys;
+
+	out[0] = '\0';
+	if (js_member(root, "SYSTEM", &sys)) str_of(sys, "VERSION", out, n);
+	return out[0] != '\0';
+}
+
+bool romm_read_user(const char *json, size_t len, char *out, size_t n)
+{
+	str_of(js_root(json, len), "username", out, n);
+	return out[0] != '\0';
+}
+
+bool romm_cover_url(const char *base, const char *path, char *out, size_t n)
+{
+	int w;
+
+	if (!path || !path[0] || strstr(path, "..")) return false;
+	if (path[0] == '/') w = snprintf(out, n, "%s%s", base, path);
+	else w = snprintf(out, n, "%s/assets/romm/resources/%s", base, path);
+	return w > 0 && (size_t)w < n;
 }
 
 int romm_read_files(const char *json, size_t len, romm_file *out, int max)
@@ -466,6 +492,7 @@ static atomic_int     g_pair_state;
 static atomic_bool    g_pair_stop;
 static char           g_pair_code[32];
 static char           g_pair_link[ROMM_URL_MAX + 96];
+static _Atomic long long g_pair_until;
 /* What the thread hands over once, read by romm_pair_poll on the screens'
  * thread, which alone writes the database */
 static char           g_pair_token[ROMM_TOKEN_MAX];
@@ -528,6 +555,7 @@ static void *pair_main(void *arg)
 	if (js_member(root, "interval", &v) && js_int(v) > 0) interval = (int)js_int(v);
 	if (js_member(root, "expires_in", &v) && js_int(v) > 0) expires = (int)js_int(v);
 	until = time(NULL) + expires;
+	atomic_store(&g_pair_until, (long long)until);
 	atomic_store(&g_pair_state, ROMM_PAIR_CODE);
 
 	snprintf(url, sizeof url, "%s/api/auth/device/token", g_pair_base);
@@ -599,6 +627,7 @@ void romm_pair_stop(void)
 
 const char *romm_pair_code(void) { return g_pair_code; }
 const char *romm_pair_link(void) { return g_pair_link; }
+time_t romm_pair_until(void) { return (time_t)atomic_load(&g_pair_until); }
 
 /* ---- one request behind a page ----------------------------------------------- */
 

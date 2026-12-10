@@ -70,6 +70,20 @@ static void g_head(g_shape *s, float tx, float ty, float dx, float dy)
 	g_fill(s, (g_tri){ tx, ty, bx + px, by + py, bx - px, by - py });
 }
 
+/* A rectangle with its corners cut by `c`: eight strokes, which read as
+ * round at a mark's sizes where four arcs would take 28 */
+static void g_rect(g_shape *s, float x0, float y0, float x1, float y1, float c)
+{
+	g_line(s, x0 + c, y0, x1 - c, y0, G_W);
+	g_line(s, x1 - c, y0, x1, y0 + c, G_W);
+	g_line(s, x1, y0 + c, x1, y1 - c, G_W);
+	g_line(s, x1, y1 - c, x1 - c, y1, G_W);
+	g_line(s, x1 - c, y1, x0 + c, y1, G_W);
+	g_line(s, x0 + c, y1, x0, y1 - c, G_W);
+	g_line(s, x0, y1 - c, x0, y0 + c, G_W);
+	g_line(s, x0, y0 + c, x0 + c, y0, G_W);
+}
+
 static void g_build(ui_glyph g, g_shape *s)
 {
 	const float pi = 3.14159265f;
@@ -309,6 +323,87 @@ static void g_build(ui_glyph g, g_shape *s)
 		g_arc(s, 0.50f, 0.56f, 0.28f, -0.24f * pi, 0.24f * pi);
 		g_arc(s, 0.50f, 0.56f, 0.47f, -0.22f * pi, 0.22f * pi);
 		g_line(s, 0.50f, 0.56f, 0.50f, 0.56f, 0.16f);
+		return;
+	}
+	if (g == UI_GLYPH_SERVER) {
+		/* Two drawers of a server, one over the other, a light on each -
+		 * RomM, the library on a computer of one's own */
+		g_rect(s, 0.15f, 0.17f, 0.85f, 0.46f, 0.07f);
+		g_rect(s, 0.15f, 0.54f, 0.85f, 0.83f, 0.07f);
+		g_line(s, 0.31f, 0.315f, 0.31f, 0.315f, G_W * 1.25f);
+		g_line(s, 0.31f, 0.685f, 0.31f, 0.685f, G_W * 1.25f);
+		return;
+	}
+	if (g == UI_GLYPH_SYNC) {
+		/* Two arrows chasing each other round, one over and one under -
+		 * Save Sync: what is here goes there, and what is there comes */
+		g_arc(s, 0.50f, 0.50f, 0.31f, 1.05f * pi, 1.85f * pi);
+		g_head(s, 0.50f + 0.31f * cosf(1.95f * pi), 0.50f + 0.31f * sinf(1.95f * pi), 0.31f, 0.95f);
+		g_arc(s, 0.50f, 0.50f, 0.31f, 0.05f * pi, 0.85f * pi);
+		g_head(s, 0.50f + 0.31f * cosf(0.95f * pi), 0.50f + 0.31f * sinf(0.95f * pi), -0.31f, -0.95f);
+		return;
+	}
+	if (g == UI_GLYPH_SAVE) {
+		/* A floppy: its body with the corner cut, the shutter at the top
+		 * and the label at the foot - a save */
+		g_line(s, 0.21f, 0.17f, 0.67f, 0.17f, G_W);
+		g_line(s, 0.67f, 0.17f, 0.79f, 0.29f, G_W);
+		g_line(s, 0.79f, 0.29f, 0.79f, 0.83f, G_W);
+		g_line(s, 0.79f, 0.83f, 0.21f, 0.83f, G_W);
+		g_line(s, 0.21f, 0.83f, 0.21f, 0.17f, G_W);
+		g_line(s, 0.33f, 0.17f, 0.33f, 0.37f, G_W);
+		g_line(s, 0.33f, 0.37f, 0.62f, 0.37f, G_W);
+		g_line(s, 0.62f, 0.37f, 0.62f, 0.17f, G_W);
+		g_line(s, 0.33f, 0.83f, 0.33f, 0.58f, G_W);
+		g_line(s, 0.33f, 0.58f, 0.67f, 0.58f, G_W);
+		g_line(s, 0.67f, 0.58f, 0.67f, 0.83f, G_W);
+		return;
+	}
+	if (g == UI_GLYPH_WARN) {
+		/* A triangle with a bang in it - what went wrong */
+		g_line(s, 0.50f, 0.15f, 0.90f, 0.83f, G_W);
+		g_line(s, 0.90f, 0.83f, 0.10f, 0.83f, G_W);
+		g_line(s, 0.10f, 0.83f, 0.50f, 0.15f, G_W);
+		g_line(s, 0.50f, 0.42f, 0.50f, 0.60f, G_W);
+		g_line(s, 0.50f, 0.72f, 0.50f, 0.72f, G_W * 1.15f);
+		return;
+	}
+	if (g == UI_GLYPH_KEYBOARD) {
+		/* A keyboard: its body, a row of keys and the space bar - an
+		 * address typed here */
+		g_rect(s, 0.08f, 0.25f, 0.92f, 0.75f, 0.09f);
+		g_line(s, 0.25f, 0.42f, 0.25f, 0.42f, G_W * 1.1f);
+		g_line(s, 0.39f, 0.42f, 0.39f, 0.42f, G_W * 1.1f);
+		g_line(s, 0.53f, 0.42f, 0.53f, 0.42f, G_W * 1.1f);
+		g_line(s, 0.66f, 0.42f, 0.66f, 0.42f, G_W * 1.1f);
+		g_line(s, 0.75f, 0.42f, 0.75f, 0.42f, G_W * 1.1f);
+		g_line(s, 0.25f, 0.57f, 0.25f, 0.57f, G_W * 1.1f);
+		g_line(s, 0.75f, 0.57f, 0.75f, 0.57f, G_W * 1.1f);
+		g_line(s, 0.36f, 0.58f, 0.64f, 0.58f, G_W);
+		return;
+	}
+	if (g == UI_GLYPH_CHIP) {
+		/* A chip and its legs, two a side - a BIOS */
+		g_rect(s, 0.25f, 0.25f, 0.75f, 0.75f, 0.07f);
+		g_line(s, 0.38f, 0.12f, 0.38f, 0.25f, G_W);
+		g_line(s, 0.62f, 0.12f, 0.62f, 0.25f, G_W);
+		g_line(s, 0.38f, 0.75f, 0.38f, 0.88f, G_W);
+		g_line(s, 0.62f, 0.75f, 0.62f, 0.88f, G_W);
+		g_line(s, 0.12f, 0.38f, 0.25f, 0.38f, G_W);
+		g_line(s, 0.12f, 0.62f, 0.25f, 0.62f, G_W);
+		g_line(s, 0.75f, 0.38f, 0.88f, 0.38f, G_W);
+		g_line(s, 0.75f, 0.62f, 0.88f, 0.62f, G_W);
+		return;
+	}
+	if (g == UI_GLYPH_HANDHELD) {
+		/* A handheld on its side: its body, the screen, a cross at the
+		 * left and two buttons at the right - this one */
+		g_rect(s, 0.08f, 0.25f, 0.92f, 0.75f, 0.12f);
+		g_rect(s, 0.31f, 0.35f, 0.69f, 0.65f, 0.03f);
+		g_line(s, 0.15f, 0.50f, 0.23f, 0.50f, G_W * 0.85f);
+		g_line(s, 0.19f, 0.46f, 0.19f, 0.54f, G_W * 0.85f);
+		g_line(s, 0.79f, 0.46f, 0.79f, 0.46f, G_W);
+		g_line(s, 0.75f, 0.54f, 0.75f, 0.54f, G_W);
 		return;
 	}
 	if (g == UI_GLYPH_SEARCH) {

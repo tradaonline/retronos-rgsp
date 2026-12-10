@@ -69,7 +69,6 @@ typedef enum {
 	CQ_STICKS_RESET,         /* X on Calibrate Sticks, a calibration kept */
 	CQ_PHONE_NET,            /* a phone's tethering on a port that is a host by default */
 	CQ_ROMM_FORGET,          /* RomM's Forget Pairing */
-	CQ_ROMM_CONFLICT,        /* a RomM game's save changed here and on the server */
 	CQ_COUNT
 } cq_id;
 
