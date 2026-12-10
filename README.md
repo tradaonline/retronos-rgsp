@@ -14,6 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/tradaonline/retronos-rgsp/releases/latest"><b>Releases</b></a> &nbsp;·&nbsp;
+  <a href="#romm-your-own-game-library-built-in">RomM</a> &nbsp;·&nbsp;
   <a href="#features">Features</a> &nbsp;·&nbsp;
   <a href="#rg-sp-port-status">RG SP status</a> &nbsp;·&nbsp;
   <a href="#install--build-rg-sp">Install &amp; Build</a> &nbsp;·&nbsp;
@@ -25,6 +26,27 @@
 **Retronos** is an open-source fork of **[ZyperOS](https://github.com/tarikbc/ZyperOS)**, created by **Tarik Caramanico**. This repository is the port to the **Anbernic RG SP**. It shares its launcher with [Retronos for the TrimUI Smart Pro S](https://github.com/tradaonline/retronos) and adds its own board support: a Plastron (Buildroot) system for the H700, an SDL2 video driver for the Mali fbdev, and the RG SP device profile.
 
 Retronos is not an official ZyperOS release, and the ZyperOS name and artwork are not used in it (see [License & Trademarks](#license--trademarks)).
+
+## RomM: your own game library, built in
+
+Retronos has a **[RomM](https://romm.app) client inside the launcher**. RomM is a self-hosted library for your games. With the client you browse that library, download games to the card and keep saves in sync, all from the handheld.
+
+On other handheld firmwares, RomM is a separate app that you open, use and close, such as [Grout](https://github.com/rommapp/grout) or the muOS RomM app. In Retronos it is part of the launcher, and save sync happens on its own around every game you play.
+
+<p align="center">
+  <img src="docs/romm/systems.png" width="400" alt="RomM Library: systems on the server and how many are on the card">
+  <img src="docs/romm/results.png" width="400" alt="Searching every system on RomM at once">
+</p>
+
+- **Pair without a password.** The handheld shows a QR code and an 8-character code, and you approve it on your phone. Only the server's address is typed on the handheld. RomM lists the handheld under its devices and can remove it at any time.
+- **Browse and search the whole library.** Games are grouped by system, with how many of each are already on the card. Search covers every system and updates as you type. The catalog is cached on the card, so the library still opens when the server is out of reach.
+- **Downloads go to the right folder.** Each game lands in the shelf folder its system uses, with no file moving afterwards. Downloads run one at a time in a queue under **MENU > Downloads**. A partial download continues when Wi-Fi comes back.
+- **Saves sync by themselves.** Before a game starts, the newer save on RomM is fetched, waiting at most 3 seconds. After you play, your save is sent back. When both copies changed, you pick which one to keep, and the other is kept as a backup. The last 5 saves of each game are kept on the card.
+- **Clear errors, and games never wait.** If something fails, the handheld tells you which step failed: Wi-Fi, DNS, a timeout, TLS, the server, or a removed pairing. Games on the card always start, whether RomM answers or not.
+
+Open it from **MENU > Downloads > RomM Library** and **Save Sync**. It needs a RomM 5 server with device pairing, on your own network or on the Internet. Save states are not synced yet. That comes later, starting with sync between Retronos handhelds.
+
+---
 
 ## Features
 

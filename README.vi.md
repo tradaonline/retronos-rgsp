@@ -15,6 +15,25 @@
 
 **Retronos** là bản fork mã nguồn mở của **[ZyperOS](https://github.com/tarikbc/ZyperOS)** do **Tarik Caramanico** tạo ra. Repo này là bản port cho **Anbernic RG SP**, dùng chung launcher với [Retronos cho TrimUI Smart Pro S](https://github.com/tradaonline/retronos). Retronos chạy hoàn toàn từ thẻ microSD và không đụng tới firmware gốc của máy. Đây không phải bản phát hành chính thức của ZyperOS.
 
+## RomM: thư viện game riêng của bạn, có sẵn trong máy
+
+Retronos có **[RomM](https://romm.app) client nằm ngay trong launcher**. RomM là thư viện game tự host. Với client này, bạn duyệt thư viện, tải game về thẻ và đồng bộ save, tất cả ngay trên máy.
+
+Trên các firmware handheld khác, RomM là một app riêng, phải mở ra dùng rồi tắt, ví dụ [Grout](https://github.com/rommapp/grout) hay app RomM của muOS. Trên Retronos, RomM là một phần của launcher, và save tự đồng bộ quanh mỗi lần chơi.
+
+<p align="center">
+  <img src="docs/romm/systems.png" width="400" alt="Thư viện RomM">
+  <img src="docs/romm/results.png" width="400" alt="Tìm game trên mọi hệ máy">
+</p>
+
+- **Ghép máy không cần mật khẩu.** Máy hiện mã QR và mã 8 ký tự để bạn duyệt trên điện thoại. Trên máy chỉ cần gõ địa chỉ server. RomM liệt kê máy trong danh sách thiết bị và có thể gỡ bất cứ lúc nào.
+- **Duyệt và tìm cả thư viện.** Game được xếp theo hệ máy, kèm số game đã có trên thẻ. Tìm kiếm chạy trên mọi hệ máy và cập nhật ngay khi gõ. Danh mục được lưu trên thẻ, nên khi không vào được server vẫn mở được thư viện.
+- **Game tải về đúng thư mục.** Mỗi game vào đúng thư mục kệ của hệ máy, không phải chép lại. Hàng đợi tải từng game một trong **MENU > Downloads**. Game tải dở sẽ tải tiếp khi có Wi-Fi lại.
+- **Save tự đồng bộ.** Trước khi vào game, máy lấy save mới hơn trên RomM, chờ tối đa 3 giây. Chơi xong thì gửi save lên. Nếu save thay đổi ở cả hai nơi, bạn chọn giữ bản nào, bản còn lại được giữ làm bản sao lưu. Mỗi game giữ 5 bản save gần nhất trên thẻ.
+- **Báo lỗi rõ ràng, game không phải chờ.** Khi có lỗi, máy nói rõ hỏng ở bước nào: Wi-Fi, DNS, hết thời gian chờ, TLS, server hay máy đã bị gỡ ghép. Game trên thẻ luôn chạy được, dù RomM có trả lời hay không.
+
+Mở từ **MENU > Downloads > RomM Library** và **Save Sync**. Cần server RomM 5 có ghép thiết bị, trong mạng nhà hoặc trên Internet. Save state chưa được đồng bộ. Phần này sẽ có sau, bắt đầu với đồng bộ giữa các máy Retronos.
+
 ## Tình trạng trên RG SP
 
 | Phần | Tình trạng |
