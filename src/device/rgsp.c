@@ -482,13 +482,25 @@ bool plat_rumble_buzz(float scale, int ms)
 /* The lid's hall sensor, on the PMIC's key device beside POWER (axp2202-pek,
  * the vendor driver's hall_key): KEY_INSERT pressed as the lid closes,
  * KEY_DELETE as it opens, each held about a second (evtest on the RG SP;
- * dmesg "hall_press_work_func: state=0" and "state=1"). Where it is, at the
- * start, the driver's hallkey attribute says (1 open, 0 shut), as Slot-Pro
- * reads it. Shut locks and open unlocks, as MENU's lock chord and its
- * unlock (plat_lid_set, platform.h). */
+ * dmesg "hall_press_work_func: state=0" and "state=1"). Shut locks and open
+ * unlocks, as MENU's lock chord and its unlock (plat_lid_set, platform.h).
+ *
+ * Where it is at the start: the hall line's own level. The driver's hallkey
+ * attribute (1 open, 0 shut, which Slot-Pro reads) is written only by its
+ * interrupt, and a power-on with the lid shut raises none: it read "1" with
+ * the lid shut, and dmesg had no hall_switch_isr until the lid opened at
+ * 44 s (2026-12-10, proven on the RG SP). The line is hall_key in the
+ * device tree, <&pio PE 7>, gpio 135, held by the driver as "hall switch".
+ * gpiolib's debugfs page reads it (chip->get, the pin's data register)
+ * without asking for the pin or changing it, so the driver keeps it. It went
+ * lo shut and hi open with the lid, over two closings, and led hallkey by
+ * the driver's work's delay (2026-12-10). No such line, or debugfs not
+ * mounted (inittab mounts it): hallkey, as before. */
 #define LID_CLOSED_KEY KEY_INSERT
 #define LID_OPENED_KEY KEY_DELETE
 #define LID_SYSFS      "/sys/class/power_supply/axp2202-battery/hallkey"
+#define LID_GPIO_PAGE  "/sys/kernel/debug/gpio"
+#define LID_GPIO_LABEL "|hall switch"
 
 #ifdef __linux__
 /* True for the lid's keys, which are nothing else */
@@ -499,32 +511,39 @@ static bool lid_event(const struct input_event *ev)
 	return true;
 }
 
+/* The hall line's level from gpiolib's debugfs page: 1 shut (lo), 0 open
+ * (hi), -1 not found */
+static int lid_gpio(void)
+{
+	char line[160];
+	int shut = -1;
+	FILE *f = fopen(LID_GPIO_PAGE, "r");
+
+	while (f && shut < 0 && fgets(line, sizeof line, f)) {
+		const char *at = strstr(line, LID_GPIO_LABEL);
+
+		if (!at || !strstr(at, ") in ")) continue;
+		if (strstr(at, " lo")) shut = 1;
+		else if (strstr(at, " hi")) shut = 0;
+	}
+	if (f) fclose(f);
+	return shut;
+}
+
 static void lid_read(void)
 {
 	char buf[8] = "";
+	int line = lid_gpio();
 	FILE *f = fopen(LID_SYSFS, "r");
 
-	if (!f) return;
-	if (fgets(buf, sizeof buf, f) && (buf[0] == '0' || buf[0] == '1')) plat_lid_set(buf[0] == '0');
-	fclose(f);
-	/* hallkey is set only by the driver's interrupt: a power-on with the
-	 * lid shut gives none, and it reads "1", open (dmesg: no
-	 * hall_switch_isr at boot, 2026-12-10). The PMIC's register 0xea read
-	 * 0x40 with the lid shut and 0x00 open on one unit; said beside
-	 * hallkey here, to see whether it holds at a power-on with the lid
-	 * shut before anything reads it. A diagnostic, not used. */
-	{
-		char line[64];
-		FILE *r = fopen("/sys/kernel/debug/regmap/5-0034/registers", "r");
-
-		while (r && fgets(line, sizeof line, r))
-			if (!strncmp(line, "ea:", 3)) {
-				line[strcspn(line, "\n")] = '\0';
-				fprintf(stderr, "lid: at start, hallkey %c, PMIC %s\n", buf[0] ? buf[0] : '?', line);
-				break;
-			}
-		if (r) fclose(r);
+	if (f) {
+		if (!fgets(buf, sizeof buf, f)) buf[0] = '\0';
+		fclose(f);
 	}
+	fprintf(stderr, "lid: at start, the hall line %s, hallkey %c\n",
+	        line < 0 ? "not read" : line ? "lo (shut)" : "hi (open)", buf[0] ? buf[0] : '?');
+	if (line >= 0) plat_lid_set(line == 1);
+	else if (buf[0] == '0' || buf[0] == '1') plat_lid_set(buf[0] == '0');
 }
 #endif
 
