@@ -7,10 +7,10 @@
  *     Unpacked DS Games (src/dscache.h, 2026-11-23), the Link Cable's
  *     Restart on Gambatte on mGBA (my call, 2026-11-27) and Reset Sticks
  *     (the stick calibration lab's, 2026-12-01), each named once.
- *   - The answer that loses something marked on exactly the 36 that lose
+ *   - The answer that loses something marked on exactly the 37 that lose
  *     something (the inventory's 32, Bluetooth's Forget, Unpacked DS Games,
  *     the Link Cable's restart and Reset Sticks), and on no other.
- *   - B: the safe answer (the left) everywhere but the four where it leaves
+ *   - B: the safe answer (the left) everywhere but the five where it leaves
  *     with nothing done: the two whose answers both go on, the USB offer
  *     (whose Keep Asking is kept for good) and PICO-8's new buttons (whose
  *     Later closes the menu). B never gives the right answer.
@@ -47,9 +47,10 @@ static const char *const LOSES[] = {
 	"screenshot-delete", "media-video-delete", "sgdb-unlink", "ss-unlink", "snaps-delete-all",
 	"reset-buttons-game", "reset-buttons-all", "dl-sign-out", "dl-delete-videos", "dl-delete-cheats",
 	"dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget", "storage-ds-copies",
-	"link-gambatte", "sticks-reset",
+	"link-gambatte", "sticks-reset", "romm-forget",
 };
-static const char *const B_NONE[] = { "pico8-restart-buttons", "splore-wifi", "cheats-crash", "usb-offer" };
+static const char *const B_NONE[] = { "pico8-restart-buttons", "splore-wifi", "cheats-crash", "usb-offer",
+	"romm-conflict" };
 
 static bool listed(const char *const *list, size_t n, const char *name)
 {
@@ -119,7 +120,7 @@ int main(void)
 	int q, l, loses = 0, bnone = 0;
 	char text[2048], what[256];
 
-	check(CQ_COUNT == 44, "44 questions with two answers", NULL);
+	check(CQ_COUNT == 46, "46 questions with two answers", NULL);
 	/* The phone's tethering on a port that is a host by default: its yes
 	 * goes online through it, nothing is lost, and B is Cancel */
 	check(cq_of(CQ_PHONE_NET)->right == S_XFER_PHONE_NET_YES &&
@@ -135,13 +136,13 @@ int main(void)
 		                         : "it is not marked, and the inventory says it loses something");
 		snprintf(what, sizeof what, "%s: B", d->name);
 		check(!(d->flags & CQ_B_NONE) == !listed(B_NONE, sizeof B_NONE / sizeof *B_NONE, d->name), what,
-		      "gives the left answer on every question but the four that leave with nothing");
+		      "gives the left answer on every question but the five that leave with nothing");
 		check(d->right != d->left, "two answers, not one twice", d->name);
 		loses += !!(d->flags & CQ_LOSES);
 		bnone += !!(d->flags & CQ_B_NONE);
 	}
-	check(loses == 36, "36 questions lose something", NULL);
-	check(bnone == 4, "4 questions where B gives no answer", NULL);
+	check(loses == 37, "37 questions lose something", NULL);
+	check(bnone == 5, "5 questions where B gives no answer", NULL);
 	keys();
 
 	for (l = 0; l < LANG_COUNT; l++) {
@@ -166,7 +167,7 @@ int main(void)
 		}
 	}
 	if (!fails)
-		printf("check-confirm: 44 questions, 36 marked as losing something, B the safe answer or "
+		printf("check-confirm: 46 questions, 37 marked as losing something, B the safe answer or "
 		       "none, the keys, and the words in %d languages\n", LANG_COUNT);
 	return fails ? 1 : 0;
 }

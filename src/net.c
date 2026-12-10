@@ -473,6 +473,135 @@ long net_get_hdr_answer(const char *url, const char *header, char *out,
 	return answer_of(request(url, true, NULL, 0, out, outn, timeout_s, header), http);
 }
 
+/* ---- any method, any body, every answer (net_call) ---------------------- */
+
+/* A file name curl's form syntax can carry between its quotes: no quote, no
+ * backslash and no control character. A save's path and name are the card's
+ * own, and one with a quote in it is refused rather than escaped, since the
+ * escaping curl 7.54 reads there is not documented. */
+static bool form_ok(const char *v)
+{
+	if (!v || !*v) return false;
+	for (; *v; v++)
+		if (*v == '"' || *v == '\\' || (unsigned char)*v < 0x20 || (unsigned char)*v == 0x7f)
+			return false;
+	return true;
+}
+
+static bool write_call_config(const char *path, const net_call_req *r,
+                              const char *body_path)
+{
+	FILE *f;
+	int fd;
+
+	fd = open_new(path, O_WRONLY, 0600);
+	if (fd < 0) return false;
+	f = fdopen(fd, "w");
+	if (!f) { close(fd); return false; }
+
+	/* No `fail`: the body of a refusal is the answer here. RomM says why it
+	 * did not hand over a token - "authorization_pending", "expired_token" -
+	 * in a 400's body, and a save that changed on the server since this
+	 * device last saw it in a 409's. No redirect either: every request
+	 * carries the token, and it goes to the host named and no other. */
+	fprintf(f, "silent\n");
+	cfg_protocols(f);
+	fprintf(f, "write-out = "); cfg_quote(f, "\n%{http_code}"); fputc('\n', f);
+	if (body_path) { fprintf(f, "output = "); cfg_quote(f, body_path); fputc('\n', f); }
+	fprintf(f, "max-time = %d\n", r->timeout_s);
+	if (g_ca[0]) { fprintf(f, "cacert = "); cfg_quote(f, g_ca); fputc('\n', f); }
+	fprintf(f, "user-agent = "); cfg_quote(f, NET_UA); fputc('\n', f);
+	cfg_header(f, r->header);
+	if (r->method) { fprintf(f, "request = "); cfg_quote(f, r->method); fputc('\n', f); }
+	if (r->json) {
+		cfg_header(f, "Content-Type: application/json");
+		fprintf(f, "data-binary = "); cfg_quote(f, r->json); fputc('\n', f);
+	}
+	if (r->file) {
+		char form[1200];
+
+		if (snprintf(form, sizeof form, "%s=@\"%s\";filename=\"%s\"", r->field,
+		             r->file, r->fname ? r->fname : "file") >= (int)sizeof form) {
+			fclose(f);
+			unlink(path);
+			return false;
+		}
+		fprintf(f, "form = "); cfg_quote(f, form); fputc('\n', f);
+	}
+	fprintf(f, "url = "); cfg_quote(f, r->url); fputc('\n', f);
+	fclose(f);
+	return true;
+}
+
+/* The status curl printed last on `fd`, "\n<three digits>", taken off the
+ * file: its length is left as the body's. 0 when there is none. */
+static int take_status(int fd, long *size)
+{
+	char tail[4];
+
+	if (*size >= 4 && pread(fd, tail, 4, *size - 4) == 4 && tail[0] == '\n' &&
+	    isdigit((unsigned char)tail[1]) && isdigit((unsigned char)tail[2]) &&
+	    isdigit((unsigned char)tail[3])) {
+		*size -= 4;
+		return (tail[1] - '0') * 100 + (tail[2] - '0') * 10 + (tail[3] - '0');
+	}
+	return 0;
+}
+
+long net_call(const net_call_req *r, char *out, size_t outn, int *http)
+{
+	char cfg[sizeof NET_TMP + 64], tmp[sizeof NET_TMP + 80], part[600];
+	struct stat st;
+	long size = -1, ret = -1;
+	int fd, ex, code = 0;
+
+	if (http) *http = 0;
+	if (out && outn) out[0] = '\0';
+	if (!r || !url_ok(r->url) || (r->header && !url_ok(r->header))) return -1;
+	if (r->method && !url_ok(r->method)) return -1;
+	if (r->file && (!r->field || !form_ok(r->field) || !form_ok(r->file) ||
+	                (r->fname && !form_ok(r->fname))))
+		return -1;
+	if (!r->to && (!out || outn == 0)) return -1;
+	if (r->to && snprintf(part, sizeof part, "%s.part", r->to) >= (int)sizeof part) return -1;
+
+	tmp_config(cfg, sizeof cfg);
+	snprintf(tmp, sizeof tmp, "%s.body", cfg);
+	if (!write_call_config(cfg, r, r->to ? part : NULL)) return -1;
+	fd = open_new(tmp, O_RDWR, 0600);
+	if (fd < 0) { unlink(cfg); return -1; }
+	ex = run_curl(cfg, fd);
+	unlink(cfg);
+	if (fstat(fd, &st) == 0) {
+		size = (long)st.st_size;
+		code = take_status(fd, &size);
+	}
+	if (code < 100 || code > 599 || ex != 0) code = 0;
+	if (http) *http = code;
+
+	if (r->to) {
+		/* The file is put in place only for a 2xx that came whole: a
+		 * refusal's page never stands where a game would */
+		if (code >= 200 && code <= 299 && stat(part, &st) == 0 && rename(part, r->to) == 0)
+			ret = (long)st.st_size;
+		else
+			unlink(part);
+	} else if (code && size >= 0) {
+		size_t want = (size_t)size < outn - 1 ? (size_t)size : outn - 1;
+		ssize_t got = pread(fd, out, want, 0);
+
+		if (got >= 0 && got == size) { out[got] = '\0'; ret = got; }
+		else if (got >= 0) {
+			out[0] = '\0';
+			fprintf(stderr, "net: a reply past its %zu bytes of room\n", outn - 1);
+		}
+	}
+	close(fd);
+	unlink(tmp);
+	if (!code) fprintf(stderr, "net: no answer (curl exit %d)\n", ex);
+	return ret;
+}
+
 /* ---- the same thing, without waiting ------------------------------------ */
 
 /* A slot: one request in flight, and what the last one to finish answered

@@ -1,0 +1,526 @@
+# RomM, the owner's own game library on a server (src/romm_screen.c,
+# src/romm.h): MENU > Downloads > Settings > RomM, its pairing, its library,
+# its downloads, and a game's save kept the same on the server
+# (src/rommsave.h). "RomM" is a product's name and stays as it is.
+
+[romm.title]
+note = The heading of the RomM page, and its row in Downloads' Settings. A product's name.
+en = RomM
+zh-Hans = RomM
+es = RomM
+pt-BR = RomM
+fr = RomM
+de = RomM
+ja = RomM
+it = RomM
+vi = RomM
+
+[romm.server]
+note = A row label: the address of the owner's RomM server; its value is the host name.
+en = Server
+zh-Hans = 服务器
+es = Servidor
+pt-BR = Servidor
+fr = Serveur
+de = Server
+ja = サーバー
+it = Server
+vi = Máy chủ
+
+[romm.set_up]
+note = The value of the Server row while no server is set: A sets one.
+en = Set Up
+zh-Hans = 设置
+es = Configurar
+pt-BR = Configurar
+fr = Configurer
+de = Einrichten
+ja = 設定
+it = Configura
+vi = Thiết lập
+
+[romm.server_prompt]
+note = The keyboard's title for typing the server's address, like romm.example.com.
+en = RomM Server Address
+zh-Hans = RomM 服务器地址
+es = Dirección del servidor RomM
+pt-BR = Endereço do servidor RomM
+fr = Adresse du serveur RomM
+de = RomM-Serveradresse
+ja = RomM サーバーのアドレス
+it = Indirizzo del server RomM
+vi = Địa chỉ máy chủ RomM
+
+[romm.server_bad]
+note = tight. What was typed is not a web address.
+en = That is not a server address.
+zh-Hans = 这不是服务器地址。
+es = Esa no es una dirección válida.
+pt-BR = Esse não é um endereço válido.
+fr = Ce n'est pas une adresse valide.
+de = Das ist keine Serveradresse.
+ja = サーバーのアドレスではありません。
+it = Non è un indirizzo valido.
+vi = Đó không phải địa chỉ máy chủ.
+
+[romm.pairing]
+note = A row label: whether this handheld is paired with the RomM server; A pairs it.
+en = This Handheld
+zh-Hans = 本机
+es = Esta consola
+pt-BR = Este portátil
+fr = Cette console
+de = Dieses Gerät
+ja = この本体
+it = Questa console
+vi = Máy này
+
+[romm.paired]
+note = The value of romm.pairing: the handheld is paired.
+en = Paired
+zh-Hans = 已配对
+es = Vinculada
+pt-BR = Pareado
+fr = Associée
+de = Gekoppelt
+ja = ペアリング済み
+it = Associata
+vi = Đã ghép nối
+
+[romm.pair]
+note = The value of romm.pairing while not paired: A pairs it. A verb.
+en = Pair
+zh-Hans = 配对
+es = Vincular
+pt-BR = Parear
+fr = Associer
+de = Koppeln
+ja = ペアリング
+it = Associa
+vi = Ghép nối
+
+[romm.library]
+note = A row label: the games on the RomM server, by system.
+en = Library
+zh-Hans = 游戏库
+es = Biblioteca
+pt-BR = Biblioteca
+fr = Bibliothèque
+de = Bibliothek
+ja = ライブラリ
+it = Libreria
+vi = Thư viện
+
+[romm.queue]
+note = A row label and a page heading: the games being downloaded from RomM.
+en = Downloads
+zh-Hans = 下载
+es = Descargas
+pt-BR = Downloads
+fr = Téléchargements
+de = Downloads
+ja = ダウンロード
+it = Download
+vi = Đang tải
+
+[romm.queue_going]
+note = The value of romm.queue: how far the downloads have got, in percent.
+en = %d%%
+zh-Hans = %d%%
+es = %d%%
+pt-BR = %d%%
+fr = %d %%
+de = %d %%
+ja = %d%%
+it = %d%%
+vi = %d%%
+
+[romm.queue_none]
+note = The value of romm.queue when nothing is downloading.
+en = None
+zh-Hans = 无
+es = Ninguna
+pt-BR = Nenhum
+fr = Aucun
+de = Keine
+ja = なし
+it = Nessuno
+vi = Không có
+
+[romm.forget]
+note = A row and the heading of its question: this handheld's pairing with RomM forgotten; the server address stays.
+en = Forget Pairing
+zh-Hans = 取消配对
+es = Olvidar vinculación
+pt-BR = Esquecer pareamento
+fr = Oublier l'association
+de = Kopplung vergessen
+ja = ペアリングを解除
+it = Dimentica associazione
+vi = Bỏ ghép nối
+
+[romm.forget_q]
+note = The question under romm.forget.
+en = Forget this handheld's pairing with RomM? Its games and saves stay on the card.
+zh-Hans = 要取消本机与 RomM 的配对吗？游戏和存档仍保留在卡上。
+es = ¿Olvidar la vinculación con RomM? Los juegos y partidas siguen en la tarjeta.
+pt-BR = Esquecer o pareamento com o RomM? Jogos e saves continuam no cartão.
+fr = Oublier l'association avec RomM ? Les jeux et sauvegardes restent sur la carte.
+de = Kopplung mit RomM vergessen? Spiele und Spielstände bleiben auf der Karte.
+ja = RomM とのペアリングを解除しますか？ゲームとセーブはカードに残ります。
+it = Dimenticare l'associazione con RomM? Giochi e salvataggi restano sulla scheda.
+vi = Bỏ ghép nối máy này với RomM? Game và save vẫn còn trên thẻ.
+
+[romm.forget_yes]
+note = The question's answer that forgets the pairing. A verb.
+en = Forget
+zh-Hans = 取消配对
+es = Olvidar
+pt-BR = Esquecer
+fr = Oublier
+de = Vergessen
+ja = 解除
+it = Dimentica
+vi = Bỏ ghép nối
+
+[romm.pair_heading]
+note = The heading of the pairing page.
+en = Pair with RomM
+zh-Hans = 与 RomM 配对
+es = Vincular con RomM
+pt-BR = Parear com o RomM
+fr = Associer à RomM
+de = Mit RomM koppeln
+ja = RomM とペアリング
+it = Associa a RomM
+vi = Ghép nối với RomM
+
+[romm.pair_asking]
+note = tight. The pairing page while the server is asked for a code.
+en = Asking RomM for a code...
+zh-Hans = 正在向 RomM 获取代码...
+es = Pidiendo un código a RomM...
+pt-BR = Pedindo um código ao RomM...
+fr = Demande d'un code à RomM...
+de = Code wird angefordert ...
+ja = RomM にコードを要求中…
+it = Richiesta di un codice a RomM...
+vi = Đang xin mã từ RomM...
+
+[romm.pair_code]
+note = A row label on the pairing page; its value is the code to type on RomM's web page, like ABCD-1234.
+en = Code
+zh-Hans = 代码
+es = Código
+pt-BR = Código
+fr = Code
+de = Code
+ja = コード
+it = Codice
+vi = Mã
+
+[romm.pair_open]
+note = A row label on the pairing page; its value is the web page to open on a phone or computer, also shown as a QR code.
+en = Open
+zh-Hans = 打开
+es = Abre
+pt-BR = Abra
+fr = Ouvrez
+de = Öffne
+ja = 開く
+it = Apri
+vi = Mở
+
+[romm.pair_waiting]
+note = The pairing page's note while it waits for the owner to approve the code on RomM's web page.
+en = Scan the code or open the page, sign in to RomM and approve this handheld.
+zh-Hans = 扫描二维码或打开该页面，登录 RomM 并批准本机。
+es = Escanea el código o abre la página, entra en RomM y aprueba esta consola.
+pt-BR = Leia o código ou abra a página, entre no RomM e aprove este portátil.
+fr = Scannez le code ou ouvrez la page, connectez-vous à RomM et approuvez cette console.
+de = Code scannen oder Seite öffnen, bei RomM anmelden und dieses Gerät freigeben.
+ja = コードを読み取るかページを開き、RomM にログインしてこの本体を承認してください。
+it = Inquadra il codice o apri la pagina, accedi a RomM e approva questa console.
+vi = Quét mã hoặc mở trang, đăng nhập RomM và duyệt máy này.
+
+[romm.pair_done]
+note = tight. The handheld was paired.
+en = Paired with RomM.
+zh-Hans = 已与 RomM 配对。
+es = Vinculada con RomM.
+pt-BR = Pareado com o RomM.
+fr = Associée à RomM.
+de = Mit RomM gekoppelt.
+ja = RomM とペアリングしました。
+it = Associata a RomM.
+vi = Đã ghép nối với RomM.
+
+[romm.pair_denied]
+note = tight. The owner refused the pairing on RomM's web page.
+en = The pairing was refused on RomM.
+zh-Hans = RomM 拒绝了配对。
+es = RomM rechazó la vinculación.
+pt-BR = O RomM recusou o pareamento.
+fr = RomM a refusé l'association.
+de = RomM hat die Kopplung abgelehnt.
+ja = RomM でペアリングが拒否されました。
+it = RomM ha rifiutato l'associazione.
+vi = RomM đã từ chối ghép nối.
+
+[romm.pair_expired]
+note = tight. The code was not approved in time.
+en = The code expired. Try again.
+zh-Hans = 代码已过期，请重试。
+es = El código caducó. Inténtalo de nuevo.
+pt-BR = O código expirou. Tente de novo.
+fr = Le code a expiré. Réessayez.
+de = Der Code ist abgelaufen.
+ja = コードの期限が切れました。
+it = Il codice è scaduto. Riprova.
+vi = Mã đã hết hạn. Thử lại.
+
+[romm.pair_no_server]
+note = tight. Nothing answered at the server's address.
+en = No RomM answered at that address.
+zh-Hans = 该地址没有 RomM 响应。
+es = Ningún RomM respondió en esa dirección.
+pt-BR = Nenhum RomM respondeu nesse endereço.
+fr = Aucun RomM ne répond à cette adresse.
+de = Unter der Adresse antwortet kein RomM.
+ja = そのアドレスの RomM が応答しません。
+it = Nessun RomM risponde a quell'indirizzo.
+vi = Không có RomM nào trả lời ở địa chỉ đó.
+
+[romm.pair_refused]
+note = tight. A server answered and cannot pair devices: an old RomM, or not RomM.
+en = This server cannot pair. RomM 5 or newer is needed.
+zh-Hans = 该服务器无法配对，需要 RomM 5 或更新版本。
+es = Este servidor no vincula. Se necesita RomM 5 o posterior.
+pt-BR = Este servidor não pareia. É preciso RomM 5 ou mais novo.
+fr = Ce serveur n'associe pas. RomM 5 ou plus récent requis.
+de = Dieser Server kann nicht koppeln. RomM 5 oder neuer nötig.
+ja = このサーバーはペアリングできません。RomM 5 以降が必要です。
+it = Questo server non associa. Serve RomM 5 o successivo.
+vi = Máy chủ này không ghép nối được. Cần RomM 5 trở lên.
+
+[romm.loading]
+note = A list's only row while it comes from the server.
+en = Loading...
+zh-Hans = 正在加载...
+es = Cargando...
+pt-BR = Carregando...
+fr = Chargement...
+de = Wird geladen ...
+ja = 読み込み中…
+it = Caricamento...
+vi = Đang tải...
+
+[romm.load_failed]
+note = A list's only row when the server could not be reached.
+en = Could not reach RomM.
+zh-Hans = 无法连接 RomM。
+es = No se pudo conectar con RomM.
+pt-BR = Não foi possível acessar o RomM.
+fr = Impossible de joindre RomM.
+de = RomM nicht erreichbar.
+ja = RomM に接続できません。
+it = Impossibile raggiungere RomM.
+vi = Không kết nối được RomM.
+
+[romm.unpaired]
+note = A list's only row when RomM no longer knows this handheld: its pairing was taken back on the web.
+en = RomM took this handheld's pairing back. Pair it again.
+zh-Hans = RomM 已撤销本机的配对，请重新配对。
+es = RomM retiró la vinculación de esta consola. Vincúlala de nuevo.
+pt-BR = O RomM revogou o pareamento deste portátil. Pareie de novo.
+fr = RomM a retiré l'association de cette console. Associez-la à nouveau.
+de = RomM hat die Kopplung entfernt. Bitte neu koppeln.
+ja = RomM がこの本体のペアリングを取り消しました。再度ペアリングしてください。
+it = RomM ha revocato l'associazione. Associa di nuovo.
+vi = RomM đã thu hồi ghép nối của máy này. Hãy ghép nối lại.
+
+[romm.no_shelf]
+note = A system's value in the library: this handheld has no shelf for its games, so they cannot be downloaded.
+en = Not on This Handheld
+zh-Hans = 本机不支持
+es = No en esta consola
+pt-BR = Não neste portátil
+fr = Pas sur cette console
+de = Nicht auf diesem Gerät
+ja = この本体では非対応
+it = Non su questa console
+vi = Máy này không hỗ trợ
+
+[romm.games_n]
+note = A system's value in the library: how many games RomM has for it.
+en.one = %d game
+en.other = %d games
+zh-Hans = %d 个游戏
+es.one = %d juego
+es.other = %d juegos
+pt-BR.one = %d jogo
+pt-BR.other = %d jogos
+fr.one = %d jeu
+fr.other = %d jeux
+de.one = %d Spiel
+de.other = %d Spiele
+ja = %d 本
+it.one = %d gioco
+it.other = %d giochi
+vi = %d game
+
+[romm.on_card]
+note = A game's value in the library list: the game is already on the card.
+en = On Card
+zh-Hans = 已在卡上
+es = En la tarjeta
+pt-BR = No cartão
+fr = Sur la carte
+de = Auf der Karte
+ja = カードにあり
+it = Sulla scheda
+vi = Đã có
+
+[romm.queued]
+note = A game's value: it waits its turn to download.
+en = Queued
+zh-Hans = 排队中
+es = En cola
+pt-BR = Na fila
+fr = En attente
+de = Wartet
+ja = 待機中
+it = In coda
+vi = Đang chờ
+
+[romm.failed]
+note = A game's value: its download failed.
+en = Failed
+zh-Hans = 失败
+es = Falló
+pt-BR = Falhou
+fr = Échec
+de = Fehlgeschlagen
+ja = 失敗
+it = Non riuscito
+vi = Lỗi
+
+[romm.search]
+note = The keyboard's title for searching a system's games by name.
+en = Search Games
+zh-Hans = 搜索游戏
+es = Buscar juegos
+pt-BR = Buscar jogos
+fr = Rechercher des jeux
+de = Spiele suchen
+ja = ゲームを検索
+it = Cerca giochi
+vi = Tìm game
+
+[romm.page]
+note = A note under a system's list of games: which page of the list is shown, the first number of the second. L1 and R1 turn the pages.
+en = Page %ld of %ld · L1 R1 turn · Y searches
+zh-Hans = 第 %ld/%ld 页 · L1 R1 翻页 · Y 搜索
+es = Página %ld de %ld · L1 R1 pasan · Y busca
+pt-BR = Página %ld de %ld · L1 R1 viram · Y busca
+fr = Page %ld sur %ld · L1 R1 tournent · Y cherche
+de = Seite %ld von %ld · L1 R1 blättern · Y sucht
+ja = %ld / %ld ページ · L1 R1 でめくる · Y で検索
+it = Pagina %ld di %ld · L1 R1 sfogliano · Y cerca
+vi = Trang %ld/%ld · L1 R1 lật trang · Y tìm
+
+[romm.empty]
+note = A list's only row when it has no games (a search that found none).
+en = No games.
+zh-Hans = 没有游戏。
+es = No hay juegos.
+pt-BR = Nenhum jogo.
+fr = Aucun jeu.
+de = Keine Spiele.
+ja = ゲームがありません。
+it = Nessun gioco.
+vi = Không có game.
+
+[romm.clear_done]
+note = A row on the downloads page: the finished and failed downloads taken off the list.
+en = Clear Finished
+zh-Hans = 清除已完成
+es = Quitar terminadas
+pt-BR = Limpar concluídos
+fr = Effacer les terminés
+de = Fertige entfernen
+ja = 完了分を消去
+it = Rimuovi completati
+vi = Xóa mục đã xong
+
+[romm.save_sync]
+note = The panel's line as a game starts while its save is synced with RomM.
+en = Syncing the save with RomM...
+zh-Hans = 正在与 RomM 同步存档...
+es = Sincronizando la partida con RomM...
+pt-BR = Sincronizando o save com o RomM...
+fr = Synchronisation de la sauvegarde avec RomM...
+de = Spielstand wird mit RomM abgeglichen ...
+ja = RomM とセーブを同期中…
+it = Sincronizzazione del salvataggio con RomM...
+vi = Đang đồng bộ save với RomM...
+
+[romm.conflict_heading]
+note = The heading of the question as a game starts whose save changed both on this handheld and on RomM since they last synced. A heading.
+en = Save
+zh-Hans = 存档
+es = Partida
+pt-BR = Save
+fr = Sauvegarde
+de = Spielstand
+ja = セーブ
+it = Salvataggio
+vi = Save
+
+[romm.conflict_title]
+note = The question's first sentence, under romm.conflict_heading; romm.conflict_body follows it.
+en = This game's save changed here and on RomM.
+zh-Hans = 此游戏的存档在本机和 RomM 上都有改动。
+es = La partida cambió aquí y en RomM.
+pt-BR = O save mudou aqui e no RomM.
+fr = La sauvegarde a changé ici et sur RomM.
+de = Der Spielstand wurde hier und auf RomM geändert.
+ja = このゲームのセーブがこの本体と RomM の両方で変わりました。
+it = Il salvataggio è cambiato qui e su RomM.
+vi = Save của game này đã đổi ở cả máy này và trên RomM.
+
+[romm.conflict_body]
+note = The question's second sentence. The one not kept is kept aside, nothing is lost.
+en = Which one to play? The other is kept aside.
+zh-Hans = 要使用哪一个？另一个会被保留。
+es = ¿Con cuál jugar? La otra se guarda aparte.
+pt-BR = Com qual jogar? O outro fica guardado.
+fr = Laquelle utiliser ? L'autre est mise de côté.
+de = Welcher soll es sein? Der andere wird aufbewahrt.
+ja = どちらで遊びますか？もう一方は保管されます。
+it = Con quale giocare? L'altro viene conservato.
+vi = Chơi bản nào? Bản còn lại được giữ riêng.
+
+[romm.keep_here]
+note = The question's first answer: this handheld's save is kept and sent to RomM.
+en = Keep This One
+zh-Hans = 保留本机的
+es = Esta consola
+pt-BR = Manter este
+fr = Garder celle-ci
+de = Diesen behalten
+ja = この本体のもの
+it = Tieni questo
+vi = Giữ bản này
+
+[romm.keep_server]
+note = The question's second answer: RomM's save replaces this one, which is kept aside in Saves/.romm.
+en = Use RomM's
+zh-Hans = 使用 RomM 的
+es = La de RomM
+pt-BR = Usar o do RomM
+fr = Celle de RomM
+de = Den von RomM
+ja = RomM のもの
+it = Usa quello di RomM
+vi = Dùng bản RomM

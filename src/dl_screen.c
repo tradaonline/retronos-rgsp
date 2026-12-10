@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* MENU > Downloads: src/dl_screen.h */
 #include "dl_screen.h"
+#include "romm.h"
+#include "romm_screen.h"
 
 #include "aout_route.h"
 #include "artscrape.h"
@@ -1477,7 +1479,8 @@ void downloads_stepped(dlq_lane l)
 {
 	char path[LIB_PATH * 3] = "";
 
-	if ((int)l < 0 || l >= DLQ_LANES) return;
+	/* RomM's games have their own page (src/romm_screen.c), not this one */
+	if ((int)l < 0 || l >= DLQ_LANES || l == DLQ_ROMM) return;
 	rec_sync();
 	/* a lane's new run counts its arrivals from none */
 	if (g_rec.lane_run[l] != dlq_ends(l)) {
@@ -1500,7 +1503,7 @@ void downloads_stepped(dlq_lane l)
 		g_rec.seq[l] = p.seq;
 		if (has_box_art(p.got_folder, p.got_game)) box_art_path(p.got_folder, p.got_game, path, sizeof path);
 		rec_add(DLK_CHEATS, path, p.got_game, p.got_folder, p.got_count);
-	} else {
+	} else if (l == DLQ_RA) {
 		radl_progress p;
 		char name[LIB_NAME];
 		const char *b;
@@ -2414,10 +2417,11 @@ static void on_the_card(dl_view *v)
 /* Six rows and no rule between the accounts and the rest: at the menus' row
  * height a rule is the room the sixth row needs, and On the Card would
  * scroll out of sight (the lab's rows are shorter) */
-enum { SET_SS, SET_RA, SET_SG, SET_SNAPS, SET_NAMES, SET_ROOM, SET_ROWS };
+/* RomM after SteamGridDB: the accounts together (src/romm_screen.h) */
+enum { SET_SS, SET_RA, SET_SG, SET_ROMM, SET_SNAPS, SET_NAMES, SET_ROOM, SET_ROWS };
 typedef struct {
 	dl_view *v;
-	char ss[64], ra[64], sg[32], room[32];
+	char ss[64], ra[64], sg[32], romm[ROMM_URL_MAX], room[32];
 	unsigned char sound[SET_ROWS];
 	menu_choice choice[SET_ROWS];
 	const char *onoff[2];
@@ -2458,6 +2462,13 @@ static int set_build(void *ctx, menu_row *rows, int max, const char **heading)
 	rows[SET_SS] = (menu_row){ "ScreenScraper", s->ss, true };
 	rows[SET_RA] = (menu_row){ "RetroAchievements", s->ra, true };
 	rows[SET_SG] = (menu_row){ "SteamGridDB", s->sg, true };
+	if (romm_paired()) {
+		const char *h = strstr(romm_server(), "://");
+		snprintf(s->romm, sizeof s->romm, "%s", h ? h + 3 : romm_server());
+	} else {
+		snprintf(s->romm, sizeof s->romm, "%s", T(S_SYSMENU_SC_LINK));
+	}
+	rows[SET_ROMM] = (menu_row){ T(S_ROMM_TITLE), s->romm, true };
 	rows[SET_SNAPS] = (menu_row){ T(S_SNAPS_HEADING), NULL, true };
 	s->onoff[0] = T(S_SCRAPER_ON);
 	s->onoff[1] = T(S_SCRAPER_OFF);
@@ -2484,6 +2495,7 @@ static menu_result set_key(app *a, void *ctx, in_button key, int sel)
 	case SET_SS:    ss_page(a); break;
 	case SET_RA:    ra_account(s->v); break;
 	case SET_SG:    sgdb_screen(a); break;
+	case SET_ROMM:  romm_screen(a); break;
 	case SET_SNAPS: snaps_screen(a); break;
 	case SET_ROOM:  on_the_card(s->v); break;
 	default:        return MENU_STAY;

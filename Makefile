@@ -2943,6 +2943,16 @@ build-native/dlq-check: tools/dlq-check.c src/dlq.c src/dlq.h src/net.c src/net.
 	      -DDLQ_FLOOR='(1ULL << 62)' -DDLQ_ROOM_MS=1 \
 	      -o $@ tools/dlq-check.c
 
+# RomM's pure parts (tools/romm-check.c): no request is made
+check-romm: build-native/romm-check
+	@./build-native/romm-check
+
+build-native/romm-check: tools/romm-check.c src/romm.c src/romm.h src/net.c src/net.h src/rajson.c src/db.c src/atomic.c src/urlenc.c FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -DZYPEROS_VERSION='"check"' \
+	      -DNET_TMP='"$(CURDIR)/build-native/romm-check-tmp"' \
+	      -o $@ tools/romm-check.c src/romm.c src/net.c src/rajson.c src/db.c src/atomic.c src/urlenc.c -lsqlite3 -lpthread
+
 # MENU > Downloads left with B and opened again (src/dl_screen.c), on the real
 # launcher with a stand-in run: what came is listed as it was, its pictures
 # with it, what came behind the page too, nothing in a game, the wall of a run

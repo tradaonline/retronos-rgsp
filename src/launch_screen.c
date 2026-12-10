@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "launch_screen.h"
+#include "romm_screen.h"
 #include "loadstate.h"
 #include "lstick.h"
 #include "link_screen.h"
@@ -1063,6 +1064,10 @@ static void launch_on(app *a)
 		}
 	}
 
+	/* A game from RomM: its save as the server has it, when that is newer
+	 * (src/romm_screen.h); nothing for any other game */
+	romm_before_game(a, s, romfile, save);
+
 	/* A DS game: two screens in one frame, a DraStic save (ROGUE OS's) to
 	 * take over the first time, and frames left undrawn when they run late -
 	 * DSperate's 3D is the heaviest thing a Cortex-A35 is asked to draw, and
@@ -1567,6 +1572,8 @@ static void launch_on(app *a)
 			 * on the path where the player is waiting for the shelf rather
 			 * than for a game to start. */
 			stats_end(NULL, plat_now_ms());
+			/* Its save to RomM, behind the shelf, when it changed */
+			romm_after_game(s, romfile, save);
 
 			/* Whatever was earned is sent now, behind the shelf rather than in
 			 * front of it - see ra_flush_start. It used to be sent right here,
@@ -1741,6 +1748,7 @@ static void launch_on(app *a)
 		fprintf(stderr, "diatom exited %d\n", plat_run(argv, NULL, P_ROOT));
 		plat_run_on_tick(NULL);
 		stats_end(NULL, (unsigned)stats_mono_ms());
+		romm_after_game(s, romfile, save);
 		g_ctl_game.on = false;
 		screen_shader_apply();
 

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "xfer_screen.h"
+#include "romm.h"
 #include "radl.h"
 #include "hwreport.h"
 #include "ds/mark.h"   /* ds_bar_in */
@@ -547,6 +548,8 @@ static bool pack_logs(char *path, size_t pn, char *name, size_t nn)
 	/* The SteamGridDB key never goes into a log (src/sgdb.h); masked all the
 	 * same, so a line nobody meant to write cannot carry it out. */
 	if (sgdb_secret()) secrets[n++] = sgdb_secret();
+	/* RomM's pairing token, the same way (src/romm.h) */
+	if (romm_secret()) secrets[n++] = romm_secret();
 
 	localtime_r(&t, &tm);
 	strftime(stamp, sizeof stamp, "%Y-%m-%d %H:%M", &tm);

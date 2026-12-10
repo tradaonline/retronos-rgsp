@@ -89,6 +89,35 @@ long net_get_hdr_answer(const char *url, const char *header, char *out,
 int net_get_pngs(const char *const *urls, const char *const *paths, int n,
                  int timeout_s);
 
+/* Any request, for a REST service that answers with a status and a body
+ * whatever it says - RomM (src/romm.h). Blocking: for a worker thread.
+ *
+ * Every answer comes back, refusals included: `*http` is the status, or 0
+ * when no server answered whole (no network, the timeout, a reply cut
+ * short). With `to` NULL the body goes into `out` and its length is
+ * returned for ANY status, so a 400's {"detail": ...} can be read; -1 when
+ * nothing came, or when it did not fit (a reply cut short is no reply).
+ * With `to` set, the body is written there - through `<to>.part`, put in
+ * place only for a 2xx that came whole - and its size returned, -1
+ * otherwise; `out` is unused.
+ *
+ * The same rules as every other request here: the header is a credential
+ * and goes into the 0600 config file, never into argv or a URL; no
+ * redirect is followed. `json` is sent as an application/json body;
+ * `file` as the multipart form field `field`, named `fname`. A path or
+ * name with a quote or a backslash is refused, since curl's form syntax
+ * would have to carry it. */
+typedef struct {
+	const char *method;   /* NULL: GET, or POST when there is a body */
+	const char *url;
+	const char *header;   /* one header: "Authorization: Bearer ..." */
+	const char *json;
+	const char *file, *field, *fname;
+	const char *to;
+	int timeout_s;
+} net_call_req;
+long net_call(const net_call_req *r, char *out, size_t outn, int *http);
+
 /* The async calls below act on one SLOT at a time, and each slot holds one
  * request in flight. MAIN is every screen's, as the one slot always was; the
  * downloads' lanes have one each (src/dlq.h), so a run of box art and one of
@@ -103,7 +132,7 @@ int net_get_pngs(const char *const *urls, const char *const *paths, int n,
  *
  * Everything runs on the screens' thread, so the slot in use is plain
  * state: whoever selects one puts the old one back before returning. */
-typedef enum { NET_SLOT_MAIN, NET_SLOT_ART, NET_SLOT_RA, NET_SLOT_CHT, NET_SLOTS } net_slot;
+typedef enum { NET_SLOT_MAIN, NET_SLOT_ART, NET_SLOT_RA, NET_SLOT_CHT, NET_SLOT_ROMM, NET_SLOTS } net_slot;
 net_slot net_slot_use(net_slot s);
 
 /* The same request, started and left to run. Nothing waits for it.

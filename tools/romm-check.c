@@ -1,0 +1,189 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* RomM's pure parts (src/romm.h), against replies written here in the shape
+ * RomM 5.5 sends them: the server's address as typed, the platforms, a page
+ * of games and one game's files, the pairing's token reply, which shelf a
+ * platform's games go on, and the API's addresses. No request is made. */
+#include "../src/romm.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static int fails;
+
+static void check(int ok, const char *what)
+{
+	if (!ok) {
+		fails++;
+		printf("FAIL %s\n", what);
+	}
+}
+
+static void url(const char *in, const char *want)
+{
+	char out[ROMM_URL_MAX], what[512];
+	bool ok = romm_url_clean(in, out, sizeof out);
+
+	snprintf(what, sizeof what, "address \"%s\" is \"%s\", not \"%s\"", in, want ? want : "(refused)",
+	         ok ? out : "(refused)");
+	check(want ? ok && !strcmp(out, want) : !ok && !out[0], what);
+}
+
+static void addresses(void)
+{
+	url("romm.appdemo.dev", "https://romm.appdemo.dev");
+	url("  https://romm.appdemo.dev/  ", "https://romm.appdemo.dev");
+	url("HTTP://192.168.1.5:8080", "http://192.168.1.5:8080");
+	url("https://example.org/romm/", "https://example.org/romm");
+	url("", NULL);
+	url("   ", NULL);
+	url("ftp://example.org", NULL);
+	url("https://user:pass@example.org", NULL);
+	url("https://example.org/?a=1", NULL);
+	url("https://example.org/#x", NULL);
+	url("https://exa mple.org", NULL);
+	url("https://ví.dụ", NULL);
+	url("https://", NULL);
+	url("https:///path", NULL);
+	url("https://example.org/a\"b", NULL);
+}
+
+static void platforms(void)
+{
+	static const char J[] =
+		"[{\"id\":3,\"slug\":\"gba\",\"fs_slug\":\"gba\",\"name\":\"Game Boy Advance\","
+		"\"custom_name\":null,\"rom_count\":12,\"firmware\":[]},"
+		"{\"id\":7,\"slug\":\"ps2\",\"fs_slug\":\"ps2\",\"name\":\"PlayStation 2\",\"rom_count\":0},"
+		"{\"id\":9,\"slug\":\"snes\",\"fs_slug\":\"sfc\",\"name\":\"Super Nintendo\",\"rom_count\":4},"
+		"{\"id\":11,\"slug\":\"xbox360\",\"fs_slug\":\"xbox360\",\"name\":\"Xbox 360\",\"rom_count\":2}]";
+	romm_platform p[8];
+	int n = romm_read_platforms(J, sizeof J - 1, p, 8);
+
+	check(n == 3, "platforms: the three with games, not the one with none");
+	if (n != 3) return;
+	check(p[0].id == 3 && !strcmp(p[0].name, "Game Boy Advance") && p[0].roms == 12,
+	      "platforms: the first one's id, name and count");
+	check(p[0].tag && !strcmp(p[0].tag, "GBA"), "platforms: gba goes on the GBA shelf");
+	check(p[1].tag && !strcmp(p[1].tag, "SFC"), "platforms: snes goes on the SFC shelf");
+	check(!p[2].tag, "platforms: a platform with no shelf has none");
+	check(romm_read_platforms("{\"detail\":\"x\"}", 14, p, 8) == 0, "platforms: an error is none");
+	check(romm_read_platforms(J, sizeof J - 1, p, 1) == 1, "platforms: no more than asked for");
+}
+
+static void roms(void)
+{
+	static const char J[] =
+		"{\"items\":["
+		"{\"id\":101,\"platform_id\":3,\"name\":\"Advance Wars\",\"fs_name\":\"Advance Wars (USA).gba\","
+		"\"fs_size_bytes\":4194304,\"has_multiple_files\":false},"
+		"{\"id\":102,\"platform_id\":3,\"name\":null,\"fs_name_no_ext\":\"Homebrew\",\"fs_name\":\"Homebrew.gba\","
+		"\"fs_size_bytes\":5000000000,\"has_multiple_files\":false},"
+		"{\"id\":103,\"platform_id\":3,\"name\":\"Bad\",\"fs_name\":\"../evil.gba\",\"fs_size_bytes\":1},"
+		"{\"id\":104,\"platform_id\":3,\"name\":\"Dots\",\"fs_name\":\"..\",\"fs_size_bytes\":1},"
+		"{\"id\":105,\"platform_id\":3,\"name\":\"Final Fantasy VII\",\"fs_name\":\"Final Fantasy VII\","
+		"\"fs_size_bytes\":2000000000,\"has_multiple_files\":true}"
+		"],\"total\":87,\"limit\":50,\"offset\":0}";
+	romm_rom r[8];
+	long total = 0;
+	int n = romm_read_roms(J, sizeof J - 1, r, 8, &total);
+
+	check(n == 3, "games: the three whose files have no folder in their name");
+	check(total == 87, "games: how many match in all");
+	if (n != 3) return;
+	check(r[0].id == 101 && r[0].platform == 3 && !strcmp(r[0].name, "Advance Wars") &&
+	      !strcmp(r[0].file, "Advance Wars (USA).gba") && r[0].bytes == 4194304 && !r[0].multi,
+	      "games: the first one's fields");
+	check(!strcmp(r[1].name, "Homebrew"), "games: no title is the file's name without its extension");
+	check(r[1].bytes == 5000000000LL, "games: a size past 4 GB");
+	check(r[2].multi, "games: a game of more than one file");
+	check(romm_read_roms("[]", 2, r, 8, &total) == 0, "games: not RomM's page is none");
+}
+
+static void files(void)
+{
+	static const char J[] =
+		"{\"id\":105,\"name\":\"Final Fantasy VII\",\"files\":["
+		"{\"id\":900,\"file_name\":\"FF7 (Disc 1).chd\",\"file_size_bytes\":600000000},"
+		"{\"id\":901,\"file_name\":\"FF7 (Disc 2).chd\",\"file_size_bytes\":610000000},"
+		"{\"id\":902,\"file_name\":\"../x.chd\",\"file_size_bytes\":1}]}";
+	romm_file f[8];
+	int n = romm_read_files(J, sizeof J - 1, f, 8);
+
+	check(n == 2, "files: the two whose names have no folder");
+	if (n != 2) return;
+	check(f[0].id == 900 && !strcmp(f[0].name, "FF7 (Disc 1).chd") && f[0].bytes == 600000000,
+	      "files: the first one's fields");
+}
+
+static void tags(void)
+{
+	static const struct { const char *slug, *fs, *tag; } T[] = {
+		{ "gba", "gba", "GBA" },        { "snes", "snes", "SFC" },   { "sfam", "sfam", "SFC" },
+		{ "genesis", "genesis", "MD" }, { "psx", "psx", "PS1" },     { "tg16", "tg16", "PCE" },
+		{ "arcade", "arcade", "ARCADE" }, { "pico", "pico", "PICO8" }, { "nes", "nes", "NES" },
+		{ "unknown", "gba", "GBA" },    { "xbox", "xbox", NULL },
+	};
+	size_t i;
+	char what[160];
+
+	for (i = 0; i < sizeof T / sizeof *T; i++) {
+		const char *got = romm_tag_for(T[i].slug, T[i].fs);
+
+		snprintf(what, sizeof what, "shelf for %s/%s is %s, not %s", T[i].slug, T[i].fs,
+		         T[i].tag ? T[i].tag : "none", got ? got : "none");
+		check(T[i].tag ? got && !strcmp(got, T[i].tag) : !got, what);
+	}
+}
+
+static void token(void)
+{
+	static const char OK[] = "{\"access_token\":\"rmm_abcdefghijklmnop\",\"token_type\":\"bearer\","
+	                         "\"device_id\":\"dev-42\"}";
+	char t[ROMM_TOKEN_MAX], d[ROMM_DEVICE_MAX];
+
+	check(romm_read_token(200, OK, sizeof OK - 1, t, sizeof t, d, sizeof d) == ROMM_PAIR_PAIRED &&
+	      !strcmp(t, "rmm_abcdefghijklmnop") && !strcmp(d, "dev-42"), "token: paired, its token and device");
+	check(romm_read_token(400, "{\"detail\":\"authorization_pending\"}", 34, t, sizeof t, d, sizeof d) ==
+	      ROMM_PAIR_CODE && !t[0], "token: still waiting (RomM's own reply)");
+	check(romm_read_token(400, "{\"detail\":\"slow_down\"}", 22, t, sizeof t, d, sizeof d) == ROMM_PAIR_CODE,
+	      "token: slow down is still waiting");
+	check(romm_read_token(400, "{\"detail\":\"access_denied\"}", 26, t, sizeof t, d, sizeof d) ==
+	      ROMM_PAIR_DENIED, "token: the owner said no");
+	check(romm_read_token(400, "{\"detail\":\"expired_token\"}", 26, t, sizeof t, d, sizeof d) ==
+	      ROMM_PAIR_EXPIRED, "token: the code ran out");
+	check(romm_read_token(0, NULL, 0, t, sizeof t, d, sizeof d) == ROMM_PAIR_NO_SERVER, "token: no answer");
+	check(romm_read_token(404, "<html>", 6, t, sizeof t, d, sizeof d) == ROMM_PAIR_REFUSED,
+	      "token: not RomM 5");
+	check(romm_read_token(200, "{\"access_token\":\"has space x\"}", 30, t, sizeof t, d, sizeof d) ==
+	      ROMM_PAIR_REFUSED && !t[0], "token: one that cannot go in a header is not kept");
+}
+
+static void urls(void)
+{
+	char u[1024];
+
+	check(romm_roms_url("https://r.example", 3, 50, 50, "", u, sizeof u) &&
+	      !strcmp(u, "https://r.example/api/roms?platform_ids=3&offset=50&limit=50&order_by=name"
+	                 "&order_dir=asc&with_filter_values=false&with_char_index=false"),
+	      "address: a page of games");
+	check(romm_roms_url("https://r.example", 3, 0, 50, "mario & luigi", u, sizeof u) &&
+	      strstr(u, "&search_term=mario%20%26%20luigi"), "address: a search, encoded");
+	check(romm_content_url("https://r.example", 101, "Advance Wars (USA).gba", 0, u, sizeof u) &&
+	      !strcmp(u, "https://r.example/api/roms/101/content/Advance%20Wars%20%28USA%29.gba"),
+	      "address: a game's file");
+	check(romm_content_url("https://r.example", 105, "FF7 (Disc 1).chd", 900, u, sizeof u) &&
+	      strstr(u, "?file_ids=900"), "address: one file of several");
+	check(!romm_roms_url("https://r.example", 3, 0, 50, "", u, 20), "address: cut short is refused");
+}
+
+int main(void)
+{
+	addresses();
+	platforms();
+	roms();
+	files();
+	tags();
+	token();
+	urls();
+	if (!fails) printf("romm-check: addresses, platforms, games, files, shelves, pairing and URLs\n");
+	return fails ? 1 : 0;
+}

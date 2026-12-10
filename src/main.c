@@ -130,6 +130,8 @@
 #include "mp4art.h"
 #include "mp4lib.h"
 #include "sgdb.h"
+#include "romm.h"
+#include "rommdl.h"
 #include "snaps.h"
 #include "snapshelf.h"
 #include "snapview.h"
@@ -8178,6 +8180,7 @@ int main(int argc, char *argv[])
 		net_set_ca_path(cp);
 		ss_creds_load();
 		sgdb_key_load();
+		romm_load();
 		ss_run_videos(snap_wanted);
 		IMG_Init(IMG_INIT_PNG);
 
@@ -8441,6 +8444,7 @@ int main(int argc, char *argv[])
 		ra_creds_load();
 		ss_creds_load();
 		sgdb_key_load();
+		romm_load();
 		ss_run_videos(snap_wanted);
 		mp4_setup(shot_path != NULL, true, shot_mode);
 	}
@@ -9066,6 +9070,12 @@ int main(int argc, char *argv[])
 		/* Files that arrived over a File Transfer behind the shelf, once
 		 * they have been still a moment, and the shelf after one ended */
 		if (xs_shelf_due()) {
+			rescan_all(&a);
+			redraw_now();
+		}
+		/* Games that came from RomM, once its downloads are over: one read
+		 * of the card for the batch (src/rommdl.h) */
+		if (!dlq_running(DLQ_ROMM) && rommdl_shelf_due(true)) {
 			rescan_all(&a);
 			redraw_now();
 		}
