@@ -53,6 +53,15 @@ bool rommsave_push_start(const char *tag, const char *core, const char *file,
                          const char *saves_dir);
 /* The last push's end, once: ROMMSAVE_NONE while one runs or none ran */
 rommsave_result rommsave_push_poll(void);
+bool rommsave_pushing(void);
+
+/* Saves waiting to go to RomM (played with RomM out of reach, or not sent
+ * after), how many; the first of them sent now (false with none, a send
+ * already going, or no network); and when a save last went or came */
+int    rommsave_waiting(void);
+bool   rommsave_push_waiting(void);
+#include <time.h>
+time_t rommsave_last_sync(void);
 
 /* A conflict settled: the server's save kept (fetched over this one, which
  * is kept in Saves/.romm/ first) or this one's (sent over the server's) */

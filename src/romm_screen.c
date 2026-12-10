@@ -1,27 +1,35 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* RomM's pages (src/romm_screen.h): the account and its pairing, the
- * library by system, a system's games a page at a time, and what is
- * downloading. Each is a menu_run panel, so it is drawn as every list of the
- * launcher is, at every screen's size; the network is the job's and the
- * pairing's threads (src/romm.h), polled from the build, which runs every
- * frame. */
+ * library by system from the catalog kept on the card (src/rommcat.h), a
+ * search of every system's games, what is downloading, Save Sync, and the
+ * page that says why RomM could not be reached. Each is a menu_run panel,
+ * so it is drawn as every list of the launcher is, at every screen's size;
+ * the network is the threads' (src/romm.h, rommcat.h), polled from the
+ * builds, which run every frame. */
 #include "romm_screen.h"
 
 #include "app.h"
+#include "home.h"
 #include "hotpanel.h"
+#include "net.h"
 #include "panel.h"
 #include "romm.h"
+#include "rommcat.h"
 #include "rommdl.h"
 #include "rommsave.h"
+#include "search.h"
+#include "wifi.h"
 
+#include <SDL_image.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 
-/* A page of games: what one request brings, and what a panel lists without
- * pausing (each row is two short strings) */
+/* A page of games: what a panel lists without pausing (each row is two
+ * short strings); L1 and R1 turn to the next */
 #define PAGE 50
-#define PLATFORMS_MAX 128
 
 /* ---- helpers --------------------------------------------------------------- */
 
@@ -130,21 +138,166 @@ static void pair_page(app *a)
 	romm_pair_stop();
 }
 
-/* ---- the downloads page ------------------------------------------------------ */
+/* ---- why RomM could not be reached ------------------------------------------------
+ *
+ * The steps in the order they are taken - the Wi-Fi, the server's name,
+ * RomM's own answer - each with what it came to, the first that failed in
+ * red words and what is after it not tried. A Try Again, Y the list kept on
+ * the card, and Pair Again when it is the pairing RomM refused. */
+
+typedef enum { REACH_BACK, REACH_AGAIN, REACH_OFFLINE, REACH_PAIR } reach_answer;
 
 typedef struct {
-	char val[ROMMDL_MAX][32];
+	romm_err err;
+	int http;
+	bool offline_ok;
+	char wifi[64], name[ROMM_URL_MAX], answers[64];
+	reach_answer said;
+} reach_ctx;
+
+enum { RC_WIFI, RC_NAME, RC_ANSWERS, RC_RULE, RC_AGAIN, RC_OTHER };
+
+static int reach_build(void *ctx, menu_row *rows, int max, const char **heading)
+{
+	reach_ctx *r = ctx;
+	int k = 0;
+
+	(void)max;
+	*heading = T(S_ROMM_REACH_HEADING);
+	rows[k++] = (menu_row){ T(S_ROMM_REACH_WIFI), r->wifi, false };
+	rows[k++] = (menu_row){ T(S_ROMM_REACH_NAME), r->name, false };
+	rows[k++] = (menu_row){ T(S_ROMM_REACH_ANSWERS), r->answers, false };
+	rows[k++] = MENU_RULE;
+	rows[k++] = (menu_row){ T(S_ROMM_TRY_AGAIN), NULL, true };
+	if (r->err == ROMM_E_UNPAIRED) rows[k++] = (menu_row){ T(S_ROMM_PAIR_AGAIN), NULL, true };
+	else if (r->offline_ok) rows[k++] = (menu_row){ T(S_ROMM_OFFLINE_LIST), NULL, true };
+	rows[k++] = MENU_NOTE(T(S_ROMM_REACH_NOTE));
+	return k;
+}
+
+static menu_result reach_key(app *a, void *ctx, in_button key, int sel)
+{
+	reach_ctx *r = ctx;
+
+	(void)a;
+	if (key == IN_Y && r->offline_ok) { r->said = REACH_OFFLINE; return MENU_DONE; }
+	if (key != IN_ACCEPT) return MENU_STAY;
+	if (sel == RC_AGAIN) { r->said = REACH_AGAIN; return MENU_DONE; }
+	if (sel == RC_OTHER) { r->said = r->err == ROMM_E_UNPAIRED ? REACH_PAIR : REACH_OFFLINE; return MENU_DONE; }
+	return MENU_STAY;
+}
+
+static reach_answer reach_page(app *a, romm_err err, int http, bool offline_ok)
+{
+	static reach_ctx r;
+	const char *bad = NULL;
+
+	memset(&r, 0, sizeof r);
+	r.err = net_online() ? err : ROMM_E_WIFI;
+	r.http = http;
+	r.offline_ok = offline_ok;
+	host_of(romm_server(), r.name, sizeof r.name);
+	/* The Wi-Fi: its network's name, or none */
+	if (r.err == ROMM_E_WIFI) {
+		snprintf(r.wifi, sizeof r.wifi, "%s", T(S_ROMM_WIFI_OFF));
+	} else {
+		char ssid[WIFI_SSID_MAX] = "";
+
+		if (wifi_status(ssid, sizeof ssid, NULL, 0) == WIFI_CONNECTED && ssid[0])
+			snprintf(r.wifi, sizeof r.wifi, "%s", ssid);
+		else
+			snprintf(r.wifi, sizeof r.wifi, "%s", T(S_ROMM_STEP_OK));
+	}
+	switch (r.err) {
+	case ROMM_E_WIFI:     break;
+	case ROMM_E_DNS:      bad = T(S_ROMM_NAME_BAD); break;
+	case ROMM_E_TIMEOUT:  snprintf(r.answers, sizeof r.answers, T(S_ROMM_NO_ANSWER), ROMM_TIMEOUT_S); break;
+	case ROMM_E_TLS:      bad = T(S_ROMM_TLS_BAD); break;
+	case ROMM_E_SERVER:
+	case ROMM_E_REFUSED:  snprintf(r.answers, sizeof r.answers, T(S_ROMM_SERVER_ERR), http); break;
+	case ROMM_E_UNPAIRED: bad = T(S_ROMM_TAKEN_BACK); break;
+	default:              bad = T(S_ROMM_NO_LISTENER); break;
+	}
+	/* The name: what it came to, or the failure, or not tried */
+	if (r.err == ROMM_E_WIFI) {
+		snprintf(r.name, sizeof r.name, "%s", T(S_ROMM_STEP_SKIPPED));
+		snprintf(r.answers, sizeof r.answers, "%s", T(S_ROMM_STEP_SKIPPED));
+	} else if (r.err == ROMM_E_DNS) {
+		snprintf(r.name, sizeof r.name, "%s", bad);
+		snprintf(r.answers, sizeof r.answers, "%s", T(S_ROMM_STEP_SKIPPED));
+	} else if (bad) {
+		snprintf(r.answers, sizeof r.answers, "%s", bad);
+	}
+	uisound_play(DS_SOUND_DENY);
+	r.said = REACH_BACK;
+	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a),
+	                           .start_sel = RC_AGAIN },
+	         reach_build, reach_key, &r);
+	return r.said;
+}
+
+/* ---- the systems' icons ---------------------------------------------------------- */
+
+#define ICONS 48
+static struct { char tag[8]; SDL_Texture *t; bool tried; } g_icon[ICONS];
+static int g_nicon;
+static app *g_icon_app;
+
+static SDL_Texture *icon_of(const char *tag)
+{
+	char path[600];
+	const char *key;
+	int i;
+
+	if (!tag || !g_icon_app) return NULL;
+	for (i = 0; i < g_nicon; i++) if (!strcmp(g_icon[i].tag, tag)) return g_icon[i].t;
+	if (g_nicon == ICONS) return NULL;
+	snprintf(g_icon[g_nicon].tag, sizeof g_icon[0].tag, "%s", tag);
+	g_icon[g_nicon].t = NULL;
+	if ((key = home_art_key(tag)) && *key &&
+	    snprintf(path, sizeof path, "%s/system-icons/%s-still.png", P_ROOT, key) < (int)sizeof path &&
+	    (g_icon[g_nicon].t = IMG_LoadTexture(g_icon_app->r, path))) {
+		SDL_SetTextureScaleMode(g_icon[g_nicon].t, SDL_ScaleModeNearest);
+		SDL_SetTextureBlendMode(g_icon[g_nicon].t, SDL_BLENDMODE_BLEND);
+	}
+	return g_icon[g_nicon++].t;
+}
+
+static void icons_free(void)
+{
+	int i;
+
+	for (i = 0; i < g_nicon; i++) if (g_icon[i].t) SDL_DestroyTexture(g_icon[i].t);
+	g_nicon = 0;
+}
+
+/* ---- the queue ---------------------------------------------------------------------- */
+
+typedef struct {
+	char val[ROMMDL_MAX][40];
 } queue_ctx;
 
 static void item_value(const rommdl_item *it, char *out, size_t n)
 {
 	switch (it->state) {
-	case ROMMDL_QUEUED: snprintf(out, n, "%s", T(S_ROMM_QUEUED)); break;
-	case ROMMDL_GOING:  snprintf(out, n, "%d%%", rommdl_going_pct()); break;
+	case ROMMDL_QUEUED:      snprintf(out, n, "%s", T(S_ROMM_QUEUED)); break;
+	case ROMMDL_GOING:       snprintf(out, n, "%d%%", rommdl_going_pct()); break;
 	case ROMMDL_DONE:
-	case ROMMDL_HAD:    snprintf(out, n, "%s", T(S_ROMM_ON_CARD)); break;
-	default:            snprintf(out, n, "%s", T(S_ROMM_FAILED)); break;
+	case ROMMDL_HAD:         snprintf(out, n, "%s", T(S_ROMM_ON_CARD)); break;
+	case ROMMDL_WAIT_NET:    snprintf(out, n, "%s", T(S_ROMM_WAIT_NET)); break;
+	case ROMMDL_WAIT_SERVER: snprintf(out, n, "%s", T(S_ROMM_WAIT_SERVER)); break;
+	default:                 snprintf(out, n, "%s", T(S_ROMM_FAILED)); break;
 	}
+}
+
+static bool queue_stuck(void)
+{
+	int n, i;
+	const rommdl_item *it = rommdl_items(&n);
+
+	for (i = 0; i < n; i++)
+		if (it[i].state == ROMMDL_WAIT_SERVER || it[i].state == ROMMDL_FAILED) return true;
+	return false;
 }
 
 static int queue_build(void *ctx, menu_row *rows, int max, const char **heading)
@@ -154,11 +307,13 @@ static int queue_build(void *ctx, menu_row *rows, int max, const char **heading)
 	const rommdl_item *it = rommdl_items(&n);
 
 	*heading = T(S_ROMM_QUEUE);
+	/* Try Again first where something waits on RomM or failed */
+	if (queue_stuck()) rows[k++] = (menu_row){ T(S_ROMM_TRY_AGAIN), NULL, true };
 	for (i = n - 1; i >= 0 && k < max - 2; i--) {   /* newest first */
 		item_value(&it[i], q->val[i], sizeof q->val[i]);
 		rows[k++] = (menu_row){ it[i].title, q->val[i], false };
 	}
-	if (!k) rows[k++] = MENU_NOTE(T(S_ROMM_QUEUE_NONE));
+	if (!n) rows[k++] = MENU_NOTE(T(S_ROMM_QUEUE_NONE));
 	else {
 		rows[k++] = MENU_RULE;
 		rows[k++] = (menu_row){ T(S_ROMM_CLEAR_DONE), NULL, true };
@@ -168,8 +323,13 @@ static int queue_build(void *ctx, menu_row *rows, int max, const char **heading)
 
 static menu_result queue_key(app *a, void *ctx, in_button key, int sel)
 {
-	(void)a; (void)ctx; (void)sel;
+	(void)a; (void)ctx;
 	if (key != IN_ACCEPT) return MENU_STAY;
+	if (sel == 0 && queue_stuck()) {
+		rommdl_retry(true);
+		uisound_play(DS_SOUND_ACCEPT);
+		return MENU_CHANGED;
+	}
 	rommdl_clear_done();
 	return MENU_CHANGED;
 }
@@ -182,63 +342,45 @@ static void queue_page(app *a)
 	         queue_build, queue_key, &q);
 }
 
-/* ---- a system's games -------------------------------------------------------- */
+/* ---- games: a system's, or what a search found ------------------------------------ */
 
 typedef struct {
 	app *a;
-	romm_platform p;
-	const system_cfg *sc;
-	/* Every system's games (a search from the library): each row's system
-	 * found among the library's platforms by its platform_id */
-	bool all;
-	const romm_platform *plats;
-	int nplats;
-	romm_rom roms[PAGE];
-	char val[PAGE][64];
-	int n;
-	long offset, total;
-	char search[128];
-	bool asked, failed, unpaired;
-	char page[96];
-	/* A game of several files, its details being asked for (romm_job_rom) */
-	long want_files;
+	char query[128];
+	long only;                 /* a system's RomM id, 0 every system */
+	bool system_page;          /* a system's games, opened from the library */
+	int *hit;                  /* indices into the catalog, best first */
+	int nhit, offset, sel;
+	char val[PAGE][48], head[160], detail[256], filter[96], page[96];
+	long want_files;           /* a game of several files, its details asked for */
+	int  want_at;
 } games_ctx;
 
-static void games_ask(games_ctx *g)
+static games_ctx *g_games;
+
+static const rommcat_rom *hit_rom(const games_ctx *g, int i)
 {
-	g->asked = romm_job_roms(g->p.id, g->offset, PAGE, g->search);
-	g->failed = !g->asked;
-	g->n = 0;
+	int n;
+	const rommcat_rom *roms = rommcat_roms(&n);
+
+	return i >= 0 && i < g->nhit && g->hit[i] < n ? &roms[g->hit[i]] : NULL;
 }
 
-/* The shelf a game goes on: the page's, or in a search of every system its
- * own platform's; NULL for a system this handheld has no shelf for */
-static const romm_platform *rom_platform(const games_ctx *g, const romm_rom *r)
+static const system_cfg *rom_shelf(const games_ctx *g, const rommcat_rom *r)
 {
-	int i;
+	const romm_platform *p = rommcat_platform(r->platform);
 
-	if (!g->all) return &g->p;
-	for (i = 0; i < g->nplats; i++)
-		if (g->plats[i].id == r->platform) return &g->plats[i];
-	return NULL;
+	return p ? shelf_of(g->a, p->tag) : NULL;
 }
 
-static const system_cfg *rom_shelf(const games_ctx *g, const romm_rom *r)
-{
-	const romm_platform *p;
-
-	if (!g->all) return g->sc;
-	return (p = rom_platform(g, r)) ? shelf_of(g->a, p->tag) : NULL;
-}
-
-static bool rom_dir(const games_ctx *g, const romm_rom *r, char *dir, size_t n)
+static bool rom_dir(const games_ctx *g, const rommcat_rom *r, char *dir, size_t n)
 {
 	const system_cfg *sc = rom_shelf(g, r);
 
 	return sc && snprintf(dir, n, "%s/%s", P_ROMS, sc->folder) < (int)n;
 }
 
-static bool on_card(const games_ctx *g, const romm_rom *r)
+static bool on_card(const games_ctx *g, const rommcat_rom *r)
 {
 	char dir[512], path[800];
 	struct stat st;
@@ -248,8 +390,9 @@ static bool on_card(const games_ctx *g, const romm_rom *r)
 	return stat(path, &st) == 0;
 }
 
-/* What a game's row says: on the card, its download's state, or its size */
-static void rom_value(const games_ctx *g, const romm_rom *r, char *out, size_t n)
+/* What a game's row says at its right: its download's state, on the card,
+ * or its size */
+static void rom_value(const games_ctx *g, const rommcat_rom *r, char *out, size_t n)
 {
 	int qn, i;
 	const rommdl_item *it = rommdl_items(&qn);
@@ -261,78 +404,135 @@ static void rom_value(const games_ctx *g, const romm_rom *r, char *out, size_t n
 		}
 	if (!r->multi && on_card(g, r)) snprintf(out, n, "%s", T(S_ROMM_ON_CARD));
 	else size_text(r->bytes, out, n);
-	if (g->all) {
-		/* Which system, before what it is: its shelf's tag, else RomM's name */
-		const system_cfg *sc = rom_shelf(g, r);
-		const romm_platform *p = rom_platform(g, r);
-		char what[32];
+}
 
-		snprintf(what, sizeof what, "%s", out);
-		snprintf(out, n, "%s · %s", sc ? sc->tag : p ? p->name : "?", what);
+/* The selected game's line under the list: its system's whole name, its
+ * region, its year and its size */
+static void rom_detail(const rommcat_rom *r, char *out, size_t n)
+{
+	const romm_platform *p = rommcat_platform(r->platform);
+	char sz[24];
+	int w;
+
+	size_text(r->bytes, sz, sizeof sz);
+	w = snprintf(out, n, "%s", p ? p->name : "?");
+	if (r->region && r->region[0] && w < (int)n) w += snprintf(out + w, n - (size_t)w, " · %s", r->region);
+	if (r->year > 0 && w < (int)n) w += snprintf(out + w, n - (size_t)w, " · %d", r->year);
+	if (w < (int)n) snprintf(out + w, n - (size_t)w, " · %s", sz);
+}
+
+/* Every game the query and the system find, into g->hit */
+static void games_find(games_ctx *g)
+{
+	int n, i, k = 0;
+	const rommcat_rom *roms = rommcat_roms(&n);
+
+	free(g->hit);
+	g->hit = NULL;
+	g->nhit = g->offset = 0;
+	if (n <= 0 || !(g->hit = malloc((size_t)n * sizeof *g->hit))) return;
+	if (!g->query[0]) {
+		/* No words: the system's games, A to Z as the catalog has them */
+		for (i = 0; i < n; i++)
+			if (!g->only || roms[i].platform == g->only) g->hit[k++] = i;
+		g->nhit = k;
+		return;
 	}
+	{
+		sr_item *items = malloc((size_t)n * sizeof *items), *out = malloc((size_t)n * sizeof *out);
+		int m = 0, found;
+
+		if (!items || !out) { free(items); free(out); return; }
+		for (i = 0; i < n; i++)
+			if (!g->only || roms[i].platform == g->only)
+				items[m++] = (sr_item){ roms[i].name, roms[i].file, i, 0 };
+		found = sr_search(g->query, items, m, out, m);
+		for (i = 0; i < found && i < m; i++) g->hit[k++] = out[i].shelf;
+		g->nhit = k;
+		free(items);
+		free(out);
+	}
+}
+
+static SDL_Texture *games_icon(int row)
+{
+	games_ctx *g = g_games;
+	const rommcat_rom *r;
+	const romm_platform *p;
+
+	if (!g || !(r = hit_rom(g, g->offset + row)) || row >= PAGE) return NULL;
+	p = rommcat_platform(r->platform);
+	return p ? icon_of(p->tag) : NULL;
 }
 
 static int games_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
 	games_ctx *g = ctx;
-	int i, k = 0;
+	int i, k = 0, shown = 0;
+	const romm_platform *only = g->only ? rommcat_platform(g->only) : NULL;
 
-	*heading = !g->all ? g->p.name : g->search[0] ? g->search : T(S_ROMM_SEARCH_ALL);
-	if (g->asked) {
+	if (g->system_page && only) *heading = only->name;
+	else {
+		snprintf(g->head, sizeof g->head, "\xe2\x80\x9c%s\xe2\x80\x9d", g->query);
+		*heading = g->head;
+	}
+	/* A multi-file game's details, asked for: each file its own download */
+	if (g->want_files) {
 		romm_job_state st = romm_job_poll();
-		size_t len;
-		const char *body;
 
-		if (st == ROMM_JOB_DONE && g->want_files) {
-			/* A game of several files: each its own download */
+		if (st == ROMM_JOB_DONE) {
 			romm_file f[32];
-			int nf, j;
+			size_t len;
+			const char *body = romm_job_body(&len);
+			const rommcat_rom *r = hit_rom(g, g->want_at);
+			const system_cfg *sc = r ? rom_shelf(g, r) : NULL;
+			char dir[512];
+			int nf = romm_read_files(body, len, f, 32), j;
 
-			body = romm_job_body(&len);
-			nf = romm_read_files(body, len, f, 32);
-			for (j = 0; j < nf; j++) {
-				const romm_rom *r = NULL;
-
-				const system_cfg *sc;
-				char dir[512];
-
-				for (i = 0; i < g->n; i++) if (g->roms[i].id == g->want_files) r = &g->roms[i];
-				if (!r || !(sc = rom_shelf(g, r)) || !rom_dir(g, r, dir, sizeof dir)) break;
-				rommdl_add(g->want_files, f[j].id, sc->tag, dir, f[j].name, r->name, f[j].bytes);
-			}
+			if (r && sc && rom_dir(g, r, dir, sizeof dir))
+				for (j = 0; j < nf; j++)
+					rommdl_add(g->want_files, f[j].id, sc->tag, dir, f[j].name, r->name, f[j].bytes);
 			g->want_files = 0;
-			g->asked = false;
-		} else if (st == ROMM_JOB_DONE) {
-			body = romm_job_body(&len);
-			g->n = romm_read_roms(body, len, g->roms, PAGE, &g->total);
-			g->asked = false;
 		} else if (st == ROMM_JOB_FAILED) {
-			g->unpaired = romm_job_http() == 401;
-			g->failed = true;
-			g->asked = false;
 			g->want_files = 0;
+			uisound_play(DS_SOUND_DENY);
 		}
 	}
-	if (g->failed) {
-		rows[k++] = MENU_NOTE(T(g->unpaired ? S_ROMM_UNPAIRED : S_ROMM_LOAD_FAILED));
-		return k;
-	}
-	if (g->asked && !g->want_files) {
-		rows[k++] = MENU_NOTE(T(S_ROMM_LOADING));
-		return k;
-	}
-	for (i = 0; i < g->n && k < max - 2; i++) {
-		rom_value(g, &g->roms[i], g->val[i], sizeof g->val[i]);
-		rows[k++] = (menu_row){ g->roms[i].name, g->val[i], rom_shelf(g, &g->roms[i]) != NULL };
-	}
-	if (!g->n) rows[k++] = MENU_NOTE(T(S_ROMM_EMPTY));
-	{
-		long pages = g->total > 0 ? (g->total + PAGE - 1) / PAGE : 1;
+	for (i = g->offset; i < g->nhit && shown < PAGE && k < max - 5; i++, shown++) {
+		const rommcat_rom *r = hit_rom(g, i);
 
-		snprintf(g->page, sizeof g->page, T(S_ROMM_PAGE), g->offset / PAGE + 1, pages);
-		rows[k++] = MENU_RULE;
+		rom_value(g, r, g->val[shown], sizeof g->val[shown]);
+		rows[k++] = (menu_row){ r->name, g->val[shown], rom_shelf(g, r) != NULL };
+	}
+	if (!g->nhit) {
+		if (g->query[0]) {
+			snprintf(g->detail, sizeof g->detail, T(S_ROMM_NO_RESULTS), g->query);
+			rows[k++] = MENU_NOTE(g->detail);
+		} else {
+			rows[k++] = MENU_NOTE(T(S_ROMM_EMPTY));
+		}
+		return k;
+	}
+	rows[k++] = MENU_RULE;
+	/* Under the list: the game under the cursor, then which systems and
+	 * how many, and the page */
+	{
+		const rommcat_rom *r = hit_rom(g, g->offset + (g->sel >= 0 && g->sel < shown ? g->sel : 0));
+
+		if (r) {
+			rom_detail(r, g->detail, sizeof g->detail);
+			rows[k++] = MENU_NOTE(g->detail);
+		}
+	}
+	if (only) snprintf(g->filter, sizeof g->filter, T(S_ROMM_FILTER_ONE), only->name, g->nhit);
+	else snprintf(g->filter, sizeof g->filter, T(S_ROMM_FILTER_ALL), g->nhit);
+	if (g->nhit > PAGE) {
+		long pages = (g->nhit + PAGE - 1) / PAGE;
+
+		snprintf(g->page, sizeof g->page, T(S_ROMM_PAGE), (long)(g->offset / PAGE + 1), pages);
 		rows[k++] = MENU_NOTE(g->page);
 	}
+	rows[k++] = MENU_NOTE(g->filter);
 	return k;
 }
 
@@ -343,35 +543,67 @@ static menu_result games_key(app *a, void *ctx, in_button key, int sel)
 	if (key == IN_Y) {
 		char q[128];
 
-		snprintf(q, sizeof q, "%s", g->search);
-		if (keyboard_prompt(a, T(S_ROMM_SEARCH), q, (int)sizeof q) != KB_ACCEPT) return MENU_STAY;
-		snprintf(g->search, sizeof g->search, "%s", q);
-		g->offset = 0;
-		games_ask(g);
+		snprintf(q, sizeof q, "%s", g->query);
+		if (keyboard_prompt(a, T(S_ROMM_SEARCH_ALL), q, (int)sizeof q) != KB_ACCEPT) return MENU_STAY;
+		snprintf(g->query, sizeof g->query, "%s", q);
+		if (!g->system_page) g->only = 0;
+		games_find(g);
 		menu_cursor_to(0);
 		return MENU_CHANGED;
 	}
-	if ((key == IN_R1 || key == IN_L1) && !g->asked) {
-		long to = g->offset + (key == IN_R1 ? PAGE : -PAGE);
+	if (key == IN_X && !g->system_page) {
+		long was = g->only;
 
-		if (to < 0 || to >= g->total) { uisound_play(DS_SOUND_EDGE); return MENU_STAY; }
-		g->offset = to;
-		games_ask(g);
+		/* games_next_system walks from the one on now */
+		g->only = was;
+		{
+			int n, i, j;
+			const rommcat_rom *roms;
+			long next = 0;
+			bool past = was == 0;
+
+			g->only = 0;
+			games_find(g);
+			roms = rommcat_roms(&n);
+			for (i = 0; i < g->nhit && !next; i++) {
+				long p = roms[g->hit[i]].platform;
+				bool seen = false;
+
+				for (j = 0; j < i && !seen; j++) seen = roms[g->hit[j]].platform == p;
+				if (seen) continue;
+				if (past) next = p;
+				else if (p == was) past = true;
+			}
+			g->only = next;
+			games_find(g);
+		}
+		uisound_play(DS_SOUND_MOVE);
 		menu_cursor_to(0);
 		return MENU_CHANGED;
 	}
-	if (key != IN_ACCEPT || g->asked || sel < 0 || sel >= g->n) return MENU_STAY;
+	if ((key == IN_R1 || key == IN_L1)) {
+		int to = g->offset + (key == IN_R1 ? PAGE : -PAGE);
+
+		if (to < 0 || to >= g->nhit) { uisound_play(DS_SOUND_EDGE); return MENU_STAY; }
+		g->offset = to;
+		menu_cursor_to(0);
+		return MENU_CHANGED;
+	}
+	if (key != IN_ACCEPT || sel < 0 || sel >= PAGE) return MENU_STAY;
 	{
-		const romm_rom *r = &g->roms[sel];
-		const system_cfg *sc = rom_shelf(g, r);
+		const rommcat_rom *r = hit_rom(g, g->offset + sel);
+		const system_cfg *sc = r ? rom_shelf(g, r) : NULL;
 		char dir[512];
 
-		if (!sc || !rom_dir(g, r, dir, sizeof dir)) { uisound_play(DS_SOUND_DENY); return MENU_STAY; }
+		if (!r || !sc || !rom_dir(g, r, dir, sizeof dir) || g->want_files) {
+			uisound_play(DS_SOUND_DENY);
+			return MENU_STAY;
+		}
 		if (r->multi) {
 			/* Its files first: a disc set is downloaded file by file */
 			if (!romm_job_rom(r->id)) { uisound_play(DS_SOUND_DENY); return MENU_STAY; }
 			g->want_files = r->id;
-			g->asked = true;
+			g->want_at = g->offset + sel;
 		} else if (on_card(g, r) ||
 		           !rommdl_add(r->id, 0, sc->tag, dir, r->file, r->name, r->bytes)) {
 			uisound_play(DS_SOUND_DENY);
@@ -382,126 +614,262 @@ static menu_result games_key(app *a, void *ctx, in_button key, int sel)
 	return MENU_CHANGED;
 }
 
-/* One system's games (p), or a search of every system's (p NULL, `search`
- * what was typed, `plats` the library's platforms to name each game's) */
-static void games_page(app *a, const romm_platform *p, const char *search,
-                       const romm_platform *plats, int nplats)
+/* A system's games (only, opened from the library), or what `query` finds
+ * in every system's */
+static void games_page(app *a, long only, const char *query)
 {
 	static games_ctx g;
 
 	memset(&g, 0, sizeof g);
 	g.a = a;
-	if (p) {
-		g.p = *p;
-		if (!(g.sc = shelf_of(a, p->tag))) return;
-	} else {
-		g.all = true;
-		g.plats = plats;
-		g.nplats = nplats;
-		snprintf(g.search, sizeof g.search, "%s", search);
-	}
-	games_ask(&g);
-	menu_run(a, &(menu_style){ .accent = g.sc ? g.sc->accent : MENU_ZYPEROS, .fixed_w = menu_std_width(a) },
+	g.only = only;
+	g.system_page = only != 0;
+	snprintf(g.query, sizeof g.query, "%s", query ? query : "");
+	games_find(&g);
+	g_games = &g;
+	g_icon_app = a;
+	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a),
+	                           .row_icon = games_icon, .sel_out = &g.sel, .pin_foot = true },
 	         games_build, games_key, &g);
-	romm_job_drop();
+	if (g.want_files) romm_job_drop();
+	g_games = NULL;
+	icons_free();
+	free(g.hit);
+	g.hit = NULL;
 }
 
-/* ---- the library: its systems ------------------------------------------------- */
+/* Search: the keyboard, then what it found, in every system */
+static void search(app *a)
+{
+	char q[128] = "";
+
+	if (keyboard_prompt(a, T(S_ROMM_SEARCH_ALL), q, (int)sizeof q) != KB_ACCEPT || !q[0]) return;
+	games_page(a, 0, q);
+}
+
+/* ---- the library: its systems, from the catalog --------------------------------- */
 
 typedef struct {
 	app *a;
-	romm_platform p[PLATFORMS_MAX];
-	char val[PLATFORMS_MAX][48];
-	int n;
-	bool asked, failed, unpaired;
+	char val[ROMMCAT_PLATFORMS][48], status[96];
+	rommcat_state st;
+	bool asked_reach;
+	reach_answer want;
 } lib_ctx;
+
+enum { L_STATUS_NONE = -1 };
+
+static void when_text(time_t t, char *out, size_t n)
+{
+	time_t now = time(NULL);
+	struct tm a, b;
+
+	localtime_r(&t, &a);
+	localtime_r(&now, &b);
+	strftime(out, n, a.tm_yday == b.tm_yday && a.tm_year == b.tm_year ? "%H:%M" : "%d/%m %H:%M", &a);
+}
+
+/* The rows' platforms in their order: those with a shelf, then the others */
+static const romm_platform *lib_at(lib_ctx *l, int idx)
+{
+	int n, i, k = 0;
+	const romm_platform *p = rommcat_platforms(&n);
+
+	for (int pass = 0; pass < 2; pass++)
+		for (i = 0; i < n; i++) {
+			bool here = p[i].tag && shelf_of(l->a, p[i].tag);
+
+			if (here != (pass == 0)) continue;
+			if (k++ == idx) return &p[i];
+		}
+	return NULL;
+}
+
+static int lib_head_rows(const lib_ctx *l)
+{
+	return l->status[0] ? 2 : 1;   /* the status line, then Search */
+}
 
 static int lib_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
 	lib_ctx *l = ctx;
-	int i, k = 0;
+	int n, i, k = 0;
+	char when[32];
 
 	*heading = T(S_ROMM_LIBRARY);
-	if (l->asked) {
-		romm_job_state st = romm_job_poll();
-
-		if (st == ROMM_JOB_DONE) {
-			size_t len;
-			const char *body = romm_job_body(&len);
-
-			l->n = romm_read_platforms(body, len, l->p, PLATFORMS_MAX);
-			l->asked = false;
-		} else if (st == ROMM_JOB_FAILED) {
-			l->unpaired = romm_job_http() == 401;
-			l->failed = true;
-			l->asked = false;
-		}
+	l->st = rommcat_poll();
+	rommcat_platforms(&n);
+	l->status[0] = '\0';
+	if (l->st == ROMMCAT_RUNNING) snprintf(l->status, sizeof l->status, "%s", T(S_ROMM_UPDATING));
+	else if (l->st == ROMMCAT_FAILED && rommcat_when()) {
+		when_text(rommcat_when(), when, sizeof when);
+		snprintf(l->status, sizeof l->status, T(S_ROMM_OFFLINE_SINCE), when);
 	}
-	if (l->failed) { rows[k++] = MENU_NOTE(T(l->unpaired ? S_ROMM_UNPAIRED : S_ROMM_LOAD_FAILED)); return k; }
-	if (l->asked) { rows[k++] = MENU_NOTE(T(S_ROMM_LOADING)); return k; }
-	/* Search every system first: the way in when the game, not its system,
-	 * is what is known (lib_at counts it as row 0) */
-	if (l->n) rows[k++] = (menu_row){ T(S_ROMM_SEARCH_ALL), NULL, true };
-	/* The systems this handheld plays first, then the rest, quiet */
-	for (int pass = 0; pass < 2; pass++)
-		for (i = 0; i < l->n && k < max; i++) {
-			bool here = l->p[i].tag && shelf_of(l->a, l->p[i].tag);
+	if (l->status[0]) rows[k++] = (menu_row){ l->status, NULL, l->st == ROMMCAT_FAILED };
+	if (!n) {
+		if (l->st == ROMMCAT_RUNNING) rows[k++] = MENU_NOTE(T(S_ROMM_LOADING));
+		else rows[k++] = MENU_NOTE(T(S_ROMM_EMPTY));
+		return k;
+	}
+	rows[k++] = (menu_row){ T(S_ROMM_SEARCH_ALL), NULL, true };
+	for (i = 0; i < n && k < max; i++) {
+		const romm_platform *p = lib_at(l, i);
+		bool here = p->tag && shelf_of(l->a, p->tag);
 
-			if (here != (pass == 0)) continue;
-			if (here) snprintf(l->val[i], sizeof l->val[i], TN(S_ROMM_GAMES_N, l->p[i].roms), l->p[i].roms);
-			else snprintf(l->val[i], sizeof l->val[i], "%s", T(S_ROMM_NO_SHELF));
-			rows[k++] = (menu_row){ l->p[i].name, l->val[i], here };
-		}
-	if (!k) rows[k++] = MENU_NOTE(T(S_ROMM_EMPTY));
+		if (here) snprintf(l->val[i], sizeof l->val[i], TN(S_ROMM_GAMES_N, p->roms), p->roms);
+		else snprintf(l->val[i], sizeof l->val[i], "%s", T(S_ROMM_NO_SHELF));
+		rows[k++] = (menu_row){ p->name, l->val[i], here };
+	}
 	return k;
-}
-
-/* The platform at a row's place, in lib_build's order */
-static const romm_platform *lib_at(lib_ctx *l, int sel)
-{
-	int i, k = 1;   /* row 0 is the search */
-
-	for (int pass = 0; pass < 2; pass++)
-		for (i = 0; i < l->n; i++) {
-			bool here = l->p[i].tag && shelf_of(l->a, l->p[i].tag);
-
-			if (here != (pass == 0)) continue;
-			if (k++ == sel) return here ? &l->p[i] : NULL;
-		}
-	return NULL;
 }
 
 static menu_result lib_key(app *a, void *ctx, in_button key, int sel)
 {
 	lib_ctx *l = ctx;
+	int head = lib_head_rows(l), n;
 	const romm_platform *p;
 
-	if (l->asked || l->failed || !l->n) return MENU_STAY;
-	if (key == IN_Y || (key == IN_ACCEPT && sel == 0)) {
-		char q[128] = "";
-
-		if (keyboard_prompt(a, T(S_ROMM_SEARCH_ALL), q, (int)sizeof q) != KB_ACCEPT || !q[0])
-			return MENU_STAY;
-		games_page(a, NULL, q, l->p, l->n);
-		return MENU_CHANGED;
+	rommcat_platforms(&n);
+	if (key == IN_Y && n) { uisound_play(DS_SOUND_ACCEPT); search(a); return MENU_CHANGED; }
+	if (key != IN_ACCEPT) return MENU_STAY;
+	if (l->status[0] && sel == 0) {
+		/* The offline line: what went wrong, and Try Again from there */
+		if (l->st != ROMMCAT_FAILED) return MENU_STAY;
+		l->want = reach_page(a, rommcat_err(), rommcat_http(), true);
+		return l->want == REACH_AGAIN || l->want == REACH_PAIR ? MENU_DONE : MENU_CHANGED;
 	}
-	if (key != IN_ACCEPT || !(p = lib_at(l, sel))) return MENU_STAY;
+	if (!n) return MENU_STAY;
+	if (sel == head - 1) { uisound_play(DS_SOUND_ACCEPT); search(a); return MENU_CHANGED; }
+	if (!(p = lib_at(l, sel - head)) || !p->tag || !shelf_of(a, p->tag)) return MENU_STAY;
 	uisound_play(DS_SOUND_ACCEPT);
-	games_page(a, p, "", NULL, 0);
+	games_page(a, p->id, "");
 	return MENU_CHANGED;
 }
 
+
+/* The library: the list on the card at once, brought up to date behind it.
+ * With no list on the card and RomM out of reach, what went wrong instead. */
 static void library_page(app *a)
 {
 	static lib_ctx l;
 
-	memset(&l, 0, sizeof l);
-	l.a = a;
-	l.asked = romm_job_platforms();
-	l.failed = !l.asked;
+	for (;;) {
+		int n;
+
+		memset(&l, 0, sizeof l);
+		l.a = a;
+		if (!rommcat_when()) rommcat_load();
+		rommcat_refresh();
+		rommcat_platforms(&n);
+		if (!n) {
+			/* Nothing on the card yet: wait for the first list here, as
+			 * the library would show nothing else */
+			wait_panel(a, T(S_ROMM_LIBRARY), T(S_ROMM_UPDATING));
+			while (rommcat_poll() == ROMMCAT_RUNNING) SDL_Delay(50);
+			rommcat_platforms(&n);
+			if (!n && rommcat_poll() == ROMMCAT_FAILED) {
+				reach_answer r = reach_page(a, rommcat_err(), rommcat_http(), false);
+
+				if (r == REACH_AGAIN) continue;
+				if (r == REACH_PAIR) pair_page(a);
+				return;
+			}
+		}
+		menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a) },
+		         lib_build, lib_key, &l);
+		if (l.want == REACH_AGAIN) continue;
+		if (l.want == REACH_PAIR) { pair_page(a); if (romm_paired()) continue; }
+		return;
+	}
+}
+
+/* ---- Save Sync ------------------------------------------------------------------------ */
+
+typedef struct {
+	char last[48], waiting[64];
+} sync_ctx;
+
+static int sync_build(void *ctx, menu_row *rows, int max, const char **heading)
+{
+	sync_ctx *s = ctx;
+	time_t t = rommsave_last_sync();
+	int w = rommsave_waiting(), k = 0;
+
+	(void)max;
+	*heading = T(S_ROMM_SYNC_TITLE);
+	rommsave_push_poll();
+	if (t) when_text(t, s->last, sizeof s->last);
+	else snprintf(s->last, sizeof s->last, "%s", T(S_ROMM_SYNC_NEVER));
+	snprintf(s->waiting, sizeof s->waiting, TN(S_ROMM_SYNC_WAITING, w), w);
+	rows[k++] = (menu_row){ T(S_ROMM_SYNC_LAST), s->last, false };
+	rows[k++] = (menu_row){ s->waiting, NULL, false };
+	rows[k++] = MENU_RULE;
+	rows[k++] = (menu_row){ T(S_ROMM_SYNC_NOW), rommsave_pushing() ? T(S_ROMM_LOADING) : NULL,
+	                        w > 0 && !rommsave_pushing() };
+	rows[k++] = MENU_NOTE(T(S_ROMM_SYNC_NOTE));
+	return k;
+}
+
+static menu_result sync_key(app *a, void *ctx, in_button key, int sel)
+{
+	(void)ctx;
+	if (key != IN_ACCEPT || sel != 3) return MENU_STAY;
+	if (!net_online()) { reach_page(a, ROMM_E_WIFI, 0, false); return MENU_CHANGED; }
+	if (!rommsave_push_waiting()) { uisound_play(DS_SOUND_DENY); return MENU_STAY; }
+	uisound_play(DS_SOUND_ACCEPT);
+	return MENU_CHANGED;
+}
+
+void romm_sync_page(app *a)
+{
+	static sync_ctx s;
+
+	romm_load();
 	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a) },
-	         lib_build, lib_key, &l);
-	romm_job_drop();
+	         sync_build, sync_key, &s);
+}
+
+void romm_library(app *a)
+{
+	romm_load();
+	if (!romm_paired()) { romm_screen(a); if (!romm_paired()) return; }
+	library_page(a);
+}
+
+/* What the Downloads rows say: the games in the list on the card, and the
+ * saves waiting or when the last went */
+void romm_row_values(char *lib, size_t ln, char *sync, size_t sn)
+{
+	int n, w;
+
+	if (!romm_paired()) {
+		snprintf(lib, ln, "%s", T(S_ROMM_SET_UP_ROW));
+		sync[0] = '\0';
+		return;
+	}
+	if (!rommcat_when()) rommcat_load();
+	rommcat_roms(&n);
+	if (n) snprintf(lib, ln, TN(S_ROMM_GAMES_N, n), n);
+	else lib[0] = '\0';
+	w = rommsave_waiting();
+	if (w) snprintf(sync, sn, TN(S_ROMM_SYNC_WAITING, w), w);
+	else if (rommsave_last_sync()) when_text(rommsave_last_sync(), sync, sn);
+	else sync[0] = '\0';
+}
+
+/* Every frame, from the shelf's loop: a save sent behind it settled; and
+ * once in a while, with the network back, what waited for it started */
+void romm_tick(void)
+{
+	static unsigned last;
+	unsigned now = SDL_GetTicks();
+
+	rommsave_push_poll();
+	if (now - last < 2000) return;
+	last = now;
+	if (!romm_paired() || !net_online()) return;
+	if (rommdl_waiting(true)) rommdl_retry(false);
+	if (!rommsave_pushing() && rommsave_waiting()) rommsave_push_waiting();
 }
 
 /* ---- RomM's page --------------------------------------------------------------- */

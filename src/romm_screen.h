@@ -9,6 +9,17 @@
 /* The page: the server, the pairing, the library, the downloads */
 void romm_screen(app *a);
 
+/* Downloads' two rows (src/dl_screen.c): the library, and Save Sync; and
+ * what each row says at its right */
+void romm_library(app *a);
+void romm_sync_page(app *a);
+#include <stddef.h>
+void romm_row_values(char *lib, size_t ln, char *sync, size_t sn);
+
+/* Every frame from the shelf's loop: a save sent behind it settled, and
+ * what waited for the network started once it is back */
+void romm_tick(void);
+
 /* Before a game of shelf `s` starts: its save fetched from RomM when the
  * server's is newer, behind a panel, and the player asked when both
  * changed. Nothing for a game that did not come from RomM. */

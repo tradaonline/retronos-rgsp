@@ -2,12 +2,14 @@
 /* See rommsave.h. */
 #include "rommsave.h"
 
+#include "db.h"
 #include "net.h"
 #include "rahash.h"
 #include "rajson.h"
 #include "romm.h"
 #include "rommdl.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -25,12 +27,8 @@
 
 /* Before a game: the player is waiting, so a server that does not answer
  * soon is no sync this time. After: behind the shelf, the usual. */
-#ifndef ROMMSAVE_PULL_S
-#define ROMMSAVE_PULL_S 8
-#endif
-#ifndef ROMMSAVE_PUSH_S
-#define ROMMSAVE_PUSH_S 30
-#endif
+#define ROMMSAVE_PULL_S ROMM_LAUNCH_S
+#define ROMMSAVE_PUSH_S ROMM_TIMEOUT_S
 
 /* A battery save is kilobytes - an N64's flash 128 KB, a GBA's 128 KB, a
  * PlayStation card 128 KB. Past this it is not one, and is not read whole. */
@@ -222,16 +220,52 @@ static void complete(long session, bool ok, int timeout_s)
 	memset(hdr, 0, sizeof hdr);
 }
 
-/* The card's save kept before the server's replaces it: Saves/.romm/<name>,
- * the last one only */
+/* The card's save kept before the server's replaces it, in
+ * Saves/.romm-backup/<name>.<when>, the last ROMMSAVE_BACKUPS of a game
+ * (the owner's choice, 2026-12-10: five); the oldest go */
+#ifndef ROMMSAVE_BACKUPS
+#define ROMMSAVE_BACKUPS 5
+#endif
+
+static int name_cmp(const void *a, const void *b)
+{
+	return strcmp(*(char *const *)a, *(char *const *)b);
+}
+
+/* The oldest of a game's backups gone, past the last `keep`: their names
+ * end in the time, so they sort oldest first */
+static void prune(const char *dir, const char *name, int keep)
+{
+	DIR *d = opendir(dir);
+	struct dirent *e;
+	char *list[64], path[1400];
+	size_t len = strlen(name);
+	int n = 0, i;
+
+	if (!d) return;
+	while ((e = readdir(d)) && n < (int)(sizeof list / sizeof *list))
+		if (!strncmp(e->d_name, name, len) && e->d_name[len] == '.' && (list[n] = strdup(e->d_name)))
+			n++;
+	closedir(d);
+	qsort(list, (size_t)n, sizeof *list, name_cmp);
+	for (i = 0; i < n; i++) {
+		if (i < n - keep && snprintf(path, sizeof path, "%s/%s", dir, list[i]) < (int)sizeof path)
+			unlink(path);
+		free(list[i]);
+	}
+}
+
 static bool keep_old(const game *g, const char *saves_dir)
 {
-	char dir[1024], to[1400];
+	char dir[1024], to[1400], when[32];
+	time_t now = time(NULL);
+	struct tm tm;
 
 	if (!g->have) return true;
-	snprintf(dir, sizeof dir, "%s/.romm", saves_dir);
+	snprintf(dir, sizeof dir, "%s/.romm-backup", saves_dir);
 	if (mkdir(dir, 0755) != 0 && errno != EEXIST) return false;
-	if (snprintf(to, sizeof to, "%s/%s", dir, g->name) >= (int)sizeof to) return false;
+	if (!localtime_r(&now, &tm) || !strftime(when, sizeof when, "%Y%m%d-%H%M%S", &tm)) return false;
+	if (snprintf(to, sizeof to, "%s/%s.%s", dir, g->name, when) >= (int)sizeof to) return false;
 	/* A copy, not a rename: until the new one is in place, the save stays */
 	{
 		FILE *in = fopen(g->srm, "rb"), *out = NULL;
@@ -245,8 +279,10 @@ static bool keep_old(const game *g, const char *saves_dir)
 			ok = fwrite(buf, 1, got, out) == got;
 		if (in) fclose(in);
 		if (out && fclose(out) != 0) ok = false;
-		return ok;
+		if (!ok) { unlink(to); return false; }
 	}
+	prune(dir, g->name, ROMMSAVE_BACKUPS);
+	return true;
 }
 
 static rommsave_result fetch(const game *g, long save_id, long session,
@@ -344,17 +380,77 @@ static rommsave_result sync_one(const game *g, const char *saves_dir, int timeou
 	return res;
 }
 
+/* ---- saves that wait for RomM ------------------------------------------------
+ *
+ * A game played with RomM out of reach, or whose save could not be sent
+ * after, is marked in the device database, "romm.wait.<tag>/<file>" with
+ * its core and its saves' folder, and sent when RomM is back (romm_tick,
+ * the Save Sync page). Only the screens' thread writes the database: the
+ * threads hand back what happened, and rommsave_push_poll settles it. */
+#define K_WAIT "romm.wait."
+#define K_LAST "romm.sync.last"
+
+static void wait_key(const char *tag, const char *file, char *out, size_t n)
+{
+	snprintf(out, n, K_WAIT "%s/%s", tag, file);
+}
+
+static void mark_waiting(const char *tag, const char *core, const char *file, const char *saves_dir)
+{
+	char k[16 + 8 + ROMM_FILE_MAX], v[64 + 512 + 2];
+
+	wait_key(tag, file, k, sizeof k);
+	snprintf(v, sizeof v, "%s\t%s", core, saves_dir);
+	if (!db_set_str(db_dev(), k, v)) fprintf(stderr, "romm: %s's save not marked to send\n", file);
+}
+
+static void synced(const char *tag, const char *file)
+{
+	char k[16 + 8 + ROMM_FILE_MAX];
+
+	wait_key(tag, file, k, sizeof k);
+	db_del(db_dev(), k);
+	db_set_str(db_dev(), K_LAST, "");   /* the row, so the int below lands */
+	db_set_int(db_dev(), K_LAST, (int)time(NULL));
+}
+
+static bool count_one(const char *key, const char *value, void *ctx)
+{
+	(void)key; (void)value;
+	(*(int *)ctx)++;
+	return true;
+}
+
+int rommsave_waiting(void)
+{
+	int n = 0;
+
+	db_each_prefix(db_dev(), K_WAIT, count_one, &n);
+	return n;
+}
+
+time_t rommsave_last_sync(void)
+{
+	return (time_t)db_get_int(db_dev(), K_LAST, 0);
+}
+
 rommsave_result rommsave_pull(const char *tag, const char *core, const char *file,
                               const char *saves_dir)
 {
+	rommsave_result r;
 	game g;
 
 	if (!game_of(&g, tag, core, file, saves_dir)) return ROMMSAVE_NONE;
 	if (!net_online()) {
 		fprintf(stderr, "romm: no network: %s starts on the card's save\n", g.name);
-		return ROMMSAVE_OFFLINE;
+		r = ROMMSAVE_OFFLINE;
+	} else {
+		r = sync_one(&g, saves_dir, ROMMSAVE_PULL_S);
 	}
-	return sync_one(&g, saves_dir, ROMMSAVE_PULL_S);
+	/* Out of reach: it plays on the card's save, which goes up later */
+	if (r == ROMMSAVE_OFFLINE || r == ROMMSAVE_FAILED) mark_waiting(tag, core, file, saves_dir);
+	else if (r != ROMMSAVE_CONFLICT) synced(tag, file);
+	return r;
 }
 
 rommsave_result rommsave_resolve(const char *tag, const char *core, const char *file,
@@ -372,6 +468,7 @@ rommsave_result rommsave_resolve(const char *tag, const char *core, const char *
 	res = keep_server ? fetch(&g, save_id, session, saves_dir, ROMMSAVE_PULL_S)
 	                  : send(&g, session, true, ROMMSAVE_PULL_S);
 	complete(session, res == ROMMSAVE_FETCHED || res == ROMMSAVE_SENT, ROMMSAVE_PULL_S);
+	if (res == ROMMSAVE_FETCHED || res == ROMMSAVE_SENT) synced(tag, file);
 	return res;
 }
 
@@ -381,7 +478,7 @@ static pthread_t  g_push_th;
 static bool       g_push_on;
 static atomic_int g_push_res;      /* -1 running, else a rommsave_result */
 static game       g_push;
-static char       g_push_dir[512];
+static char       g_push_dir[512], g_push_file[ROMM_FILE_MAX];
 
 static void *push_main(void *arg)
 {
@@ -398,9 +495,13 @@ bool rommsave_push_start(const char *tag, const char *core, const char *file,
 		pthread_join(g_push_th, NULL);
 		g_push_on = false;
 	}
-	if (!game_of(&g_push, tag, core, file, saves_dir) || !g_push.have || !net_online())
+	if (!game_of(&g_push, tag, core, file, saves_dir) || !g_push.have) return false;
+	if (!net_online()) {
+		mark_waiting(tag, core, file, saves_dir);
 		return false;
+	}
 	snprintf(g_push_dir, sizeof g_push_dir, "%s", saves_dir);
+	snprintf(g_push_file, sizeof g_push_file, "%s", file);
 	atomic_store(&g_push_res, -1);
 	if (pthread_create(&g_push_th, NULL, push_main, NULL) != 0) {
 		atomic_store(&g_push_res, ROMMSAVE_FAILED);
@@ -419,5 +520,50 @@ rommsave_result rommsave_push_poll(void)
 	if (r < 0) return ROMMSAVE_NONE;
 	pthread_join(g_push_th, NULL);
 	g_push_on = false;
+	/* Settled here, on the screens' thread: sent (or nothing to send), or
+	 * kept to send again; a conflict waits for the next start's question */
+	if (r == ROMMSAVE_OFFLINE || r == ROMMSAVE_FAILED || r == ROMMSAVE_CONFLICT)
+		mark_waiting(g_push.tag, g_push.core, g_push_file, g_push_dir);
+	else
+		synced(g_push.tag, g_push_file);
 	return (rommsave_result)r;
+}
+
+bool rommsave_pushing(void) { return g_push_on; }
+
+/* The first waiting save, started; false with none, or one already going */
+typedef struct { char key[16 + 8 + ROMM_FILE_MAX], val[600]; bool got; } first_wait;
+
+static bool take_first(const char *key, const char *value, void *ctx)
+{
+	first_wait *w = ctx;
+
+	snprintf(w->key, sizeof w->key, "%s", key);
+	snprintf(w->val, sizeof w->val, "%s", value);
+	w->got = true;
+	return false;
+}
+
+bool rommsave_push_waiting(void)
+{
+	first_wait w = { .got = false };
+	char tag[8], *slash, *tab;
+	const char *tf;
+
+	if (g_push_on || !net_online()) return false;
+	db_each_prefix(db_dev(), K_WAIT, take_first, &w);
+	if (!w.got) return false;
+	tf = w.key + strlen(K_WAIT);
+	if (!(slash = strchr(tf, '/')) || slash - tf >= (long)sizeof tag || !(tab = strchr(w.val, '\t'))) {
+		db_del(db_dev(), w.key);   /* not one of ours as written */
+		return false;
+	}
+	snprintf(tag, sizeof tag, "%.*s", (int)(slash - tf), tf);
+	*tab = '\0';
+	if (!rommsave_push_start(tag, w.val, slash + 1, tab + 1)) {
+		/* Its game or its save is gone: nothing to send */
+		if (net_online()) db_del(db_dev(), w.key);
+		return false;
+	}
+	return true;
 }

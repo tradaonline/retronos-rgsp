@@ -25,11 +25,8 @@
 #define K_DEVICE "romm.device"
 #define K_IDENT  "romm.ident"    /* this handheld's own name for itself */
 
-/* How long one request may take. A page of games is a few hundred KB from a
- * server across the internet; the pairing's calls are tiny. */
-#ifndef ROMM_TIMEOUT_S
-#define ROMM_TIMEOUT_S 30
-#endif
+/* How long one request may take: ten seconds, then the screen says RomM
+ * did not answer (the owner's choice, 2026-12-10). romm.h has it. */
 
 static char g_url[ROMM_URL_MAX];
 static char g_token[ROMM_TOKEN_MAX];
@@ -261,6 +258,26 @@ int romm_read_roms(const char *json, size_t len, romm_rom *out, int max, long *t
 		if (!r->name[0]) snprintf(r->name, sizeof r->name, "%s", r->file);
 		r->bytes = ll_of(e, "fs_size_bytes");
 		r->multi = js_member(e, "has_multiple_files", &v) && js_is_true(v);
+		/* Its first region, as the file's tags say it ("USA", "Europe") */
+		{
+			jsv regions, rit = { 0 }, first;
+
+			if (js_member(e, "regions", &regions) && js_next(regions, &rit, &first))
+				js_str(first, r->region, sizeof r->region);
+		}
+		/* The year it came out: the merged metadata's first release, a
+		 * Unix time in milliseconds */
+		{
+			jsv meta;
+			long long ms;
+
+			if (js_member(e, "metadatum", &meta) && (ms = ll_of(meta, "first_release_date")) > 0) {
+				time_t t = (time_t)(ms / 1000);
+				struct tm tm;
+
+				if (gmtime_r(&t, &tm)) r->year = tm.tm_year + 1900;
+			}
+		}
 		n++;
 	}
 	return n;
@@ -385,6 +402,26 @@ romm_pair_state romm_read_token(int http, const char *json, size_t len,
 	if (!strcmp(detail, "access_denied")) return ROMM_PAIR_DENIED;
 	if (!strcmp(detail, "expired_token")) return ROMM_PAIR_EXPIRED;
 	return ROMM_PAIR_REFUSED;
+}
+
+/* ---- why nothing came ------------------------------------------------------ */
+
+romm_err romm_err_of(int curl_exit, int http)
+{
+	if (http >= 200 && http <= 299) return ROMM_OK;
+	if (http == 401 || http == 403) return ROMM_E_UNPAIRED;
+	if (http >= 500) return ROMM_E_SERVER;
+	if (http) return ROMM_E_REFUSED;
+	switch (curl_exit) {
+	case 6: return ROMM_E_DNS;                          /* the name */
+	case 7: return ROMM_E_CONNECT;                      /* nothing listening */
+	case 28: return ROMM_E_TIMEOUT;
+	/* TLS: the handshake, a certificate and its chain, the name in it */
+	case 35: case 51: case 53: case 54: case 58: case 59: case 60: case 66:
+	case 77: case 80: case 82: case 83: case 90: case 91:
+		return ROMM_E_TLS;
+	default: return ROMM_E_CONNECT;
+	}
 }
 
 /* ---- addresses ------------------------------------------------------------ */
@@ -577,13 +614,15 @@ static atomic_int g_job_state;
 static char      *g_job_buf;
 static long       g_job_len;
 static int        g_job_http;
+static int        g_job_exit;
 static char       g_job_url[ROMM_URL_MAX + 512];
 static char       g_job_hdr[ROMM_TOKEN_MAX + 32];
 static atomic_bool g_job_dropped;
 
 static void *job_main(void *arg)
 {
-	net_call_req r = { .url = g_job_url, .header = g_job_hdr, .timeout_s = ROMM_TIMEOUT_S };
+	net_call_req r = { .url = g_job_url, .header = g_job_hdr, .timeout_s = ROMM_TIMEOUT_S,
+	                   .curl_exit = &g_job_exit };
 
 	(void)arg;
 	g_job_len = net_call(&r, g_job_buf, ROMM_JOB_MAX, &g_job_http);
@@ -604,6 +643,7 @@ static bool job_start(void)
 	if (!romm_auth_header(g_job_hdr, sizeof g_job_hdr)) return false;
 	g_job_len = -1;
 	g_job_http = 0;
+	g_job_exit = 0;
 	atomic_store(&g_job_dropped, false);
 	atomic_store(&g_job_state, ROMM_JOB_RUNNING);
 	if (pthread_create(&g_job_th, NULL, job_main, NULL) != 0) {
@@ -655,6 +695,7 @@ const char *romm_job_body(size_t *len)
 }
 
 int romm_job_http(void) { return g_job_http; }
+romm_err romm_job_err(void) { return romm_err_of(g_job_exit, g_job_http); }
 
 void romm_job_drop(void)
 {

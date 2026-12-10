@@ -132,6 +132,7 @@
 #include "sgdb.h"
 #include "romm.h"
 #include "rommdl.h"
+#include "romm_screen.h"
 #include "snaps.h"
 #include "snapshelf.h"
 #include "snapview.h"
@@ -9079,6 +9080,9 @@ int main(int argc, char *argv[])
 			rescan_all(&a);
 			redraw_now();
 		}
+		/* A save sent behind the shelf settled; what waited for the
+		 * network started once it is back (src/romm_screen.h) */
+		romm_tick();
 
 		/* Auto Off is the same line as the power button, on every screen
 		 * that draws. Diatom watches it during a game, because it owns the

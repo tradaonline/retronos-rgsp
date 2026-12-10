@@ -34,6 +34,12 @@ static dlq_lane_def ROMM_LANE = {
 
 static bool lane_begin(void) { return true; }
 
+/* An item that is over: nothing more will come of it without asking */
+static bool over(rommdl_state st)
+{
+	return st == ROMMDL_DONE || st == ROMMDL_HAD || st == ROMMDL_FAILED;
+}
+
 static void key_of(const char *tag, const char *file, char *out, size_t n)
 {
 	snprintf(out, n, "romm.rom.%s/%s", tag, file);
@@ -56,7 +62,8 @@ bool rommdl_add(long rom, long file_id, const char *tag, const char *dir,
 
 	if (!romm_paired() || !tag || !dir || !file || !*file || strchr(file, '/')) return false;
 	for (i = 0; i < g_n; i++)
-		if ((g_q[i].state == ROMMDL_QUEUED || g_q[i].state == ROMMDL_GOING) &&
+		if ((g_q[i].state == ROMMDL_QUEUED || g_q[i].state == ROMMDL_GOING ||
+		     g_q[i].state == ROMMDL_WAIT_NET || g_q[i].state == ROMMDL_WAIT_SERVER) &&
 		    !strcmp(g_q[i].dir, dir) && !strcmp(g_q[i].file, file))
 			return false;
 	if (g_n == ROMMDL_MAX) {
@@ -64,7 +71,7 @@ bool rommdl_add(long rom, long file_id, const char *tag, const char *dir,
 		int w = 0;
 
 		for (i = 0; i < g_n; i++)
-			if (g_q[i].state == ROMMDL_QUEUED || g_q[i].state == ROMMDL_GOING) {
+			if (!over(g_q[i].state)) {
 				if (i == g_cur) g_cur = w;
 				g_q[w++] = g_q[i];
 			}
@@ -133,14 +140,37 @@ static bool start_next(void)
 			fail(it, 0, "no folder");
 			continue;
 		}
+		{
+			/* A .part that is whole already (the network went as its
+			 * last bytes came): it is the file */
+			char part[810];
+
+			snprintf(part, sizeof part, "%s.part", dest);
+			if (it->bytes > 0 && stat(part, &st) == 0 && st.st_size == it->bytes &&
+			    rename(part, dest) == 0) {
+				char k[16 + 8 + ROMM_FILE_MAX];
+
+				it->state = ROMMDL_DONE;
+				key_of(it->tag, it->file, k, sizeof k);
+				db_set_int(db_dev(), k, (int)it->rom);
+				g_shelf_due = true;
+				continue;
+			}
+		}
 		if (!room_for(it->dir, it->bytes)) { fail(it, 0, "no room on the card"); continue; }
+		/* No network: it waits for one, and so does everything after it */
+		if (!net_online()) {
+			it->state = ROMMDL_WAIT_NET;
+			fprintf(stderr, "romm: %s/%s waits for the Wi-Fi\n", it->tag, it->file);
+			return false;
+		}
 		if (!romm_content_url(romm_server(), it->rom, it->file, it->file_id, url, sizeof url) ||
 		    !romm_auth_header(hdr, sizeof hdr)) {
 			fail(it, 0, "no address");
 			continue;
 		}
 		secs = ROMMDL_BASE_S + (it->bytes > 0 ? it->bytes / ROMMDL_PER_S : 0);
-		ok = net_get_async_hdr(url, dest, secs > 0x7fffffff ? 0x7fffffff : (int)secs, hdr);
+		ok = net_get_async_resume(url, dest, secs > 0x7fffffff ? 0x7fffffff : (int)secs, hdr);
 		memset(hdr, 0, sizeof hdr);
 		if (!ok) { fail(it, 0, "could not start"); continue; }
 		it->state = ROMMDL_GOING;
@@ -169,6 +199,14 @@ static int lane_step(unsigned now_ms)
 				fprintf(stderr, "romm: %s came, and its RomM id was not kept\n", it->file);
 			g_shelf_due = true;
 			fprintf(stderr, "romm: %s/%s came in %d ms\n", it->tag, it->file, net_async_ms());
+		} else if (!net_async_http()) {
+			/* Nothing answered: the Wi-Fi went, or RomM did not answer.
+			 * The .part stays, and it waits, with what is behind it. */
+			it->state = net_online() ? ROMMDL_WAIT_SERVER : ROMMDL_WAIT_NET;
+			fprintf(stderr, "romm: %s/%s stopped (curl %d), waits for %s\n", it->tag, it->file,
+			        net_async_exit(), it->state == ROMMDL_WAIT_NET ? "the Wi-Fi" : "Try Again");
+			g_cur = -1;
+			return 0;
 		} else {
 			fail(it, net_async_http(), net_async_http() == 401 ? "the pairing was taken back"
 			                           : "the download failed");
@@ -234,12 +272,35 @@ void rommdl_clear_done(void)
 	int i, w = 0;
 
 	for (i = 0; i < g_n; i++) {
-		if (g_q[i].state == ROMMDL_QUEUED || g_q[i].state == ROMMDL_GOING) {
+		if (!over(g_q[i].state)) {
 			if (i == g_cur) g_cur = w;
 			g_q[w++] = g_q[i];
 		}
 	}
 	g_n = w;
+}
+
+int rommdl_waiting(bool net)
+{
+	int i, n = 0;
+
+	for (i = 0; i < g_n; i++)
+		n += g_q[i].state == (net ? ROMMDL_WAIT_NET : ROMMDL_WAIT_SERVER);
+	return n;
+}
+
+void rommdl_retry(bool failed)
+{
+	int i, n = 0;
+
+	for (i = 0; i < g_n; i++)
+		if (g_q[i].state == ROMMDL_WAIT_NET || g_q[i].state == ROMMDL_WAIT_SERVER ||
+		    (failed && g_q[i].state == ROMMDL_FAILED && g_q[i].http != 401)) {
+			g_q[i].state = ROMMDL_QUEUED;
+			g_q[i].http = 0;
+			n++;
+		}
+	if (n && !dlq_running(DLQ_ROMM)) dlq_start(DLQ_ROMM, &ROMM_LANE, lane_begin);
 }
 
 bool rommdl_shelf_due(bool take)

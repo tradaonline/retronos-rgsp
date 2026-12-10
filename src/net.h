@@ -115,6 +115,9 @@ typedef struct {
 	const char *file, *field, *fname;
 	const char *to;
 	int timeout_s;
+	/* Out, when set: curl's exit, which says why nothing answered (6 the
+	 * name, 7 the connection, 28 the time, 35/60 and the rest TLS) */
+	int *curl_exit;
 } net_call_req;
 long net_call(const net_call_req *r, char *out, size_t outn, int *http);
 
@@ -176,6 +179,12 @@ bool net_get_async(const char *url, const char *path, int timeout_s);
  * carry and where it goes). NULL is net_get_async. */
 bool net_get_async_hdr(const char *url, const char *path, int timeout_s,
                        const char *header);
+/* The same, going on from what `<path>.part` already holds (a Range from its
+ * size), and keeping the .part when it fails or is stopped, so the next
+ * start goes on again: a game's download over a Wi-Fi that drops (RomM's,
+ * src/rommdl.c). The server must answer a Range; RomM's does. */
+bool net_get_async_resume(const char *url, const char *path, int timeout_s,
+                          const char *header);
 
 /* What the server answered with, once net_async_poll has returned non-zero:
  * an HTTP status, or 0 when the request never reached a server at all.

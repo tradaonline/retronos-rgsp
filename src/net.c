@@ -138,7 +138,7 @@ static void cfg_header(FILE *f, const char *header)
 
 static bool write_get_config(const char *path, const char *url,
                             const char *body_path, int timeout_s,
-                            const char *header)
+                            const char *header, bool resume)
 {
 	FILE *f;
 	int fd;
@@ -177,6 +177,8 @@ static bool write_get_config(const char *path, const char *url,
 	 * works on any of them. */
 	fprintf(f, "write-out = "); cfg_quote(f, "%{http_code}"); fputc('\n', f);
 	if (body_path) { fprintf(f, "output = "); cfg_quote(f, body_path); fputc('\n', f); }
+	/* Go on from what the .part holds: a Range from its size */
+	if (resume) fprintf(f, "continue-at = -\n");
 	fprintf(f, "max-time = %d\n", timeout_s);
 	if (g_ca[0]) { fprintf(f, "cacert = "); cfg_quote(f, g_ca); fputc('\n', f); }
 	fprintf(f, "user-agent = "); cfg_quote(f, NET_UA); fputc('\n', f);
@@ -572,6 +574,7 @@ long net_call(const net_call_req *r, char *out, size_t outn, int *http)
 	if (fd < 0) { unlink(cfg); return -1; }
 	ex = run_curl(cfg, fd);
 	unlink(cfg);
+	if (r->curl_exit) *r->curl_exit = ex;
 	if (fstat(fd, &st) == 0) {
 		size = (long)st.st_size;
 		code = take_status(fd, &size);
@@ -625,6 +628,9 @@ typedef struct {
 	 * destination. */
 	char  dest[512];
 	char  part[520];
+	/* A download that goes on where it stopped: its .part is kept when it
+	 * fails or is stopped (net_get_async_resume) */
+	bool  keep;
 	/* Where curl prints the status, and the last one it printed. Kept apart
 	 * from the body so that a caller can ask what happened even when there
 	 * is no body to read - which is every refusal, since curl runs with
@@ -662,6 +668,7 @@ static bool post_async(const net_field *f, int n, const char *path, int timeout_
 	if (!bin) return false;
 
 	slot_cfg("ra");
+	A->keep = false;
 	if (!write_config(A->cfg, RA_URL, false, f, n, timeout_s, NULL, status)) return false;
 
 	fd = open_new(path, O_WRONLY, 0644);
@@ -735,7 +742,7 @@ void net_async_abort(void)
 	}
 	A->pid = -1;
 	if (A->cfg[0]) unlink(A->cfg);
-	if (A->part[0]) unlink(A->part);
+	if (A->part[0] && !A->keep) unlink(A->part);
 	if (A->st[0]) { unlink(A->st); A->st[0] = '\0'; }
 	A->post[0] = '\0';
 	A->dest[0] = '\0';
@@ -747,8 +754,23 @@ bool net_get_async(const char *url, const char *path, int timeout_s)
 	return net_get_async_hdr(url, path, timeout_s, NULL);
 }
 
+static bool get_async(const char *url, const char *path, int timeout_s,
+                      const char *header, bool resume);
+
 bool net_get_async_hdr(const char *url, const char *path, int timeout_s,
                        const char *header)
+{
+	return get_async(url, path, timeout_s, header, false);
+}
+
+bool net_get_async_resume(const char *url, const char *path, int timeout_s,
+                          const char *header)
+{
+	return get_async(url, path, timeout_s, header, true);
+}
+
+static bool get_async(const char *url, const char *path, int timeout_s,
+                      const char *header, bool resume)
 {
 	const char *bin = curl_bin();
 	int fd;
@@ -774,7 +796,8 @@ bool net_get_async_hdr(const char *url, const char *path, int timeout_s,
 		A->dest[0] = '\0';
 		return false;
 	}
-	if (!write_get_config(A->cfg, url, A->part, timeout_s, header)) {
+	A->keep = resume;
+	if (!write_get_config(A->cfg, url, A->part, timeout_s, header, resume)) {
 		A->dest[0] = '\0';
 		return false;
 	}
@@ -789,7 +812,7 @@ bool net_get_async_hdr(const char *url, const char *path, int timeout_s,
 	if (A->pid < 0) {
 		close(fd);
 		unlink(A->cfg);
-		unlink(A->part);
+		if (!A->keep) unlink(A->part);
 		A->pid = -1;
 		A->dest[0] = '\0';
 		return false;
@@ -840,7 +863,7 @@ int net_async_poll(void)
 	 * HTTP error but has usually already written the error body. */
 	if (A->dest[0]) {
 		if (ok && rename(A->part, A->dest) != 0) ok = false;
-		if (!ok) unlink(A->part);
+		if (!ok && !A->keep) unlink(A->part);
 		A->dest[0] = '\0';
 	}
 	return ok ? 1 : -1;

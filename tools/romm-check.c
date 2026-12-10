@@ -4,9 +4,15 @@
  * of games and one game's files, the pairing's token reply, which shelf a
  * platform's games go on, and the API's addresses. No request is made. */
 #include "../src/romm.h"
+#include "../src/rommcat.h"
+
+#include <stdlib.h>
 
 #include <stdio.h>
 #include <string.h>
+
+/* rommcat.c's folder, which the launcher's platform layer has */
+const char *P_USERDATA = "/nonexistent";
 
 static int fails;
 
@@ -74,7 +80,8 @@ static void roms(void)
 	static const char J[] =
 		"{\"items\":["
 		"{\"id\":101,\"platform_id\":3,\"name\":\"Advance Wars\",\"fs_name\":\"Advance Wars (USA).gba\","
-		"\"fs_size_bytes\":4194304,\"has_multiple_files\":false},"
+		"\"fs_size_bytes\":4194304,\"has_multiple_files\":false,\"regions\":[\"USA\",\"Europe\"],"
+		"\"metadatum\":{\"rom_id\":101,\"first_release_date\":1012262400000}},"
 		"{\"id\":102,\"platform_id\":3,\"name\":null,\"fs_name_no_ext\":\"Homebrew\",\"fs_name\":\"Homebrew.gba\","
 		"\"fs_size_bytes\":5000000000,\"has_multiple_files\":false},"
 		"{\"id\":103,\"platform_id\":3,\"name\":\"Bad\",\"fs_name\":\"../evil.gba\",\"fs_size_bytes\":1},"
@@ -92,6 +99,8 @@ static void roms(void)
 	check(r[0].id == 101 && r[0].platform == 3 && !strcmp(r[0].name, "Advance Wars") &&
 	      !strcmp(r[0].file, "Advance Wars (USA).gba") && r[0].bytes == 4194304 && !r[0].multi,
 	      "games: the first one's fields");
+	check(!strcmp(r[0].region, "USA") && r[0].year == 2002, "games: the first region and the year");
+	check(!r[1].region[0] && !r[1].year, "games: no region and no year are none");
 	check(!strcmp(r[1].name, "Homebrew"), "games: no title is the file's name without its extension");
 	check(r[1].bytes == 5000000000LL, "games: a size past 4 GB");
 	check(r[2].multi, "games: a game of more than one file");
@@ -178,6 +187,59 @@ static void urls(void)
 	check(!romm_roms_url("https://r.example", 3, 0, 50, "", u, 20), "address: cut short is refused");
 }
 
+static void errors(void)
+{
+	check(romm_err_of(0, 200) == ROMM_OK, "why: a 2xx is none");
+	check(romm_err_of(0, 401) == ROMM_E_UNPAIRED && romm_err_of(0, 403) == ROMM_E_UNPAIRED,
+	      "why: 401 and 403 are the pairing taken back");
+	check(romm_err_of(0, 502) == ROMM_E_SERVER, "why: a 5xx is the server's");
+	check(romm_err_of(0, 404) == ROMM_E_REFUSED, "why: another status is a refusal");
+	check(romm_err_of(6, 0) == ROMM_E_DNS, "why: curl 6 is the name");
+	check(romm_err_of(7, 0) == ROMM_E_CONNECT, "why: curl 7 is the connection");
+	check(romm_err_of(28, 0) == ROMM_E_TIMEOUT, "why: curl 28 is the time");
+	check(romm_err_of(60, 0) == ROMM_E_TLS && romm_err_of(35, 0) == ROMM_E_TLS, "why: 35 and 60 are TLS");
+}
+
+/* The catalog written as the refresh writes it, and read back */
+static void catalog(void)
+{
+	romm_platform p = { .id = 3, .slug = "gba", .fs_slug = "gba", .name = "Game\tBoy Advance", .roms = 2 };
+	romm_rom r1 = { .id = 101, .platform = 3, .name = "Advance Wars", .file = "Advance Wars (USA).gba",
+	                .bytes = 4194304, .region = "USA", .year = 2002 };
+	romm_rom r2 = { .id = 102, .platform = 3, .name = "Line\nbreak", .file = "Disc set", .bytes = 5000000000LL,
+	                .multi = true };
+	char *text = NULL, *copy;
+	size_t len = 0;
+	FILE *f = open_memstream(&text, &len);
+	int n;
+	const rommcat_rom *roms;
+	const romm_platform *pl;
+
+	rommcat_write_head(f, 1765400000, "https://r.example");
+	rommcat_write_platform(f, &p);
+	rommcat_write_rom(f, &r1);
+	rommcat_write_rom(f, &r2);
+	fclose(f);
+	copy = malloc(len + 1);
+	memcpy(copy, text, len + 1);
+	check(!rommcat_parse(copy, len, "https://other.example"), "catalog: another server's is not read");
+	check(rommcat_parse(text, len, "https://r.example"), "catalog: read back");
+	roms = rommcat_roms(&n);
+	check(n == 2, "catalog: both games");
+	if (n == 2) {
+		check(roms[0].id == 101 && roms[0].platform == 3 && roms[0].bytes == 4194304 && !roms[0].multi &&
+		      roms[0].year == 2002 && !strcmp(roms[0].region, "USA") && !strcmp(roms[0].name, "Advance Wars") &&
+		      !strcmp(roms[0].file, "Advance Wars (USA).gba"), "catalog: the first game's fields");
+		check(roms[1].multi && roms[1].bytes == 5000000000LL && !strcmp(roms[1].name, "Line break") &&
+		      !roms[1].region[0], "catalog: a line's end in a name is a space; past 4 GB; several files");
+	}
+	pl = rommcat_platform(3);
+	check(pl && !strcmp(pl->name, "Game Boy Advance") && pl->roms == 2 && pl->tag && !strcmp(pl->tag, "GBA"),
+	      "catalog: the platform, a tab in its name a space, its shelf");
+	check(rommcat_when() == 1765400000, "catalog: when it was fetched");
+	check(!rommcat_parse(strdup("not a catalog\n"), 14, "https://r.example"), "catalog: not one is refused");
+}
+
 int main(void)
 {
 	addresses();
@@ -187,6 +249,8 @@ int main(void)
 	tags();
 	token();
 	urls();
-	if (!fails) printf("romm-check: addresses, platforms, games, files, shelves, pairing and URLs\n");
+	errors();
+	catalog();
+	if (!fails) printf("romm-check: addresses, platforms, games, files, shelves, pairing, URLs, failures and the catalog\n");
 	return fails ? 1 : 0;
 }

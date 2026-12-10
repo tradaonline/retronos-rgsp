@@ -1,0 +1,344 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* RomM's catalog on the card (rommcat.h) */
+#include "rommcat.h"
+
+#include "net.h"
+
+#include <errno.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+/* Games a page: RomM's pages go to 1000, and a game without its providers'
+ * metadata is a KB or two, so a page is well under a MB and comes in one
+ * request's ten seconds on a slow line */
+#ifndef ROMMCAT_PAGE
+#define ROMMCAT_PAGE 250
+#endif
+#define HEAD "#rommcat 1"
+
+/* The device's own folder (src/platform.h, which brings SDL with it: this
+ * file is pure but for its thread, and tools/romm-check.c builds it bare) */
+extern const char *P_USERDATA;
+
+static romm_platform g_plat[ROMMCAT_PLATFORMS];
+static int           g_nplat;
+static rommcat_rom  *g_rom;
+static int           g_nrom;
+static char         *g_text;
+static time_t        g_when;
+
+/* ---- the file -------------------------------------------------------------- */
+
+static void dir_of(char *out, size_t n)
+{
+	snprintf(out, n, "%s/romm", P_USERDATA);
+}
+
+static void path_of(char *out, size_t n, const char *suffix)
+{
+	snprintf(out, n, "%s/romm/catalog.tsv%s", P_USERDATA, suffix);
+}
+
+/* A field as one line's field: no tab, no line end */
+static void put(FILE *f, const char *s)
+{
+	for (; s && *s; s++) fputc(*s == '\t' || *s == '\n' || *s == '\r' ? ' ' : *s, f);
+}
+
+void rommcat_write_head(FILE *f, time_t when, const char *server)
+{
+	fprintf(f, HEAD "\t%lld\t", (long long)when);
+	put(f, server);
+	fputc('\n', f);
+}
+
+void rommcat_write_platform(FILE *f, const romm_platform *p)
+{
+	fprintf(f, "P\t%ld\t", p->id);
+	put(f, p->slug);
+	fputc('\t', f);
+	put(f, p->fs_slug);
+	fputc('\t', f);
+	put(f, p->name);
+	fprintf(f, "\t%d\n", p->roms);
+}
+
+void rommcat_write_rom(FILE *f, const romm_rom *r)
+{
+	fprintf(f, "R\t%ld\t%ld\t%lld\t%d\t%d\t", r->id, r->platform, r->bytes, r->multi ? 1 : 0,
+	        r->year);
+	put(f, r->region);
+	fputc('\t', f);
+	put(f, r->name);
+	fputc('\t', f);
+	put(f, r->file);
+	fputc('\n', f);
+}
+
+static void forget_mem(void)
+{
+	free(g_rom);
+	free(g_text);
+	g_rom = NULL;
+	g_text = NULL;
+	g_nrom = g_nplat = 0;
+	g_when = 0;
+}
+
+/* The line's fields, its tabs made ends: up to `max`, how many */
+static int fields(char *line, char **f, int max)
+{
+	int n = 0;
+
+	f[n++] = line;
+	for (; *line && n < max; line++)
+		if (*line == '\t') { *line = '\0'; f[n++] = line + 1; }
+	return n;
+}
+
+bool rommcat_parse(char *text, size_t len, const char *server)
+{
+	char *p = text, *end = text + len, *nl, *f[10];
+	int lines = 0, nr = 0, np = 0;
+	rommcat_rom *roms;
+	long long when;
+
+	if (!text) return false;
+	/* The header first: this server's, or nothing */
+	if (len < sizeof HEAD || strncmp(text, HEAD "\t", sizeof HEAD)) { free(text); return false; }
+	for (nl = text; nl < end; nl++) lines += *nl == '\n';
+	if (!(nl = memchr(p, '\n', len))) { free(text); return false; }
+	*nl = '\0';
+	if (fields(p, f, 3) != 3 || strcmp(f[2], server ? server : "")) { free(text); return false; }
+	when = strtoll(f[1], NULL, 10);
+	p = nl + 1;
+	if (!(roms = calloc((size_t)(lines > 0 ? lines : 1), sizeof *roms))) { free(text); return false; }
+
+	forget_mem();
+	while (p < end) {
+		int n;
+
+		if (!(nl = memchr(p, '\n', (size_t)(end - p)))) nl = end;
+		*nl = '\0';
+		n = fields(p, f, 9);
+		if (p[0] == 'P' && n == 6 && np < ROMMCAT_PLATFORMS) {
+			romm_platform *pl = &g_plat[np];
+
+			memset(pl, 0, sizeof *pl);
+			pl->id = strtol(f[1], NULL, 10);
+			snprintf(pl->slug, sizeof pl->slug, "%s", f[2]);
+			snprintf(pl->fs_slug, sizeof pl->fs_slug, "%s", f[3]);
+			snprintf(pl->name, sizeof pl->name, "%s", f[4]);
+			pl->roms = (int)strtol(f[5], NULL, 10);
+			pl->tag = romm_tag_for(pl->slug, pl->fs_slug);
+			np++;
+		} else if (p[0] == 'R' && n == 9 && f[8][0]) {
+			rommcat_rom *r = &roms[nr++];
+
+			r->id = strtol(f[1], NULL, 10);
+			r->platform = strtol(f[2], NULL, 10);
+			r->bytes = strtoll(f[3], NULL, 10);
+			r->multi = f[4][0] == '1';
+			r->year = (int)strtol(f[5], NULL, 10);
+			r->region = f[6];
+			r->name = f[7];
+			r->file = f[8];
+		}
+		p = nl + 1;
+	}
+	g_text = text;
+	g_rom = roms;
+	g_nrom = nr;
+	g_nplat = np;
+	g_when = (time_t)when;
+	return true;
+}
+
+static char *read_all(const char *path, size_t *len)
+{
+	FILE *f = fopen(path, "rb");
+	struct stat st;
+	char *buf;
+
+	*len = 0;
+	if (!f) return NULL;
+	if (fstat(fileno(f), &st) != 0 || st.st_size <= 0 || !(buf = malloc((size_t)st.st_size + 1))) {
+		fclose(f);
+		return NULL;
+	}
+	*len = fread(buf, 1, (size_t)st.st_size, f);
+	fclose(f);
+	buf[*len] = '\0';
+	return buf;
+}
+
+bool rommcat_load(void)
+{
+	char path[600];
+	size_t len;
+	char *text;
+
+	path_of(path, sizeof path, "");
+	if (!romm_server()[0] || !(text = read_all(path, &len))) { forget_mem(); return false; }
+	if (!rommcat_parse(text, len, romm_server())) { forget_mem(); return false; }
+	return true;
+}
+
+time_t rommcat_when(void) { return g_when; }
+
+const romm_platform *rommcat_platforms(int *n)
+{
+	*n = g_nplat;
+	return g_plat;
+}
+
+const rommcat_rom *rommcat_roms(int *n)
+{
+	*n = g_nrom;
+	return g_rom;
+}
+
+const romm_platform *rommcat_platform(long id)
+{
+	int i;
+
+	for (i = 0; i < g_nplat; i++) if (g_plat[i].id == id) return &g_plat[i];
+	return NULL;
+}
+
+void rommcat_drop(void)
+{
+	char path[600];
+
+	forget_mem();
+	path_of(path, sizeof path, "");
+	unlink(path);
+}
+
+/* ---- bringing it up to date ------------------------------------------------- */
+
+static pthread_t   g_th;
+static bool        g_th_on;
+static atomic_int  g_state;
+static int         g_http, g_exit;
+static char        g_base[ROMM_URL_MAX];
+static char        g_hdr[ROMM_TOKEN_MAX + 32];
+
+/* One request into a file, then read whole. NULL with g_http and g_exit
+ * saying why. */
+static char *fetch(const char *url, const char *to, size_t *len)
+{
+	net_call_req r = { .url = url, .header = g_hdr, .to = to, .timeout_s = ROMM_TIMEOUT_S,
+	                   .curl_exit = &g_exit };
+	char *text;
+
+	if (net_call(&r, NULL, 0, &g_http) < 0) return NULL;
+	text = read_all(to, len);
+	unlink(to);
+	return text;
+}
+
+static void *refresh_main(void *arg)
+{
+	char dir[512], url[ROMM_URL_MAX + 512], page[600], tmp[600];
+	romm_platform *plats = NULL;
+	romm_rom *roms = NULL;
+	FILE *out = NULL;
+	char *text;
+	size_t len;
+	long offset = 0, total = 1;
+	int np, i;
+	bool ok = false;
+
+	(void)arg;
+	dir_of(dir, sizeof dir);
+	if (mkdir(dir, 0700) != 0 && errno != EEXIST) goto done;
+	snprintf(page, sizeof page, "%s/page.json", dir);
+	path_of(tmp, sizeof tmp, ".new");
+
+	snprintf(url, sizeof url, "%s/api/platforms", g_base);
+	if (!(plats = calloc(ROMMCAT_PLATFORMS, sizeof *plats)) ||
+	    !(roms = calloc(ROMMCAT_PAGE, sizeof *roms)))
+		goto done;
+	if (!(text = fetch(url, page, &len))) goto done;
+	np = romm_read_platforms(text, len, plats, ROMMCAT_PLATFORMS);
+	free(text);
+
+	if (!(out = fopen(tmp, "w"))) goto done;
+	rommcat_write_head(out, time(NULL), g_base);
+	for (i = 0; i < np; i++) rommcat_write_platform(out, &plats[i]);
+	while (offset < total) {
+		int n;
+
+		if (!romm_roms_url(g_base, 0, offset, ROMMCAT_PAGE, "", url, sizeof url)) goto done;
+		/* Only what a row draws: no provider's own metadata, no index */
+		if (strlen(url) + 64 >= sizeof url) goto done;
+		strcat(url, "&with_provider_metadata=false&with_rom_id_index=false");
+		if (!(text = fetch(url, page, &len))) goto done;
+		n = romm_read_roms(text, len, roms, ROMMCAT_PAGE, &total);
+		free(text);
+		for (i = 0; i < n; i++) rommcat_write_rom(out, &roms[i]);
+		/* A page with nothing in it ends it: RomM's count was stale */
+		if (n == 0 && offset < total) break;
+		offset += ROMMCAT_PAGE;
+	}
+	if (fflush(out) != 0 || fsync(fileno(out)) != 0) goto done;
+	ok = true;
+done:
+	if (out && fclose(out) != 0) ok = false;
+	free(plats);
+	free(roms);
+	memset(g_hdr, 0, sizeof g_hdr);
+	if (ok) {
+		char path[600];
+
+		path_of(path, sizeof path, "");
+		ok = rename(tmp, path) == 0;
+	}
+	if (!ok) {
+		unlink(tmp);
+		if (!g_http && !g_exit) g_exit = 7;
+		fprintf(stderr, "romm: the catalog was not brought up to date (curl %d, HTTP %d)\n",
+		        g_exit, g_http);
+	}
+	atomic_store(&g_state, ok ? ROMMCAT_DONE : ROMMCAT_FAILED);
+	return NULL;
+}
+
+bool rommcat_refresh(void)
+{
+	if (atomic_load(&g_state) == ROMMCAT_RUNNING) return true;
+	if (g_th_on) { pthread_join(g_th, NULL); g_th_on = false; }
+	if (!romm_paired() || !romm_auth_header(g_hdr, sizeof g_hdr)) return false;
+	snprintf(g_base, sizeof g_base, "%s", romm_server());
+	g_http = g_exit = 0;
+	atomic_store(&g_state, ROMMCAT_RUNNING);
+	if (pthread_create(&g_th, NULL, refresh_main, NULL) != 0) {
+		memset(g_hdr, 0, sizeof g_hdr);
+		atomic_store(&g_state, ROMMCAT_FAILED);
+		return false;
+	}
+	g_th_on = true;
+	return true;
+}
+
+rommcat_state rommcat_poll(void)
+{
+	rommcat_state st = (rommcat_state)atomic_load(&g_state);
+
+	if (g_th_on && st != ROMMCAT_RUNNING) {
+		pthread_join(g_th, NULL);
+		g_th_on = false;
+		/* The new file in memory, on the screens' thread */
+		if (st == ROMMCAT_DONE) rommcat_load();
+		atomic_store(&g_state, st);
+	}
+	return st;
+}
+
+romm_err rommcat_err(void) { return romm_err_of(g_exit, g_http); }
+int      rommcat_http(void) { return g_http; }

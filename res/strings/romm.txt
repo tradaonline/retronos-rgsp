@@ -315,29 +315,7 @@ ja = 読み込み中…
 it = Caricamento...
 vi = Đang tải...
 
-[romm.load_failed]
-note = A list's only row when the server could not be reached.
-en = Could not reach RomM.
-zh-Hans = 无法连接 RomM。
-es = No se pudo conectar con RomM.
-pt-BR = Não foi possível acessar o RomM.
-fr = Impossible de joindre RomM.
-de = RomM nicht erreichbar.
-ja = RomM に接続できません。
-it = Impossibile raggiungere RomM.
-vi = Không kết nối được RomM.
 
-[romm.unpaired]
-note = A list's only row when RomM no longer knows this handheld: its pairing was taken back on the web.
-en = RomM took this handheld's pairing back. Pair it again.
-zh-Hans = RomM 已撤销本机的配对，请重新配对。
-es = RomM retiró la vinculación de esta consola. Vincúlala de nuevo.
-pt-BR = O RomM revogou o pareamento deste portátil. Pareie de novo.
-fr = RomM a retiré l'association de cette console. Associez-la à nouveau.
-de = RomM hat die Kopplung entfernt. Bitte neu koppeln.
-ja = RomM がこの本体のペアリングを取り消しました。再度ペアリングしてください。
-it = RomM ha revocato l'associazione. Associa di nuovo.
-vi = RomM đã thu hồi ghép nối của máy này. Hãy ghép nối lại.
 
 [romm.no_shelf]
 note = A system's value in the library: this handheld has no shelf for its games, so they cannot be downloaded.
@@ -417,17 +395,6 @@ ja = すべてのシステムを検索
 it = Cerca in tutti i sistemi
 vi = Tìm trên mọi hệ máy
 
-[romm.search]
-note = The keyboard's title for searching a system's games by name.
-en = Search Games
-zh-Hans = 搜索游戏
-es = Buscar juegos
-pt-BR = Buscar jogos
-fr = Rechercher des jeux
-de = Spiele suchen
-ja = ゲームを検索
-it = Cerca giochi
-vi = Tìm game
 
 [romm.page]
 note = A note under a system's list of games: which page of the list is shown, the first number of the second. L1 and R1 turn the pages.
@@ -536,3 +503,393 @@ de = Den von RomM
 ja = RomM のもの
 it = Usa quello di RomM
 vi = Dùng bản RomM
+
+[romm.updating]
+note = The library's first line while the list of games is brought up to date from RomM, behind the list kept on the card.
+en = Updating the list from RomM...
+zh-Hans = 正在从 RomM 更新列表...
+es = Actualizando la lista desde RomM...
+pt-BR = Atualizando a lista do RomM...
+fr = Mise à jour de la liste depuis RomM...
+de = Liste wird von RomM aktualisiert ...
+ja = RomM からリストを更新中…
+it = Aggiornamento dell'elenco da RomM...
+vi = Đang cập nhật danh sách từ RomM...
+
+[romm.offline_since]
+note = The library's first line when RomM did not answer: the list shown is the one kept on the card, and %s is when it was fetched (a clock time, or a date). A opens what went wrong.
+en = Offline · list from %s
+zh-Hans = 离线 · 列表更新于 %s
+es = Sin conexión · lista de %s
+pt-BR = Offline · lista de %s
+fr = Hors ligne · liste du %s
+de = Offline · Liste von %s
+ja = オフライン · %s のリスト
+it = Offline · elenco del %s
+vi = Offline · danh sách lúc %s
+
+[romm.reach_heading]
+note = The heading of the page that says RomM could not be reached, and which step failed.
+en = Can't Reach RomM
+zh-Hans = 无法连接 RomM
+es = No se puede conectar con RomM
+pt-BR = Não foi possível acessar o RomM
+fr = RomM injoignable
+de = RomM nicht erreichbar
+ja = RomM に接続できません
+it = Impossibile raggiungere RomM
+vi = Không kết nối được RomM
+
+[romm.reach_wifi]
+note = A step on the page that says RomM could not be reached: whether the handheld is on a Wi-Fi network.
+en = Wi-Fi
+zh-Hans = Wi-Fi
+es = Wi-Fi
+pt-BR = Wi-Fi
+fr = Wi-Fi
+de = WLAN
+ja = Wi-Fi
+it = Wi-Fi
+vi = Wi-Fi
+
+[romm.reach_name]
+note = A step on the page that says RomM could not be reached: whether the server's name was found (DNS).
+en = Server Name
+zh-Hans = 服务器名称
+es = Nombre del servidor
+pt-BR = Nome do servidor
+fr = Nom du serveur
+de = Servername
+ja = サーバー名
+it = Nome del server
+vi = Tên server
+
+[romm.reach_answers]
+note = A step on the page that says RomM could not be reached: whether RomM itself answered.
+en = RomM Answers
+zh-Hans = RomM 响应
+es = RomM responde
+pt-BR = RomM responde
+fr = Réponse de RomM
+de = RomM antwortet
+ja = RomM の応答
+it = Risposta di RomM
+vi = RomM trả lời
+
+[romm.step_ok]
+note = A step's value on the page that says RomM could not be reached: this step worked.
+en = OK
+zh-Hans = 正常
+es = Correcto
+pt-BR = OK
+fr = OK
+de = OK
+ja = OK
+it = OK
+vi = Ổn
+
+[romm.step_skipped]
+note = A step's value on the page that says RomM could not be reached: not tried, because a step before it failed.
+en = Not tried
+zh-Hans = 未尝试
+es = Sin probar
+pt-BR = Não testado
+fr = Non testé
+de = Nicht geprüft
+ja = 未確認
+it = Non provato
+vi = Chưa thử
+
+[romm.wifi_off]
+note = The Wi-Fi step's value: the handheld is on no network.
+en = Not connected
+zh-Hans = 未连接
+es = Sin conexión
+pt-BR = Sem conexão
+fr = Non connecté
+de = Nicht verbunden
+ja = 未接続
+it = Non connesso
+vi = Chưa kết nối
+
+[romm.name_bad]
+note = The server name step's value: the name typed for the server was not found on the network (DNS).
+en = Name not found
+zh-Hans = 找不到该名称
+es = Nombre no encontrado
+pt-BR = Nome não encontrado
+fr = Nom introuvable
+de = Name nicht gefunden
+ja = 名前が見つかりません
+it = Nome non trovato
+vi = Không tìm thấy tên
+
+[romm.no_answer]
+note = RomM's step's value: nothing answered within the time, %d seconds.
+en = No answer in %d s
+zh-Hans = %d 秒内无响应
+es = Sin respuesta en %d s
+pt-BR = Sem resposta em %d s
+fr = Pas de réponse en %d s
+de = Keine Antwort in %d s
+ja = %d 秒以内に応答なし
+it = Nessuna risposta in %d s
+vi = Không trả lời sau %d giây
+
+[romm.no_listener]
+note = RomM's step's value: the server's machine answered, and nothing listens at that address and port.
+en = Nothing listening there
+zh-Hans = 该地址无服务
+es = Nada escucha ahí
+pt-BR = Nada responde ali
+fr = Rien n'écoute à cette adresse
+de = Dort lauscht nichts
+ja = 接続先が応答しません
+it = Niente in ascolto lì
+vi = Không có dịch vụ ở địa chỉ đó
+
+[romm.tls_bad]
+note = RomM's step's value: the secure (https) connection was refused, its certificate or its handshake.
+en = Certificate refused
+zh-Hans = 证书被拒绝
+es = Certificado rechazado
+pt-BR = Certificado recusado
+fr = Certificat refusé
+de = Zertifikat abgelehnt
+ja = 証明書が拒否されました
+it = Certificato rifiutato
+vi = Chứng chỉ https bị từ chối
+
+[romm.server_err]
+note = RomM's step's value: RomM answered with an error of its own, the HTTP status %d.
+en = Server error %d
+zh-Hans = 服务器错误 %d
+es = Error del servidor %d
+pt-BR = Erro do servidor %d
+fr = Erreur du serveur %d
+de = Serverfehler %d
+ja = サーバーエラー %d
+it = Errore del server %d
+vi = Lỗi server %d
+
+[romm.taken_back]
+note = RomM's step's value: RomM refused this handheld, its pairing was taken back on the web. Pair Again fixes it.
+en = Pairing taken back
+zh-Hans = 配对已被撤销
+es = Vinculación retirada
+pt-BR = Pareamento revogado
+fr = Appairage retiré
+de = Kopplung zurückgezogen
+ja = ペアリングが取り消されました
+it = Abbinamento revocato
+vi = Ghép nối đã bị gỡ
+
+[romm.reach_note]
+note = The note under the steps on the page that says RomM could not be reached.
+en = Games on the card still play. Downloads and saves wait for RomM.
+zh-Hans = 卡上的游戏照常可玩。下载和存档会等待 RomM。
+es = Los juegos de la tarjeta siguen funcionando. Las descargas y partidas esperan a RomM.
+pt-BR = Os jogos do cartão continuam funcionando. Downloads e saves aguardam o RomM.
+fr = Les jeux de la carte restent jouables. Les téléchargements et sauvegardes attendent RomM.
+de = Spiele auf der Karte laufen weiter. Downloads und Spielstände warten auf RomM.
+ja = カード内のゲームは遊べます。ダウンロードとセーブは RomM を待ちます。
+it = I giochi sulla scheda funzionano ancora. Download e salvataggi aspettano RomM.
+vi = Game trên thẻ vẫn chơi được. Tải và save sẽ chờ RomM.
+
+[romm.try_again]
+note = A row: ask RomM again.
+en = Try Again
+zh-Hans = 重试
+es = Reintentar
+pt-BR = Tentar de novo
+fr = Réessayer
+de = Erneut versuchen
+ja = 再試行
+it = Riprova
+vi = Thử lại
+
+[romm.offline_list]
+note = A row on the page that says RomM could not be reached: open the library from the list kept on the card.
+en = Offline List
+zh-Hans = 离线列表
+es = Lista sin conexión
+pt-BR = Lista offline
+fr = Liste hors ligne
+de = Offline-Liste
+ja = オフラインリスト
+it = Elenco offline
+vi = Danh sách offline
+
+[romm.pair_again]
+note = A row: pair this handheld with RomM again, after its pairing was taken back.
+en = Pair Again
+zh-Hans = 重新配对
+es = Volver a vincular
+pt-BR = Parear de novo
+fr = Appairer à nouveau
+de = Erneut koppeln
+ja = 再ペアリング
+it = Abbina di nuovo
+vi = Ghép nối lại
+
+[romm.filter_all]
+note = The line over search results: every system's results, and how many, %d.
+en = All Systems · %d
+zh-Hans = 所有系统 · %d
+es = Todos los sistemas · %d
+pt-BR = Todos os sistemas · %d
+fr = Tous les systèmes · %d
+de = Alle Systeme · %d
+ja = すべてのシステム · %d
+it = Tutti i sistemi · %d
+vi = Mọi hệ máy · %d
+
+[romm.filter_one]
+note = The line over search results filtered to one system: %s is the system, %d how many. X changes the system.
+en = %s · %d · X changes
+zh-Hans = %s · %d · X 切换
+es = %s · %d · X cambia
+pt-BR = %s · %d · X troca
+fr = %s · %d · X change
+de = %s · %d · X wechselt
+ja = %s · %d · X で切替
+it = %s · %d · X cambia
+vi = %s · %d · X đổi hệ
+
+[romm.no_results]
+note = Search results with nothing found for what was typed, %s.
+en = Nothing found for “%s”
+zh-Hans = 未找到“%s”
+es = Nada encontrado para «%s»
+pt-BR = Nada encontrado para “%s”
+fr = Rien trouvé pour « %s »
+de = Nichts gefunden für „%s“
+ja = 「%s」は見つかりません
+it = Nessun risultato per «%s»
+vi = Không tìm thấy “%s”
+
+[romm.wait_net]
+note = A download's value: the Wi-Fi went, and it goes on from where it stopped when the Wi-Fi is back.
+en = Waiting for Wi-Fi
+zh-Hans = 等待 Wi-Fi
+es = Esperando Wi-Fi
+pt-BR = Aguardando Wi-Fi
+fr = En attente du Wi-Fi
+de = Wartet auf WLAN
+ja = Wi-Fi 待ち
+it = In attesa del Wi-Fi
+vi = Chờ Wi-Fi
+
+[romm.wait_server]
+note = A download's value: RomM stopped answering; Try Again goes on from where it stopped.
+en = Paused · RomM
+zh-Hans = 已暂停 · RomM
+es = En pausa · RomM
+pt-BR = Pausado · RomM
+fr = En pause · RomM
+de = Pausiert · RomM
+ja = 一時停止 · RomM
+it = In pausa · RomM
+vi = Tạm dừng · RomM
+
+[romm.library_row]
+note = The row in Downloads that opens the games on the owner's RomM server.
+en = RomM Library
+zh-Hans = RomM 游戏库
+es = Biblioteca RomM
+pt-BR = Biblioteca RomM
+fr = Bibliothèque RomM
+de = RomM-Bibliothek
+ja = RomM ライブラリ
+it = Libreria RomM
+vi = Thư viện RomM
+
+[romm.sync_title]
+note = The row in Downloads, and its page: saves kept the same on the handheld and on RomM.
+en = Save Sync
+zh-Hans = 存档同步
+es = Sincronizar partidas
+pt-BR = Sincronizar saves
+fr = Synchro des sauvegardes
+de = Spielstand-Abgleich
+ja = セーブ同期
+it = Sincronizza salvataggi
+vi = Đồng bộ save
+
+[romm.sync_last]
+note = A row on the Save Sync page: when a save last went to or came from RomM.
+en = Last Sync
+zh-Hans = 上次同步
+es = Última sincronización
+pt-BR = Última sincronização
+fr = Dernière synchro
+de = Letzter Abgleich
+ja = 前回の同期
+it = Ultima sincronizzazione
+vi = Lần đồng bộ gần nhất
+
+[romm.sync_never]
+note = The Last Sync value when no save has been synced yet.
+en = Never
+zh-Hans = 从未
+es = Nunca
+pt-BR = Nunca
+fr = Jamais
+de = Nie
+ja = なし
+it = Mai
+vi = Chưa có
+
+[romm.sync_waiting]
+note = A row on the Save Sync page, and the Save Sync row's value in Downloads: saves played with RomM out of reach, to send when it is back. %d is how many.
+en.one = %d save waiting
+en.other = %d saves waiting
+zh-Hans = %d 个存档待发送
+es.one = %d partida en espera
+es.other = %d partidas en espera
+pt-BR.one = %d save aguardando
+pt-BR.other = %d saves aguardando
+fr.one = %d sauvegarde en attente
+fr.other = %d sauvegardes en attente
+de.one = %d Spielstand wartet
+de.other = %d Spielstände warten
+ja = %d 件のセーブが待機中
+it.one = %d salvataggio in attesa
+it.other = %d salvataggi in attesa
+vi = %d save đang chờ
+
+[romm.sync_now]
+note = A row on the Save Sync page: send the waiting saves to RomM now.
+en = Sync Now
+zh-Hans = 立即同步
+es = Sincronizar ahora
+pt-BR = Sincronizar agora
+fr = Synchroniser
+de = Jetzt abgleichen
+ja = 今すぐ同期
+it = Sincronizza ora
+vi = Đồng bộ ngay
+
+[romm.sync_note]
+note = The note on the Save Sync page.
+en = A RomM game's save comes from RomM as it starts and goes back as it ends. The last 5 of each game are kept in Saves/.romm-backup.
+zh-Hans = RomM 游戏开始时从 RomM 取回存档，结束时发回。每个游戏最近 5 份保存在 Saves/.romm-backup。
+es = La partida de un juego de RomM llega de RomM al empezar y vuelve al terminar. Se guardan las 5 últimas de cada juego en Saves/.romm-backup.
+pt-BR = O save de um jogo do RomM vem do RomM ao começar e volta ao terminar. Os 5 últimos de cada jogo ficam em Saves/.romm-backup.
+fr = La sauvegarde d'un jeu RomM vient de RomM au lancement et y retourne à la fin. Les 5 dernières de chaque jeu restent dans Saves/.romm-backup.
+de = Der Spielstand eines RomM-Spiels kommt beim Start von RomM und geht am Ende zurück. Die letzten 5 je Spiel liegen in Saves/.romm-backup.
+ja = RomM のゲームのセーブは開始時に RomM から取得し、終了時に戻します。各ゲーム直近 5 件を Saves/.romm-backup に保存します。
+it = Il salvataggio di un gioco RomM arriva da RomM all'avvio e torna alla fine. Gli ultimi 5 di ogni gioco restano in Saves/.romm-backup.
+vi = Save của game RomM được lấy từ RomM khi bắt đầu và gửi lại khi chơi xong. 5 bản gần nhất của mỗi game được giữ trong Saves/.romm-backup.
+
+[romm.set_up_row]
+note = The RomM Library row's value in Downloads before a server is paired: A sets it up.
+en = Set Up
+zh-Hans = 设置
+es = Configurar
+pt-BR = Configurar
+fr = Configurer
+de = Einrichten
+ja = 設定する
+it = Configura
+vi = Thiết lập

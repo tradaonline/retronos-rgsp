@@ -80,6 +80,13 @@
 
 #define DL_ROW      DS_LINE_MENU   /* a row of the hub's list */
 #define DL_RULE_H   DS_LIST_PAD_Y  /* the rule between Download and the kinds */
+/* The hub's rows: Download, the kinds, then RomM's two (src/romm_screen.h),
+ * a rule after Download and after the kinds; six in view at once, the list
+ * going round under them as the cursor goes past */
+#define HUB_LIB     (1 + DLK_KINDS)
+#define HUB_SYNC    (2 + DLK_KINDS)
+#define HUB_N       (3 + DLK_KINDS)
+#define HUB_SHOWN   6
 #define DL_MARK     40             /* a kind's mark before its name */
 #define DL_ROW_PAD  DS_SECTION     /* a row's words in from its fill */
 #define DL_COUNT_MS 6              /* the count's share of a frame */
@@ -790,17 +797,57 @@ static void sub_of(dl_view *v, int only, char *out, size_t n, ui_glyph *mark)
 	about_time(pl.secs, out, n);
 }
 
+/* The hub's window of HUB_SHOWN rows over its HUB_N, the cursor's row in
+ * it, and the rule there is in it: after Download, or after the kinds */
+static void hub_window(dl_frame *f)
+{
+	if (f->sel < f->win) f->win = f->sel;
+	if (f->sel >= f->win + HUB_SHOWN) f->win = f->sel - HUB_SHOWN + 1;
+	if (f->win > HUB_N - HUB_SHOWN) f->win = HUB_N - HUB_SHOWN;
+	if (f->win < 0) f->win = 0;
+}
+
+static int hub_rule(const dl_frame *f)
+{
+	if (f->win == 0) return 0;
+	return DLK_KINDS - f->win < HUB_SHOWN - 1 ? DLK_KINDS - f->win : -1;
+}
+
+static int hub_row_y(const dl_frame *f, int sel)
+{
+	int at = sel - f->win, rule = hub_rule(f);
+
+	return DS_PAGE_BODY_Y + at * DL_ROW + (rule >= 0 && at > rule ? DL_RULE_H : 0);
+}
+
+static void hub_rows_draw(dl_view *v, dl_frame *f, const dl_row *rows, int y0, int sel, unsigned now)
+{
+	int rule;
+
+	if (sel >= 0) hub_window(f);
+	rule = hub_rule(f);
+	rows_draw(v, f, rows + f->win, HUB_SHOWN, rule, y0, sel >= 0 ? sel - f->win : -1, now);
+	if (f->win > 0)
+		ds_more(v->a->r, ZYPEROS_SCREEN_W / 2.0f, (float)(y0 - DS_MORE_H - 4), true, UI_TEXT_DIM);
+	if (f->win + HUB_SHOWN < HUB_N)
+		ds_more(v->a->r, ZYPEROS_SCREEN_W / 2.0f,
+		        (float)(y0 + HUB_SHOWN * DL_ROW + (rule >= 0 ? DL_RULE_H : 0) + 4), false, UI_TEXT_DIM);
+}
+
 static void hub_draw(dl_view *v, dl_frame *f, unsigned now)
 {
 	app *a = v->a;
 	ds_page_frame pf = page_top(a, 1.0f);
-	dl_row rows[1 + DLK_KINDS];
-	char vals[1 + DLK_KINDS][96], sub[96], line[192];
+	dl_row rows[HUB_N];
+	char vals[HUB_N][96], sub[96], line[192];
 	ui_glyph mark;
 	int k, sel = f->sel;
 
 	sub_of(v, -1, sub, sizeof sub, &mark);
 	ds_page_head(a->r, &pf, DS_HEAD_SUB, page_title(v), sub, mark, now);
+	romm_row_values(vals[HUB_LIB], sizeof vals[0], vals[HUB_SYNC], sizeof vals[0]);
+	rows[HUB_LIB] = (dl_row){ UI_GLYPH_CLOUD, T(S_ROMM_LIBRARY_ROW), vals[HUB_LIB], false };
+	rows[HUB_SYNC] = (dl_row){ UI_GLYPH_REPEAT, T(S_ROMM_SYNC_TITLE), vals[HUB_SYNC], !romm_paired() };
 	if (no_games(v)) {
 		/* What the page gets, dim, with no value and no focus; over the
 		 * keys what to do first */
@@ -810,7 +857,8 @@ static void hub_draw(dl_view *v, dl_frame *f, unsigned now)
 
 		rows[0] = (dl_row){ UI_GLYPH_COUNT, T(S_RADL_KEY_DOWNLOAD), "", true };
 		for (k = 0; k < DLK_KINDS; k++) rows[1 + k] = (dl_row){ KIND_MARK[k], kind_name((dl_kind)k), "", true };
-		rows_draw(v, f, rows, 1 + DLK_KINDS, 0, pf.body_y, -1, now);
+		/* RomM's rows still go: its games are what there is to get */
+		hub_rows_draw(v, f, rows, pf.body_y, sel >= HUB_LIB ? sel : -1, now);
 		ds_page_line(a->r, &pf, &it, 1);
 		foot(v, &pf, K, W, 2);
 		return;
@@ -822,7 +870,7 @@ static void hub_draw(dl_view *v, dl_frame *f, unsigned now)
 		rows[1 + k] = (dl_row){ KIND_MARK[k], kind_name((dl_kind)k), vals[1 + k],
 		                        v->c && !strcmp(vals[1 + k], T(S_SCRAPER_OFF)) };
 	}
-	rows_draw(v, f, rows, 1 + DLK_KINDS, 0, pf.body_y, sel, now);
+	hub_rows_draw(v, f, rows, pf.body_y, sel, now);
 	/* Over the keys: why it cannot, the room a download takes, or where the
 	 * kind under the cursor comes from */
 	if (v->c && !online()) {
@@ -853,13 +901,18 @@ static void hub_draw(dl_view *v, dl_frame *f, unsigned now)
 
 			ds_page_line(a->r, &pf, &it, 1);
 		}
-	} else if (v->c && sel > 0) {
+	} else if (v->c && sel > 0 && sel < HUB_LIB) {
 		ds_line_item it = { UI_GLYPH_COUNT, line, DS_TONE_INFO };
 
 		kind_facts(v->c, (dl_kind)(sel - 1), line, sizeof line);
 		ds_page_line(a->r, &pf, &it, 1);
 	}
-	if (sel == 0) {
+	if (sel >= HUB_LIB) {
+		const char *K[3] = { "A", "START", "B" };
+		const char *W[3] = { T(S_DOWNLOADS_KEY_OPEN), T(S_HOME_SETTINGS), T(S_SCRAPER_KEY_CLOSE) };
+
+		foot(v, &pf, K, W, 3);
+	} else if (sel == 0) {
 		const char *K[4] = { "A", "Y", "START", "B" };
 		const char *W[4] = { dl_live() ? T(S_DOWNLOADS_KEY_OPEN) : T(S_RADL_KEY_DOWNLOAD), T(S_DOWNLOADS_KEY_SYSTEMS),
 		                     T(S_HOME_SETTINGS), T(S_SCRAPER_KEY_CLOSE) };
@@ -2797,11 +2850,6 @@ static bool move_list(app *a, int *sel, int n, bool rep_up, bool rep_dn)
 	return true;
 }
 
-static int hub_row_y(int sel)
-{
-	return DS_PAGE_BODY_Y + sel * DL_ROW + (sel > 0 ? DL_RULE_H : 0);
-}
-
 static void open_run(dl_view *v)
 {
 	push(v, V_RUN);
@@ -2843,6 +2891,16 @@ static void download(dl_view *v, int only)
 	}
 }
 
+/* A on RomM's rows: its library, or Save Sync; then the shelf's count
+ * again, since games may have come */
+static void hub_romm(dl_view *v, int sel)
+{
+	uisound_play(DS_SOUND_ACCEPT);
+	if (sel == HUB_LIB) romm_library(v->a);
+	else romm_sync_page(v->a);
+	dl_count_again(v->a, v->only);
+}
+
 static void hub_keys(dl_view *v, dl_frame *f, unsigned now)
 {
 	app *a = v->a;
@@ -2850,18 +2908,37 @@ static void hub_keys(dl_view *v, dl_frame *f, unsigned now)
 	int from = f->sel;
 
 	if (no_games(v)) {
-		/* nothing to get yet: START (the accounts) and B alone */
+		/* nothing to get from the shelf yet: RomM's two rows, START (the
+		 * accounts) and B */
+		int at = f->sel >= HUB_LIB ? f->sel - HUB_LIB : 0;
+
+		f->sel = HUB_LIB + at;
 		if (a->in.pressed[IN_START]) {
 			uisound_play(DS_SOUND_ACCEPT);
 			settings(v);
 			dl_count_again(a, v->only);
-		} else if (up || dn || a->in.pressed[IN_ACCEPT] || a->in.pressed[IN_Y] || a->in.pressed[IN_LEFT] ||
-		           a->in.pressed[IN_RIGHT]) {
+		} else if (a->in.pressed[IN_ACCEPT]) {
+			hub_romm(v, f->sel);
+		} else if ((up || dn) && move_list(a, &at, 2, up, dn)) {
+			glide(f, hub_row_y(f, from), now);
+			f->sel = HUB_LIB + at;
+		} else if (a->in.pressed[IN_Y] || a->in.pressed[IN_LEFT] || a->in.pressed[IN_RIGHT]) {
 			uisound_play(DS_SOUND_DENY);
 		}
 		return;
 	}
-	if ((up || dn) && move_list(a, &f->sel, 1 + DLK_KINDS, up, dn)) glide(f, hub_row_y(from), now);
+	if ((up || dn) && move_list(a, &f->sel, HUB_N, up, dn)) glide(f, hub_row_y(f, from), now);
+	if (f->sel >= HUB_LIB) {
+		if (a->in.pressed[IN_ACCEPT]) hub_romm(v, f->sel);
+		else if (a->in.pressed[IN_START]) {
+			uisound_play(DS_SOUND_ACCEPT);
+			settings(v);
+			dl_count_again(a, v->only);
+		} else if (a->in.pressed[IN_LEFT] || a->in.pressed[IN_RIGHT] || a->in.pressed[IN_Y]) {
+			uisound_play(DS_SOUND_EDGE);
+		}
+		return;
+	}
 	if ((a->in.pressed[IN_LEFT] || a->in.pressed[IN_RIGHT]) && f->sel > 0) {
 		dl_kind k = (dl_kind)(f->sel - 1);
 

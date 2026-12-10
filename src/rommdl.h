@@ -14,9 +14,16 @@
  * game runs, stops with POWER and below the card's floor, and shows in the
  * status corner's ring. Each file is a GET of RomM's content endpoint with
  * the pairing's token in its header, written through `<file>.part` and put
- * in place only whole (net_get_async_hdr), straight into the shelf's folder
+ * in place only whole (net_get_async_resume), straight into the shelf's folder
  * - Roms/<folder>/<file>, the folder the shelf reads - so a game that came
  * is on its shelf at the next rescan, with nothing moved.
+ *
+ * One file at a time (the owner's choice, 2026-12-10: the handheld stays
+ * cool and a game being played does not stutter). A download that the
+ * network drops keeps its .part and waits: for the Wi-Fi to come back, when
+ * it is the Wi-Fi that went (main.c starts it again), or for Try Again on
+ * the queue's page, when the Wi-Fi is there and RomM did not answer. Either
+ * way it goes on from where it stopped.
  *
  * A game of several files (a disc set) is its files, each its own download,
  * side by side in the same folder, as a cue and its bins are kept.
@@ -33,6 +40,8 @@ typedef enum {
 	ROMMDL_DONE,
 	ROMMDL_HAD,       /* already on the card, the same size: not downloaded */
 	ROMMDL_FAILED,
+	ROMMDL_WAIT_NET,  /* the Wi-Fi went: goes on when it is back */
+	ROMMDL_WAIT_SERVER, /* RomM did not answer: goes on with Try Again */
 } rommdl_state;
 
 typedef struct {
@@ -61,6 +70,12 @@ void rommdl_clear_done(void);
 /* Games came since the shelf was last read: the shelf reads the card again
  * (rescan_all) and calls this */
 bool rommdl_shelf_due(bool take);
+
+/* Downloads waiting, for the Wi-Fi (`net`) or for RomM */
+int  rommdl_waiting(bool net);
+/* Start again what waits (and what failed, with `failed`), from where each
+ * stopped: Try Again, or the Wi-Fi back */
+void rommdl_retry(bool failed);
 
 /* The id a file on the card came from RomM as, 0 for one that did not */
 long rommdl_rom_of(const char *tag, const char *file);

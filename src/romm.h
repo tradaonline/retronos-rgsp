@@ -28,6 +28,16 @@
  * platform's games go on. tools/romm-check.c holds all of it to written
  * replies, and the requests to a fake server. */
 
+/* How long a request may take before RomM is said not to answer: before a
+ * game, where the player waits, three seconds; anything else ten (the
+ * owner's choice, 2026-12-10) */
+#ifndef ROMM_TIMEOUT_S
+#define ROMM_TIMEOUT_S 10
+#endif
+#ifndef ROMM_LAUNCH_S
+#define ROMM_LAUNCH_S 3
+#endif
+
 #define ROMM_URL_MAX    256
 #define ROMM_TOKEN_MAX  512
 #define ROMM_DEVICE_MAX 80
@@ -88,6 +98,8 @@ typedef struct {
 	char file[ROMM_FILE_MAX];      /* fs_name, the name it is stored under */
 	long long bytes;               /* fs_size_bytes */
 	bool multi;                    /* more than one file: a disc set, a folder */
+	char region[24];               /* its first region, "" for none */
+	int  year;                     /* when it came out, 0 unknown */
 } romm_rom;
 
 /* /api/platforms: the platforms with games, up to `max`. Pure. */
@@ -109,6 +121,25 @@ int  romm_read_files(const char *json, size_t len, romm_file *out, int max);
  * handheld has no shelf for. Pure; the table is RomM's own slugs
  * (backend/utils/platform_slugs.py). */
 const char *romm_tag_for(const char *slug, const char *fs_slug);
+
+/* ---- why nothing came, pure ------------------------------------------------
+ *
+ * What a request that brought nothing ran into, from curl's exit and the
+ * status, in the order the error page checks them (Wi-Fi is the page's own
+ * question): the name, the connection, the time, the certificate, then the
+ * server's own answer. */
+typedef enum {
+	ROMM_OK,
+	ROMM_E_WIFI,      /* the handheld is on no network (the page's own) */
+	ROMM_E_DNS,       /* the server's name is not found */
+	ROMM_E_CONNECT,   /* nothing listening there */
+	ROMM_E_TIMEOUT,   /* no answer in time */
+	ROMM_E_TLS,       /* https refused: the certificate, the handshake */
+	ROMM_E_SERVER,    /* RomM answered 5xx */
+	ROMM_E_UNPAIRED,  /* 401 or 403: the pairing was taken back */
+	ROMM_E_REFUSED,   /* another status */
+} romm_err;
+romm_err romm_err_of(int curl_exit, int http);
 
 /* ---- pairing ---------------------------------------------------------------
  *
@@ -162,6 +193,8 @@ romm_job_state romm_job_poll(void);
 /* The finished reply, and its status (401: the pairing was taken back) */
 const char *romm_job_body(size_t *len);
 int         romm_job_http(void);
+/* Why the last one failed (romm_err_of) */
+romm_err    romm_job_err(void);
 void        romm_job_drop(void);
 
 /* ---- addresses, pure ---------------------------------------------------- */
