@@ -48,6 +48,7 @@ extern Uint32 g_focus_at;
 extern bool g_clock_held;
 extern unsigned g_clock_at;
 extern int g_home_phase;
+extern bool g_home_rest;
 extern int shot_phase;
 extern int shot_focus_from;
 extern game_page_state g_game_page;

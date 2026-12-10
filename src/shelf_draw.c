@@ -363,6 +363,11 @@ void draw_background(app *a)
 /* Only the unobscured home schedules its animation. Menu backdrops are still. */
 static bool g_home_live;
 int g_home_phase = -1;
+/* The home left alone for HOME_REST_MS (main.c): its sprite drawn at rest,
+ * its first pose, and no frame asked for it until a button or another
+ * screen wakes it (Jack, 2026-12-10: the RG SP's launcher spent ~7% of a
+ * core on a home nobody touched, ~115 wakeups a second) */
+bool g_home_rest;
 
 static void draw_systems(app *a)
 {
@@ -411,7 +416,7 @@ static void draw_systems(app *a)
 	                          a->sys.count, a->sys_cursor, line,
 	                          is_mp4(s) ? T(S_SHELF_OPEN_MP4)
 	                          : shots_shelf(a, a->sys_cursor) ? T(S_GAMES_OPEN) : T(S_SHELF_OPEN_GAMES), now,
-	                          g_home_live || g_home_phase >= 0);
+	                          (g_home_live && !g_home_rest) || g_home_phase >= 0);
 	/* The sprite's next frame alone is a focus frame's, not a whole one */
 	if (g_home_live && wait != UINT32_MAX) {
 		if (home_focus_alone(&a->home, a->home_layout, a->sys.count, a->sys_cursor, now))

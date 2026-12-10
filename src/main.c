@@ -8972,6 +8972,12 @@ int main(int argc, char *argv[])
 	 * before the memory goes down to its slower clock. See the end of the
 	 * loop. */
 	const Uint32 RAM_IDLE_MS = 2000;
+	/* How long the home sits with nothing pressed before its sprite rests
+	 * (g_home_rest): five seconds, my pick for "a few seconds" (Jack,
+	 * 2026-12-10). The clock, the battery and the radios keep their
+	 * heartbeat's frame; only the sprite's own frames stop. */
+	const Uint32 HOME_REST_MS = 5000;
+	Uint32 last_touch = plat_now_ms();
 	Uint32 last_pass = 0, last_render = 0, last_busy = plat_now_ms();
 	charge_dark dark = { 0 };    /* the screen off on the charger: src/chargedark.h */
 
@@ -9213,6 +9219,15 @@ int main(int argc, char *argv[])
 			for (b = 0; b < IN_COUNT && !touched; b++)
 				touched = a.in.pressed[b] || a.in.down[b];
 			last_pass = now;
+			/* The sprite rests after HOME_REST_MS untouched, and moves
+			 * again at a press or on coming back from another screen:
+			 * one whole frame either way, drawn this pass */
+			if (touched || away) last_touch = now;
+			if ((now - last_touch >= HOME_REST_MS) != g_home_rest) {
+				g_home_rest = !g_home_rest;
+				g_focus_at = REDRAW_NEVER;
+				redraw_now();
+			}
 
 			/* texload_ready because finished art is installed while drawing:
 			 * a loop that never drew would never find it. */
