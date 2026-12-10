@@ -15,6 +15,13 @@ null::sysinit:/bin/ln -sf /proc/self/fd/2 /dev/stderr
 # Interactive shell on the kernel console (UART 115200 8N1).
 ::respawn:-/bin/sh
 
+# The Wi-Fi driver out before the kernel's restart. A `reboot` over SSH hung
+# the RG SP on the way down twice (2026-12-10, after an OTA): Wi-Fi was
+# stopped, then nothing, the screen held on its last frame and no key
+# answered until a reset. The likely cause (not yet proven on the device)
+# is 8821cs still loaded at the restart: rgsp-ui-start's clean_halt always
+# takes it out first, and the launcher's own power-off has never hung.
+::shutdown:/bin/sh -c '/etc/init.d/wpa_supplicant stop; ifconfig wlan0 down; rmmod 8821cs' >/dev/null 2>&1
 ::shutdown:/bin/kill -TERM -1
 ::shutdown:/bin/sleep 1
 ::shutdown:/bin/umount -a -r
