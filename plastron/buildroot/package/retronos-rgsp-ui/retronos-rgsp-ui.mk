@@ -58,7 +58,8 @@ endef
 
 define RETRONOS_RGSP_UI_INSTALL_TARGET_CMDS
 	P=$(TARGET_DIR)/usr/share/retronos/ZyperOS; \
-	mkdir -p "$$P/system-icons" "$$P/cores" "$$P/res/loading" "$$P/res/bgm" "$$P/res/tour" "$$P/res/shaderdemo/720x480" "$$P/res/web"; \
+	rm -rf "$$P/res/loading" "$$P/zyper.png"; \
+	mkdir -p "$$P/system-icons" "$$P/cores" "$$P/res/bgm" "$$P/res/tour" "$$P/res/shaderdemo/720x480" "$$P/res/web"; \
 	$(INSTALL) -m 0755 $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/zyperos.elf "$$P/zyperos.elf"; \
 	$(INSTALL) -m 0755 $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/mp4d "$$P/mp4d"; \
 	$(INSTALL) -m 0755 $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/p2d "$$P/p2d"; \
