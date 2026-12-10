@@ -681,8 +681,6 @@ struct pl_ctl_elem_value {
 
 #define DISP_LCD_SET_BRIGHTNESS    0x102
 #define DISP_LCD_GET_BRIGHTNESS    0x103
-#define DISP_LCD_BACKLIGHT_ENABLE  0x104
-#define DISP_LCD_BACKLIGHT_DISABLE 0x105
 
 static int mixer_fd = -1, disp_fd = -1;
 static int cur_vol = -1, cur_bright = -1;
@@ -773,14 +771,38 @@ void plat_audio_jack_poll(void)
 
 bool plat_headphones_present(void) { return jack_present() != 0; }
 
-static void apply_brightness(int b)
+/* The screen dark (plat_backlight off) and dimmed (plat_backlight_dim):
+ * what bright_write sends besides the level */
+static bool bl_dark, bl_dim;
+
+/* The backlight as it should be now: 0 while dark, the bottom rung while
+ * dimmed, else the level's rung.
+ *
+ * Dark is brightness 0, not DISP_LCD_BACKLIGHT_DISABLE, as BaseOS's
+ * charger-wait.c blanks this panel. Anbernic's driver runs
+ * DISP_LCD_BACKLIGHT_DISABLE through its PWM's disable, which resets the
+ * PWM (duty - 1, disabled) and sets the polarity to the opposite of the
+ * panel's lcd_pwm_pol = 1, so "normal". DISP_LCD_BACKLIGHT_ENABLE enables it
+ * again but never sets the polarity back. From then on every level came out
+ * inverted: MENU+VOL Up dimmed the screen, until the next boot. Proven on
+ * the device (2026-12-10, /sys/kernel/debug/pwm read around each call):
+ * "inverse" until the lid's lock turned the screen off, then "disabled,
+ * duty 4374 (from 4375), normal"; the same fingerprint from the ioctl by
+ * hand; brightness 0 and back left the PWM enabled and its polarity alone.
+ * 0 is a PWM held at its inactive level, the backlight off. */
+static void bright_write(void)
 {
 	unsigned long a[4] = { 0, 0, 0, 0 };
 
-	cur_bright = b;
-	if (disp_fd < 0) return;
-	a[1] = bright_ladder[b];
+	if (disp_fd < 0 || cur_bright < 0) return;
+	a[1] = bl_dark ? 0 : bright_ladder[bl_dim ? 0 : cur_bright];
 	ioctl(disp_fd, DISP_LCD_SET_BRIGHTNESS, a);
+}
+
+static void apply_brightness(int b)
+{
+	cur_bright = b;
+	bright_write();
 }
 
 /* ---- Screen Colors & Night Mode ---- */
@@ -966,22 +988,18 @@ void plat_settings_init(void)
 	screen_colors_init();
 }
 
+/* Off as brightness 0, never DISP_LCD_BACKLIGHT_DISABLE: see bright_write */
 void plat_backlight(bool on, const char *why)
 {
-	unsigned long a[4] = { 0, 0, 0, 0 };
-
 	(void)why;
-	if (disp_fd < 0) return;
-	ioctl(disp_fd, on ? DISP_LCD_BACKLIGHT_ENABLE : DISP_LCD_BACKLIGHT_DISABLE, a);
+	bl_dark = !on;
+	bright_write();
 }
 
 void plat_backlight_dim(bool dim)
 {
-	unsigned long a[4] = { 0, 0, 0, 0 };
-
-	if (disp_fd < 0 || cur_bright < 0) return;
-	a[1] = bright_ladder[dim ? 0 : cur_bright];
-	ioctl(disp_fd, DISP_LCD_SET_BRIGHTNESS, a);
+	bl_dim = dim;
+	bright_write();
 }
 
 void device_levels_forget(void) { jack_was = -1; }

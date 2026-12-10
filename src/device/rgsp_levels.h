@@ -26,8 +26,14 @@
 
 #define VOL_MAX        20    /* PLAT_VOL_MAX: 21 positions, 0..20 */
 
+/* The brightness rungs, the value DISP_LCD_SET_BRIGHTNESS is sent, 11 the
+ * brightest: from 8, about 3% of the light, to 255 in equal ratios (about
+ * 1.37 a rung), so each step looks about as big as the last. 8 at the
+ * bottom, not 2 as before: Jack asked for a darker least light than the
+ * inverted backlight's (2026-12-10), but not a black screen; he judges it
+ * by eye. 0 is never a rung: it is the screen off (plat_backlight). */
 static const unsigned char bright_ladder[] __attribute__((unused)) = {
-	2, 4, 8, 16, 32, 48, 72, 96, 128, 160, 192, 255
+	8, 11, 15, 21, 28, 39, 53, 73, 100, 137, 187, 255
 };
 #define BRIGHT_MAX ((int)(sizeof bright_ladder / sizeof bright_ladder[0]) - 1)
 
