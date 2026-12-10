@@ -343,7 +343,7 @@ _Static_assert(MENU_MAX_ROWS >= SM_ROWS, "MENU_MAX_ROWS < SM_ROWS");
  * handler. Beside the rows rather than in them: a field on menu_row would
  * have every { label, value, live } initializer warn under -Wextra. */
 typedef struct {
-	char a[24], b[CFG_STR], c[16], d[40], e[8], ch[40], sv[16];
+	char a[24], b[CFG_STR], c[40], d[40], e[8], ch[40], sv[40];
 	unsigned char sound[MENU_MAX_ROWS];
 	/* And each row's choices by place (menu.h's menu_choice), copied from
 	 * the ones the caller gave by row (sys_ui's pm_choice and the rest), so

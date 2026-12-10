@@ -233,7 +233,7 @@ it = Mai
 vi = Không bao giờ
 
 [sysmenu.auto_off_secs]
-note = Auto Off's value in seconds (30 s). tight: 15 bytes at most
+note = Auto Off's value in seconds (30 s). tight: 39 bytes at most (sys_menu.h c[40])
 en = %d s
 zh-Hans = %d 秒
 es = %d s
@@ -281,7 +281,7 @@ it = Tieni premuto
 vi = Nhấn giữ
 
 [sysmenu.auto_off_mins]
-note = Auto Off's value in minutes (2 min). tight: 15 bytes at most
+note = Auto Off's value in minutes (2 min). tight: 39 bytes at most (sys_menu.h c[40])
 en = %d min
 zh-Hans = %d 分钟
 es = %d min
