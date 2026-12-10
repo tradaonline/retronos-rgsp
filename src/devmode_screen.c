@@ -283,9 +283,10 @@ void dev_ssh_tick(void)
  * A menu panel (DESIGN.md 11.3): two switches, a rule, then what to type
  * and what is known, as full-width lines, and the keys under them. The
  * cursor rests on SSH over Wi-Fi, with Developer Mode under it, because
- * turning Developer Mode off is not one press to undo (the hold on About),
+ * turning Developer Mode off ends the SSH sessions under way,
  * and the resting cursor must not be one A away from it. Turned off, the
- * page closes back to MENU. My pick, 2026-11-15. */
+ * page closes back to MENU (MENU > Connections > Developer Mode turns it
+ * on again). My pick, 2026-11-15. */
 
 /* The page's rows, from what it is told, so the page and its shot (the
  * overflow check draws it in every language) are one list. `lines` holds

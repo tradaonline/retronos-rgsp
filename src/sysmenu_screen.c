@@ -77,11 +77,14 @@
 #include <time.h>
 
 
-/* Developer (SSH) is offered on a development image (dropbear at boot) and
- * on a release image once the player has unlocked Developer Mode (devmode.h) */
+/* Developer (SSH): MENU's row (devmode.h) */
 static bool dev_offered(void)
 {
-	return usblink_dev_image() || devmode_unlocked(db_dev());
+	/* Always: MENU > Connections > Developer Mode is the one switch on
+	 * this handheld, off by default, with About's hold only a shortcut to
+	 * it (Jack's call, 2026-12-10; the Trimui build keeps the row hidden
+	 * until the hold) */
+	return true;
 }
 
 /* MENU's Developer Mode row: on a development image the link-always-bound
@@ -2965,9 +2968,14 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		if (usblink_dev_image()) {
 			usblink_set_developer(db_dev(), P_USERDATA, !usblink_developer(db_dev()));
 		} else {
-			/* A release image: the row is there only while Developer Mode is
-			 * on, and opens its page, where A turns it off. Unlocking again
-			 * is the hold on About. */
+			/* A release image: off, A (or a side) turns it on, SSH over
+			 * Wi-Fi with it, and its page opens with the address; on, it
+			 * opens its page, where A turns it off */
+			if (!devmode_unlocked(db_dev())) {
+				devmode_set(db_dev(), true);
+				usblink_release_dev(true);
+				fprintf(stderr, "devmode: on (MENU)\n");
+			}
 			dev_screen(a);
 		}
 		return MENU_CHANGED;

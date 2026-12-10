@@ -61,9 +61,10 @@ void devmode_set(db *dev, bool on)
 {
 	if (!dev) return;
 	db_set_int(dev, KEY, on ? 1 : 0);
-	/* Off takes SSH over Wi-Fi with it: the next unlock starts on the
-	 * cable alone, and over Wi-Fi is a choice made again */
-	if (!on) db_set_int(dev, WIFI_KEY, 0);
+	/* On brings SSH over Wi-Fi with it, so turning Developer Mode on is
+	 * all it takes (its page can still turn Wi-Fi's off); off takes it
+	 * away too */
+	db_set_int(dev, WIFI_KEY, on ? 1 : 0);
 }
 
 bool devmode_wifi(db *dev)

@@ -5,6 +5,11 @@
  * post-build takes both out), so a player cannot get a shell. Developer mode
  * is how a player who wants one gets it, on purpose and on their own terms:
  *
+ *  - On (the RG SP, 2026-12-10): MENU > Connections > Developer Mode, always
+ *    there and off as it ships. A turns it on, SSH over Wi-Fi with it, and
+ *    opens its page. The hold below is kept as a shortcut to the same
+ *    setting and nothing needs it (the Trimui build has the row only after
+ *    the hold).
  *  - Unlock: on About's first page, hold L2 and R2 together for five
  *    seconds. A bar under the rows fills as the seconds pass, and letting go
  *    of either one first starts again, so a player who never holds both for
@@ -79,7 +84,8 @@ void devmode_hold_reset(devmode_hold *h);
 bool devmode_unlocked(db *dev);
 void devmode_set(db *dev, bool on);
 
-/* SSH over Wi-Fi (db_dev "devmode.wifi"), off as it ships: Developer Mode's
+/* SSH over Wi-Fi (db_dev "devmode.wifi"), turned on with Developer Mode
+ * (devmode_set) and off with it, and on its own from Developer Mode's page:
  * SSH also runs while Wi-Fi is up, on every address and with keys alone
  * (src/sshlink.h, sshlink_want). Only ever on while Developer Mode is, and
  * Developer Mode turned off turns it off too. */
