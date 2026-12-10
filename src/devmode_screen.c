@@ -90,11 +90,15 @@ static void dev_ssh_end(bool stop, const char *why)
 static int dev_keys_read(void)
 {
 	char dir[CFG_STR * 2], keydir[CFG_STR * 2];
+	int n;
 
 	snprintf(dir, sizeof dir, "%s/%s", P_CARD, DEVMODE_KEYS_DIR);
 	mkdir(dir, 0755);                        /* so the card shows where they go */
 	snprintf(keydir, sizeof keydir, "%s/ssh", P_USERDATA);
-	return devmode_import_dir(dir, keydir);
+	/* ...and a development image's own, built in from plastron's
+	 * local/authorized_keys (none on a release image) */
+	n = devmode_import_dir("/etc/dropbear", keydir);
+	return devmode_import_dir(dir, keydir) + (n > 0 ? n : 0);
 }
 
 /* Ours, its log read and somebody signed in holding Auto Off */

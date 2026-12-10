@@ -193,6 +193,18 @@ void plat_set_menu_keys(bool (*take)(in_button b), void (*run)(in_state *st, in_
  * for a chord carried out over more than one poll (the lock, which waits for
  * the frame it is over to be presented and read back, plat_grab_next) */
 void plat_menu_again(void);   /* shared: platform.c */
+/* A clamshell's lid (the RG SP's hall sensor): the device's input code says
+ * where it is with plat_lid_set, from its events and, at the start, from
+ * the sensor as it reads (a lid shut at boot locks too). Shut, it locks as
+ * MENU's lock chord does: on a screen of the launcher's at the next poll
+ * (plat_set_lid_lock's hook, from plat_menu_after), over a game once the
+ * game has paused for it (plat_lid_close_take, src/resident.c). Opened, the
+ * lock it is under ends with no chord (plat_lid_state, the lock's loop).
+ * -1 for a handheld with no lid. */
+void plat_lid_set(bool closed);   /* shared: platform.c */
+int  plat_lid_state(void);   /* shared: platform.c */
+bool plat_lid_close_take(void);   /* shared: platform.c */
+void plat_set_lid_lock(void (*lock)(in_state *st));   /* shared: platform.c */
 /* The next frame presented, as it was drawn and before the volume bar over
  * it, given to `done` as an ARGB8888 surface at the drawing's size (the
  * caller's to free), on this thread; NULL to forget one asked for. A video

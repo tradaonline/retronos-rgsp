@@ -374,9 +374,38 @@ static bool g_menu_again;
 
 void plat_menu_again(void) { g_menu_again = true; }
 
+static int  g_lid = -1;              /* 1 shut, 0 open, -1 no lid */
+static bool g_lid_close_due;          /* shut, and nothing has locked for it */
+static void (*g_lid_lock)(in_state *st);
+
+void plat_lid_set(bool closed)
+{
+	if (g_lid == (closed ? 1 : 0)) return;
+	g_lid = closed ? 1 : 0;
+	g_lid_close_due = closed;
+	fprintf(stderr, "lid: %s\n", closed ? "closed" : "opened");
+}
+
+int  plat_lid_state(void) { return g_lid; }
+
+bool plat_lid_close_take(void)
+{
+	bool due = g_lid_close_due;
+
+	g_lid_close_due = false;
+	return due;
+}
+
+void plat_set_lid_lock(void (*lock)(in_state *st)) { g_lid_lock = lock; }
+
 void plat_menu_after(in_state *st)
 {
 	in_button b = ie_due(engine());
+
+	if (g_lid_close_due && g_lid_lock) {
+		g_lid_close_due = false;
+		g_lid_lock(st);
+	}
 
 	if (b == IN_NONE && !g_menu_again) return;
 	g_menu_again = false;

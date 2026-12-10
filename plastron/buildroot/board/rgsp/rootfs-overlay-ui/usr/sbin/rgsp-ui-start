@@ -102,61 +102,12 @@ if command -v amixer >/dev/null 2>&1; then
 	} >/tmp/audio-init.log 2>&1 || true
 fi
 
-# Bring up loopback and SSH (dev builds) asynchronously so crng entropy does
-# not delay UI launch, persisting the ed25519 host key under USERDATA_PATH.
-# Keys only (-s), never a password: root's is empty. The keys dropbear reads
-# from ~/.ssh/authorized_keys (/root/.ssh -> /run/root-ssh, made by
-# post-build) are the image's (/etc/dropbear/authorized_keys, from plastron's
-# local/authorized_keys) and the card's Developer/*.pub, as Developer Mode
-# reads them (src/devmode.h).
+# Loopback only. SSH is not started at boot: MENU > Developer Mode starts it
+# (SSH over Wi-Fi, keys only) once the launcher is up and Wi-Fi has an
+# address, from the image's keys and the card's Developer/*.pub
+# (src/devmode_screen.c dev_keys_read). Nothing waits on it, nothing runs
+# for nobody.
 ifconfig lo 127.0.0.1 up 2>/dev/null || true
-DEV_SSH=0
-if [ -e /etc/init.d/S50dropbear ]; then
-	DEV_SSH=1
-	if [ -r "$USERDATA_PATH/developer" ] && [ "$(cat "$USERDATA_PATH/developer" 2>/dev/null)" = "0" ]; then
-		DEV_SSH=0
-	fi
-fi
-if [ "$DEV_SSH" = "1" ] && [ -x /usr/sbin/dropbear ]; then
-	(
-		mkdir -p /var/run /var/run/dropbear "$USERDATA_PATH/logs"
-		SSH_LOG=/tmp/dropbear.log
-		: > "$SSH_LOG"
-		AUTH_DIR=/run/root-ssh
-		mkdir -p "$AUTH_DIR" && chmod 700 "$AUTH_DIR"
-		(
-			umask 077
-			for k in /etc/dropbear/authorized_keys /mnt/SDCARD/Developer/*.pub; do
-				[ -f "$k" ] && tr -d '\r' < "$k" | grep -E '^(ssh-|ecdsa-|sk-)'
-			done > "$AUTH_DIR/authorized_keys"
-		)
-		echo "authorized keys: $(wc -l < "$AUTH_DIR/authorized_keys")" >>"$SSH_LOG"
-		KEY=/etc/dropbear/dropbear_ed25519_host_key
-		if [ ! -f "$KEY" ]; then
-			SAVED_KEY="$USERDATA_PATH/dropbear_ed25519_host_key"
-			KEY=/tmp/dropbear_ed25519_host_key
-			if [ -s "$SAVED_KEY" ]; then
-				cp "$SAVED_KEY" "$KEY" 2>/dev/null || true
-			fi
-			if [ ! -s "$KEY" ]; then
-				/usr/bin/dropbearkey -t ed25519 -f "$KEY" >>"$SSH_LOG" 2>&1 && \
-					cp "$KEY" "$SAVED_KEY" 2>/dev/null || true
-			fi
-			[ -f "$KEY" ] && chmod 600 "$KEY" 2>/dev/null || true
-		fi
-		cp "$SSH_LOG" "$USERDATA_PATH/logs/dropbear.log" 2>/dev/null || true
-		# Its log and how it ended, kept on the card: /tmp is gone after a
-		# reboot, and a dropbear that is not there says nothing on its own
-		if [ -s "$KEY" ]; then
-			/usr/sbin/dropbear -F -E -s -r "$KEY" -p 0.0.0.0:22 >>"$SSH_LOG" 2>&1
-		else
-			/usr/sbin/dropbear -F -E -R -s -p 0.0.0.0:22 >>"$SSH_LOG" 2>&1
-		fi
-		rc=$?
-		echo "dropbear exited rc=$rc at uptime $(cut -d' ' -f1 /proc/uptime)" >>"$SSH_LOG"
-		cp "$SSH_LOG" "$USERDATA_PATH/logs/dropbear.log" 2>/dev/null || true
-	) &
-fi
 
 # Set CPU governor back to schedutil once zyperos.elf draws its first frame
 rm -f /tmp/zyperos_ready

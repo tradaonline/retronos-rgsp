@@ -54,6 +54,9 @@ static struct { bool on, has_src; SDL_Texture *tex; SDL_Rect src, dst; SDL_Color
 #define NLONGS(max)     (((max) + BITS_PER_LONG) / BITS_PER_LONG)
 #define BIT_IS_SET(a,b) (((a)[(b) / BITS_PER_LONG] >> ((b) % BITS_PER_LONG)) & 1UL)
 
+#ifdef __linux__
+static void lid_read(void);
+#endif
 static int fd_pad = -1;
 static int fd_power = -1;
 static int dbg_input;
@@ -392,6 +395,7 @@ bool plat_input_init(void)
 	dbg_input = getenv("ZYPEROS_INPUT_DEBUG") != NULL || access(marker, F_OK) == 0;
 #ifdef __linux__
 	if (fd_pad < 0 || fd_power < 0) input_scan();
+	lid_read();
 	if (fd_pad < 0)   fprintf(stderr, "input: no gamepad found\n");
 	if (fd_power < 0) fprintf(stderr, "input: no power key found\n");
 #endif
@@ -475,6 +479,37 @@ bool plat_rumble_buzz(float scale, int ms)
 #endif
 }
 
+/* The lid's hall sensor, on the PMIC's key device beside POWER (axp2202-pek,
+ * the vendor driver's hall_key): KEY_INSERT pressed as the lid closes,
+ * KEY_DELETE as it opens, each held about a second (evtest on the RG SP;
+ * dmesg "hall_press_work_func: state=0" and "state=1"). Where it is, at the
+ * start, the driver's hallkey attribute says (1 open, 0 shut), as Slot-Pro
+ * reads it. Shut locks and open unlocks, as MENU's lock chord and its
+ * unlock (plat_lid_set, platform.h). */
+#define LID_CLOSED_KEY KEY_INSERT
+#define LID_OPENED_KEY KEY_DELETE
+#define LID_SYSFS      "/sys/class/power_supply/axp2202-battery/hallkey"
+
+#ifdef __linux__
+/* True for the lid's keys, which are nothing else */
+static bool lid_event(const struct input_event *ev)
+{
+	if (ev->type != EV_KEY || (ev->code != LID_CLOSED_KEY && ev->code != LID_OPENED_KEY)) return false;
+	if (ev->value == 1) plat_lid_set(ev->code == LID_CLOSED_KEY);
+	return true;
+}
+
+static void lid_read(void)
+{
+	char buf[8] = "";
+	FILE *f = fopen(LID_SYSFS, "r");
+
+	if (!f) return;
+	if (fgets(buf, sizeof buf, f) && (buf[0] == '0' || buf[0] == '1')) plat_lid_set(buf[0] == '0');
+	fclose(f);
+}
+#endif
+
 static void poll_fd(int fd, in_state *st)
 {
 #ifdef __linux__
@@ -502,6 +537,7 @@ static void poll_fd(int fd, in_state *st)
 			plat_in_sync(st);
 		} else if (ev.type == EV_KEY) {
 			if (dbg_input) fprintf(stderr, "[in] fd=%d code=%d val=%d\n", fd, ev.code, ev.value);
+			if (fd == fd_power && lid_event(&ev)) continue;
 			plat_in_key(st, ev.code, ev.value);
 		}
 	}
@@ -570,8 +606,8 @@ bool device_power_pressed(void)
 	struct input_event ev;
 
 	while (fd_power >= 0 && read(fd_power, &ev, sizeof ev) == (ssize_t)sizeof ev)
-		if (ev.type == EV_KEY && ie_code(plat_profile(), ev.code) == IN_POWER && ev.value != 2 &&
-		    plat_power_event(ev.value == 1))
+		if (!lid_event(&ev) && ev.type == EV_KEY && ie_code(plat_profile(), ev.code) == IN_POWER &&
+		    ev.value != 2 && plat_power_event(ev.value == 1))
 			pressed = true;
 #endif
 	return plat_power_due() || pressed;

@@ -425,6 +425,9 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 	mp4lock l = { 0 };
 	SDL_Texture *still = NULL;
 	bool idle = false, dark = false, panel_was = false, first = true;
+	/* Shut over this lock (by the lid, or after the chord): opening it
+	 * unlocks, with no chord */
+	bool lid_shut = plat_lid_state() == 1;
 	int drawn_k = -1;
 	Uint32 osd_due = UINT32_MAX;
 
@@ -464,6 +467,11 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 			idle = true;
 			if (live) live->power(a);
 			else if (over == LOCK_SCREEN) power_off(a);
+			break;
+		}
+		if (plat_lid_state() == 1) lid_shut = true;
+		else if (lid_shut && plat_lid_state() == 0) {
+			fprintf(stderr, "lock: the lid opened\n");
 			break;
 		}
 		if (mp4lock_step(&l, plat_now_ms(), a->in.down, a->in.pressed)) break;
@@ -674,6 +682,15 @@ static void merge_shot(void)
 	db_set_int(db_dev(), MK_MERGED_KEY, 1);
 }
 
+/* The lid shut (plat_lid_set): the lock, as the chord's on this screen;
+ * nothing more under a lock already up */
+static void lid_lock(in_state *st)
+{
+	if (g_locked || !g_app) return;
+	fprintf(stderr, "lock: the lid closed\n");
+	lock_ask(st);
+}
+
 void mk_init(app *a)
 {
 	char s[96] = "";
@@ -683,4 +700,5 @@ void mk_init(app *a)
 	if (!mk_load(s, &g_mk)) fprintf(stderr, "menukeys: '%s' not read, ZyperOS's own\n", s);
 	merge_shot();
 	plat_set_menu_keys(take, run);
+	plat_set_lid_lock(lid_lock);
 }

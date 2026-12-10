@@ -443,6 +443,9 @@ void plat_resident_on_hotkey(void (*fn)(const char *key, const char *path)) { d_
  * which no reason matched, and a pulled cable opened the in-game menu
  * instead of the Link Lost question. */
 static char d_pause_for[16];
+/* PAUSE sent for the lid shut over the game (plat_lid_close_take): its
+ * PAUSED is the lock's, as MENU's lock chord's would be */
+static bool d_lid_pause;
 
 const char *plat_resident_paused_for(void) { return d_pause_for; }
 
@@ -1300,6 +1303,8 @@ static int diatom_wait(void)
 						fl = 0;
 					}
 					snprintf(d_pause_for, sizeof d_pause_for, "%.*s", fl, f ? f + 5 : "");
+					if (d_lid_pause && !d_pause_for[0]) snprintf(d_pause_for, sizeof d_pause_for, "lock");
+					d_lid_pause = false;
 				}
 				d_rumble_asked = strstr(l, "\trumble=1") != NULL;
 				d_apply_levels();
@@ -1436,6 +1441,12 @@ static int diatom_wait(void)
 		/* A press, or a hold done (MENU > Power Button) */
 		power = device_power_pressed() || power;
 		d_power_hold(power);
+		/* The lid shut over the game: paused, then locked (launch_screen's
+		 * "lock"), as MENU's lock chord does */
+		if (plat_lid_close_take() && !sent_stop && !d_lid_pause) {
+			d_lid_pause = true;
+			dsend("PAUSE");
+		}
 		if (power && !sent_stop) {
 			plat_set_power_pressed(true);
 			sent_stop = 1;

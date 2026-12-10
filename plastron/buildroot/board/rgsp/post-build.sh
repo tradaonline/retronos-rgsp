@@ -34,21 +34,19 @@ fi
 # Optional local developer SSH key.
 KEYS=$BR2_EXTERNAL_PX2_PATH/../local/authorized_keys
 [ -f "$KEYS" ] || KEYS=/plastron-keys/authorized_keys
+# No init script for dropbear on any RG SP image: SSH is Developer Mode's
+# (sshlink.c), which takes /etc/init.d/S50dropbear for an image whose own
+# dropbear answers and would then start none (usblink_dev_image).
+rm -f "$TARGET_DIR/etc/init.d/S50dropbear"
+rm -rf "$TARGET_DIR/root/.ssh"
 if [ "${PLASTRON_RELEASE:-0}" = 1 ]; then
-	rm -rf "$TARGET_DIR/root/.ssh"
-	rm -f "$TARGET_DIR/etc/init.d/S50dropbear"
 	[ -f "$TARGET_DIR/etc/inittab" ] && sed -i '/^::respawn:-\/bin\/sh/d' "$TARGET_DIR/etc/inittab"
-else
-	# Dev images: dropbear is keys only (rgsp-ui-start runs it with -s), and
-	# reads ~/.ssh/authorized_keys, which rgsp-ui-start writes at boot into
-	# /run from the image's keys below and the card's Developer/*.pub.
-	rm -rf "$TARGET_DIR/root/.ssh"
-	ln -s /run/root-ssh "$TARGET_DIR/root/.ssh"
-	if [ -f "$KEYS" ]; then
-		[ -L "$TARGET_DIR/etc/dropbear" ] && rm -f "$TARGET_DIR/etc/dropbear"
-		install -d -m 755 "$TARGET_DIR/etc/dropbear"
-		install -m 600 "$KEYS" "$TARGET_DIR/etc/dropbear/authorized_keys"
-	fi
+elif [ -f "$KEYS" ]; then
+	# Dev images: the developer's keys, which Developer Mode's SSH takes
+	# with the card's Developer/*.pub
+	[ -L "$TARGET_DIR/etc/dropbear" ] && rm -f "$TARGET_DIR/etc/dropbear"
+	install -d -m 755 "$TARGET_DIR/etc/dropbear"
+	install -m 600 "$KEYS" "$TARGET_DIR/etc/dropbear/authorized_keys"
 fi
 
 # Strip DWARF debug info from vendor kernel modules if staged.
