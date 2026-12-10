@@ -187,7 +187,17 @@ mkfifo /tmp/zyperos_ready
 	export HOME=/mnt/SDCARD/.userdata/rgsp
 	export ZYPEROS_DIATOM_SOCKET=/tmp/zyperos-diatom.sock
 	cd /usr/share/retronos/ZyperOS
+	# Running already? By the pid file and /proc, as upstream launch.sh's
+	# diatom_running: Diatom outlives the launcher on purpose (a game keeps
+	# running), and the launcher reconnects to it, so a restart after a
+	# launcher exit must not start a second one beside it.
+	diatom_running() {
+		[ -f /tmp/diatom.pid ] && read -r dpid < /tmp/diatom.pid || return 1
+		[ -r "/proc/$dpid/comm" ] && read -r dcomm < "/proc/$dpid/comm" || return 1
+		[ "$dcomm" = diatom ]
+	}
 	start_diatom() {
+		diatom_running && return
 		if [ -x /usr/share/retronos/ZyperOS/diatom ]; then
 			rm -f "$ZYPEROS_DIATOM_SOCKET"
 			/usr/share/retronos/ZyperOS/diatom --socket "$ZYPEROS_DIATOM_SOCKET" \
