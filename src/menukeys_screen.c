@@ -420,6 +420,10 @@ static void lock_draw(app *a, lock_over over, const mk_live *live, SDL_Texture *
  * press of a blocked button and while the pair is held, the volume bar over
  * it; dark between, but under a video playing, which stays in sight with the
  * panel over it only as it locks and while the pair is held. */
+/* How long the lock screen shows, lit, after the lid opens, before it
+ * unlocks: about a second, Jack's pick (2026-12-10) */
+#define LID_UNLOCK_SHOW_MS 1000u
+
 static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *frame)
 {
 	mp4lock l = { 0 };
@@ -428,6 +432,7 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 	/* Shut over this lock (by the lid, or after the chord): opening it
 	 * unlocks, with no chord */
 	bool lid_shut = plat_lid_state() == 1;
+	unsigned lid_open_at = 0;   /* when it opened over this lock; 0 shut */
 	int drawn_k = -1;
 	Uint32 osd_due = UINT32_MAX;
 
@@ -471,10 +476,23 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 			else if (over == LOCK_SCREEN) power_off(a);
 			break;
 		}
-		if (plat_lid_state() == 1) lid_shut = true;
-		else if (lid_shut && plat_lid_state() == 0) {
-			fprintf(stderr, "lock: the lid opened\n");
-			break;
+		/* The lid opened: the lock screen lit for LID_UNLOCK_SHOW_MS first,
+		 * then unlocked, so it is seen to unlock rather than opening on an
+		 * unlocked screen (Jack, 2026-12-10). A pause asked for, not a wait
+		 * for anything. Shut again inside it: locked, as before. */
+		if (plat_lid_state() == 1) {
+			lid_shut = true;
+			lid_open_at = 0;
+		} else if (lid_shut && plat_lid_state() == 0) {
+			unsigned now = plat_now_ms();
+
+			if (!lid_open_at) {
+				fprintf(stderr, "lock: the lid opened\n");
+				lid_open_at = now ? now : 1;
+				l.lit_until = now + LID_UNLOCK_SHOW_MS + 100u;
+			} else if (now - lid_open_at >= LID_UNLOCK_SHOW_MS) {
+				break;
+			}
 		}
 		if (mp4lock_step(&l, plat_now_ms(), a->in.down, a->in.pressed)) break;
 		/* The volume keys get through, with their bar (mp4lock_passes) */
