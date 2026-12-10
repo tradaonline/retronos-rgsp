@@ -172,6 +172,9 @@ static void urls(void)
 	      "address: a game's file");
 	check(romm_content_url("https://r.example", 105, "FF7 (Disc 1).chd", 900, u, sizeof u) &&
 	      strstr(u, "?file_ids=900"), "address: one file of several");
+	check(romm_roms_url("https://r.example", 0, 0, 50, "zelda", u, sizeof u) &&
+	      !strstr(u, "platform_ids") && strstr(u, "?offset=0&") && strstr(u, "&search_term=zelda"),
+	      "address: a search of every system names none");
 	check(!romm_roms_url("https://r.example", 3, 0, 50, "", u, 20), "address: cut short is refused");
 }
 

@@ -405,6 +405,18 @@ ja = 失敗
 it = Non riuscito
 vi = Lỗi
 
+[romm.search_all]
+note = The library's first row, and its keyboard's title: search the games of every system on the server by name. Each result names its system.
+en = Search All Systems
+zh-Hans = 搜索所有系统
+es = Buscar en todos los sistemas
+pt-BR = Buscar em todos os sistemas
+fr = Rechercher dans tous les systèmes
+de = Alle Systeme durchsuchen
+ja = すべてのシステムを検索
+it = Cerca in tutti i sistemi
+vi = Tìm trên mọi hệ máy
+
 [romm.search]
 note = The keyboard's title for searching a system's games by name.
 en = Search Games

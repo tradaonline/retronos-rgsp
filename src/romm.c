@@ -392,16 +392,18 @@ romm_pair_state romm_read_token(int http, const char *json, size_t len,
 bool romm_roms_url(const char *base, long platform, long offset, int limit,
                    const char *search, char *out, size_t n)
 {
-	char q[3 * 128 + 1] = "";
+	char q[3 * 128 + 1] = "", pf[40] = "";
 	int w;
 
 	if (search && *search) net_urlencode(search, q, sizeof q);
+	/* platform 0: every system, as the web's own search is */
+	if (platform > 0) snprintf(pf, sizeof pf, "platform_ids=%ld&", platform);
 	/* by name, A to Z, as the shelf is; no filter values or character
 	 * index, which a page of 50 does not draw */
-	w = snprintf(out, n, "%s/api/roms?platform_ids=%ld&offset=%ld&limit=%d"
+	w = snprintf(out, n, "%s/api/roms?%soffset=%ld&limit=%d"
 	             "&order_by=name&order_dir=asc&with_filter_values=false"
 	             "&with_char_index=false%s%s",
-	             base, platform, offset, limit, q[0] ? "&search_term=" : "", q);
+	             base, pf, offset, limit, q[0] ? "&search_term=" : "", q);
 	return w > 0 && w < (int)n;
 }
 

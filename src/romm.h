@@ -167,7 +167,8 @@ void        romm_job_drop(void);
 /* ---- addresses, pure ---------------------------------------------------- */
 
 /* The API's addresses on server `base`. False if cut short. A game's file
- * by its RomM name; `file_id` > 0 for one file of a game of several. */
+ * by its RomM name; `file_id` > 0 for one file of a game of several.
+ * `platform` 0 for the games of every system. */
 bool romm_roms_url(const char *base, long platform, long offset, int limit,
                    const char *search, char *out, size_t n);
 bool romm_content_url(const char *base, long rom, const char *file, long file_id,

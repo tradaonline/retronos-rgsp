@@ -188,9 +188,13 @@ typedef struct {
 	app *a;
 	romm_platform p;
 	const system_cfg *sc;
-	char dir[512];
+	/* Every system's games (a search from the library): each row's system
+	 * found among the library's platforms by its platform_id */
+	bool all;
+	const romm_platform *plats;
+	int nplats;
 	romm_rom roms[PAGE];
-	char val[PAGE][32];
+	char val[PAGE][64];
 	int n;
 	long offset, total;
 	char search[128];
@@ -207,12 +211,40 @@ static void games_ask(games_ctx *g)
 	g->n = 0;
 }
 
+/* The shelf a game goes on: the page's, or in a search of every system its
+ * own platform's; NULL for a system this handheld has no shelf for */
+static const romm_platform *rom_platform(const games_ctx *g, const romm_rom *r)
+{
+	int i;
+
+	if (!g->all) return &g->p;
+	for (i = 0; i < g->nplats; i++)
+		if (g->plats[i].id == r->platform) return &g->plats[i];
+	return NULL;
+}
+
+static const system_cfg *rom_shelf(const games_ctx *g, const romm_rom *r)
+{
+	const romm_platform *p;
+
+	if (!g->all) return g->sc;
+	return (p = rom_platform(g, r)) ? shelf_of(g->a, p->tag) : NULL;
+}
+
+static bool rom_dir(const games_ctx *g, const romm_rom *r, char *dir, size_t n)
+{
+	const system_cfg *sc = rom_shelf(g, r);
+
+	return sc && snprintf(dir, n, "%s/%s", P_ROMS, sc->folder) < (int)n;
+}
+
 static bool on_card(const games_ctx *g, const romm_rom *r)
 {
-	char path[800];
+	char dir[512], path[800];
 	struct stat st;
 
-	if (snprintf(path, sizeof path, "%s/%s", g->dir, r->file) >= (int)sizeof path) return false;
+	if (!rom_dir(g, r, dir, sizeof dir)) return false;
+	if (snprintf(path, sizeof path, "%s/%s", dir, r->file) >= (int)sizeof path) return false;
 	return stat(path, &st) == 0;
 }
 
@@ -227,8 +259,17 @@ static void rom_value(const games_ctx *g, const romm_rom *r, char *out, size_t n
 			item_value(&it[i], out, n);
 			return;
 		}
-	if (!r->multi && on_card(g, r)) { snprintf(out, n, "%s", T(S_ROMM_ON_CARD)); return; }
-	size_text(r->bytes, out, n);
+	if (!r->multi && on_card(g, r)) snprintf(out, n, "%s", T(S_ROMM_ON_CARD));
+	else size_text(r->bytes, out, n);
+	if (g->all) {
+		/* Which system, before what it is: its shelf's tag, else RomM's name */
+		const system_cfg *sc = rom_shelf(g, r);
+		const romm_platform *p = rom_platform(g, r);
+		char what[32];
+
+		snprintf(what, sizeof what, "%s", out);
+		snprintf(out, n, "%s · %s", sc ? sc->tag : p ? p->name : "?", what);
+	}
 }
 
 static int games_build(void *ctx, menu_row *rows, int max, const char **heading)
@@ -236,7 +277,7 @@ static int games_build(void *ctx, menu_row *rows, int max, const char **heading)
 	games_ctx *g = ctx;
 	int i, k = 0;
 
-	*heading = g->p.name;
+	*heading = !g->all ? g->p.name : g->search[0] ? g->search : T(S_ROMM_SEARCH_ALL);
 	if (g->asked) {
 		romm_job_state st = romm_job_poll();
 		size_t len;
@@ -252,9 +293,12 @@ static int games_build(void *ctx, menu_row *rows, int max, const char **heading)
 			for (j = 0; j < nf; j++) {
 				const romm_rom *r = NULL;
 
+				const system_cfg *sc;
+				char dir[512];
+
 				for (i = 0; i < g->n; i++) if (g->roms[i].id == g->want_files) r = &g->roms[i];
-				rommdl_add(g->want_files, f[j].id, g->sc->tag, g->dir, f[j].name,
-				           r ? r->name : f[j].name, f[j].bytes);
+				if (!r || !(sc = rom_shelf(g, r)) || !rom_dir(g, r, dir, sizeof dir)) break;
+				rommdl_add(g->want_files, f[j].id, sc->tag, dir, f[j].name, r->name, f[j].bytes);
 			}
 			g->want_files = 0;
 			g->asked = false;
@@ -279,7 +323,7 @@ static int games_build(void *ctx, menu_row *rows, int max, const char **heading)
 	}
 	for (i = 0; i < g->n && k < max - 2; i++) {
 		rom_value(g, &g->roms[i], g->val[i], sizeof g->val[i]);
-		rows[k++] = (menu_row){ g->roms[i].name, g->val[i], true };
+		rows[k++] = (menu_row){ g->roms[i].name, g->val[i], rom_shelf(g, &g->roms[i]) != NULL };
 	}
 	if (!g->n) rows[k++] = MENU_NOTE(T(S_ROMM_EMPTY));
 	{
@@ -319,14 +363,17 @@ static menu_result games_key(app *a, void *ctx, in_button key, int sel)
 	if (key != IN_ACCEPT || g->asked || sel < 0 || sel >= g->n) return MENU_STAY;
 	{
 		const romm_rom *r = &g->roms[sel];
+		const system_cfg *sc = rom_shelf(g, r);
+		char dir[512];
 
+		if (!sc || !rom_dir(g, r, dir, sizeof dir)) { uisound_play(DS_SOUND_DENY); return MENU_STAY; }
 		if (r->multi) {
 			/* Its files first: a disc set is downloaded file by file */
 			if (!romm_job_rom(r->id)) { uisound_play(DS_SOUND_DENY); return MENU_STAY; }
 			g->want_files = r->id;
 			g->asked = true;
 		} else if (on_card(g, r) ||
-		           !rommdl_add(r->id, 0, g->sc->tag, g->dir, r->file, r->name, r->bytes)) {
+		           !rommdl_add(r->id, 0, sc->tag, dir, r->file, r->name, r->bytes)) {
 			uisound_play(DS_SOUND_DENY);
 			return MENU_STAY;
 		}
@@ -335,18 +382,26 @@ static menu_result games_key(app *a, void *ctx, in_button key, int sel)
 	return MENU_CHANGED;
 }
 
-static void games_page(app *a, const romm_platform *p)
+/* One system's games (p), or a search of every system's (p NULL, `search`
+ * what was typed, `plats` the library's platforms to name each game's) */
+static void games_page(app *a, const romm_platform *p, const char *search,
+                       const romm_platform *plats, int nplats)
 {
 	static games_ctx g;
 
 	memset(&g, 0, sizeof g);
 	g.a = a;
-	g.p = *p;
-	g.sc = shelf_of(a, p->tag);
-	if (!g.sc) return;
-	snprintf(g.dir, sizeof g.dir, "%s/%s", P_ROMS, g.sc->folder);
+	if (p) {
+		g.p = *p;
+		if (!(g.sc = shelf_of(a, p->tag))) return;
+	} else {
+		g.all = true;
+		g.plats = plats;
+		g.nplats = nplats;
+		snprintf(g.search, sizeof g.search, "%s", search);
+	}
 	games_ask(&g);
-	menu_run(a, &(menu_style){ .accent = g.sc->accent, .fixed_w = menu_std_width(a) },
+	menu_run(a, &(menu_style){ .accent = g.sc ? g.sc->accent : MENU_ZYPEROS, .fixed_w = menu_std_width(a) },
 	         games_build, games_key, &g);
 	romm_job_drop();
 }
@@ -384,6 +439,9 @@ static int lib_build(void *ctx, menu_row *rows, int max, const char **heading)
 	}
 	if (l->failed) { rows[k++] = MENU_NOTE(T(l->unpaired ? S_ROMM_UNPAIRED : S_ROMM_LOAD_FAILED)); return k; }
 	if (l->asked) { rows[k++] = MENU_NOTE(T(S_ROMM_LOADING)); return k; }
+	/* Search every system first: the way in when the game, not its system,
+	 * is what is known (lib_at counts it as row 0) */
+	if (l->n) rows[k++] = (menu_row){ T(S_ROMM_SEARCH_ALL), NULL, true };
 	/* The systems this handheld plays first, then the rest, quiet */
 	for (int pass = 0; pass < 2; pass++)
 		for (i = 0; i < l->n && k < max; i++) {
@@ -401,7 +459,7 @@ static int lib_build(void *ctx, menu_row *rows, int max, const char **heading)
 /* The platform at a row's place, in lib_build's order */
 static const romm_platform *lib_at(lib_ctx *l, int sel)
 {
-	int i, k = 0;
+	int i, k = 1;   /* row 0 is the search */
 
 	for (int pass = 0; pass < 2; pass++)
 		for (i = 0; i < l->n; i++) {
@@ -418,10 +476,18 @@ static menu_result lib_key(app *a, void *ctx, in_button key, int sel)
 	lib_ctx *l = ctx;
 	const romm_platform *p;
 
-	if (key != IN_ACCEPT || l->asked || l->failed) return MENU_STAY;
-	if (!(p = lib_at(l, sel))) return MENU_STAY;
+	if (l->asked || l->failed || !l->n) return MENU_STAY;
+	if (key == IN_Y || (key == IN_ACCEPT && sel == 0)) {
+		char q[128] = "";
+
+		if (keyboard_prompt(a, T(S_ROMM_SEARCH_ALL), q, (int)sizeof q) != KB_ACCEPT || !q[0])
+			return MENU_STAY;
+		games_page(a, NULL, q, l->p, l->n);
+		return MENU_CHANGED;
+	}
+	if (key != IN_ACCEPT || !(p = lib_at(l, sel))) return MENU_STAY;
 	uisound_play(DS_SOUND_ACCEPT);
-	games_page(a, p);
+	games_page(a, p, "", NULL, 0);
 	return MENU_CHANGED;
 }
 
