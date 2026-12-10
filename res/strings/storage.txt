@@ -87,15 +87,15 @@ vi = Media
 
 [storage.cat_zyperos]
 note = The bar's legend and a row: the system itself. A product name, never translated. tight
-en = ZyperOS
-zh-Hans = ZyperOS
-es = ZyperOS
-pt-BR = ZyperOS
-fr = ZyperOS
-de = ZyperOS
-ja = ZyperOS
-it = ZyperOS
-vi = ZyperOS
+en = Retronos
+zh-Hans = Retronos
+es = Retronos
+pt-BR = Retronos
+fr = Retronos
+de = Retronos
+ja = Retronos
+it = Retronos
+vi = Retronos
 
 [storage.cat_other]
 note = The bar's legend and the last row: everything the other parts do not name. tight

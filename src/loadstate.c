@@ -249,23 +249,32 @@ static void draw_resume_words(app *a, loadstate_resume_kind kind)
 	ui_text(a->r, meta, words, cx(), q.y, 0, ui_col(theme_at(DS_DARK)->text, 255));
 }
 
-/* Zyper's loading loop, Salt & Pepper's set (res/loading/zyper-NN.png):
- * frame `i` as a texture, NULL without its file. The card's res/, else the
- * repository's (a host's shots) */
-static SDL_Texture *zyper_frame(app *a, int i)
-{
-	char path[1024];
-	SDL_Texture *t;
-
-	snprintf(path, sizeof path, "%s/res/loading/zyper-%02d.png", P_ROOT, i);
-	if ((t = IMG_LoadTexture(a->r, path))) return t;
-	snprintf(path, sizeof path, "res/loading/zyper-%02d.png", i);
-	return IMG_LoadTexture(a->r, path);
-}
-
 static SDL_Rect zyper_rect(void)
 {
 	return (SDL_Rect){ cx() - DS_LOAD_ZYPER_W / 2, DS_LOAD_ZYPER_Y, DS_LOAD_ZYPER_W, DS_LOAD_ZYPER_H };
+}
+
+/* Procedural tri-color retro loading indicator (replaces upstream mascot frames). */
+static void retro_loading_draw(app *a, unsigned at_ms)
+{
+	static const SDL_Color cols[3] = {
+		{ 232, 93, 74, 255 },
+		{ 244, 162, 89, 255 },
+		{ 79, 179, 165, 255 },
+	};
+	static const SDL_Color dim_col = { 92, 98, 114, 255 };
+	int active = (int)((at_ms * 3u / 1000u) % 3u);
+	int mid_x = cx();
+	int mid_y = DS_LOAD_ZYPER_Y + DS_LOAD_ZYPER_H / 2;
+	int gap = DS_LOAD_ZYPER_H / 3;
+
+	if (gap < 16) gap = 16;
+	for (int i = 0; i < 3; i++) {
+		int r = (i == active) ? 7 : 5;
+		SDL_Rect dot = { mid_x + (i - 1) * gap - r, mid_y - r, r * 2, r * 2 };
+
+		ui_round_rect(a->r, &dot, r, i == active ? cols[i] : dim_col);
+	}
 }
 
 /* ---- the shots' --loadstate --------------------------------------------- */
@@ -304,18 +313,12 @@ bool loadstate_draw_start(app *a, const char *stage, float fill, unsigned at_ms)
 
 bool loadstate_draw_resume(app *a, loadstate_resume_kind kind, SDL_Texture *paused, unsigned at_ms)
 {
-	SDL_Texture *z = zyper_frame(a, (int)(at_ms * LS_ZYPER_FPS / 1000u % LS_ZYPER_FRAMES));
-	SDL_Rect zr = zyper_rect();
-
 	plat_draw_to_screen();
 	draw_paused(a, paused);
 	ui_scrim_k(a->r, 1, 1.0f);
-	if (z) {
-		SDL_RenderCopy(a->r, z, NULL, &zr);
-		SDL_DestroyTexture(z);
-	}
+	retro_loading_draw(a, at_ms);
 	draw_resume_words(a, kind);
-	return z != NULL;
+	return true;
 }
 
 /* ---- the file Diatom reads (diatom/src/loadpic.h) ---------------------- */
@@ -615,20 +618,13 @@ void loadstate_answer(const char *path, int w, int h, unsigned seq, const char *
 		zr = (SDL_Rect){ (int)lroundf(zu.x * d.kx), (int)lroundf(zu.y * d.ky),
 		                 (int)lroundf(zu.w * d.kx), (int)lroundf(zu.h * d.ky) };
 		for (i = 0; i < LS_ZYPER_FRAMES; i++) {
-			SDL_Texture *z;
-
 			LS_OVER();
-			z = zyper_frame(a, i);
-			bool read = z && scaled_read(a->r, z, NULL, d.out, &zr, &zr, d.px);
-
-			if (z) SDL_DestroyTexture(z);
-			if (!read) break;
+			if (!target_on(a->r, d.words)) break;
+			clear(a->r, 0, 0, 0, 0);
+			retro_loading_draw(a, (unsigned)i * 1000u / LS_ZYPER_FPS);
+			if (!scaled_read(a->r, d.words, &zu, d.out, &zr, &zr, d.px)) break;
 			put_px(&sprites, d.px, (size_t)zr.w * zr.h);
 			nsprites++;
-		}
-		if (nsprites < LS_ZYPER_FRAMES) {
-			fprintf(stderr, "loading: Zyper's loop not found (res/loading); the picture without it\n");
-			nsprites = 0;
 		}
 	}
 

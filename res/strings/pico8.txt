@@ -56,27 +56,27 @@ vi = Bản PICO-8 riêng của bạn bổ sung Splore, trình duyệt cart trự
 
 [pico8.point_whose]
 note = The page's second point: PICO-8 is Lexaloffle's product, sold by them, so ZyperOS cannot put it on the card
-en = It is Lexaloffle's: ZyperOS cannot bring it.
-zh-Hans = 它属于 Lexaloffle：ZyperOS 无法提供。
-es = Es de Lexaloffle: ZyperOS no puede traerlo.
-pt-BR = Ele é da Lexaloffle: o ZyperOS não pode trazê-lo.
-fr = Il appartient à Lexaloffle : ZyperOS ne peut pas le fournir.
-de = Es gehört Lexaloffle: ZyperOS kann es nicht mitbringen.
-ja = Lexaloffle の製品なので、ZyperOS からは入れられません。
-it = È di Lexaloffle: ZyperOS non può portarlo.
-vi = Đây là sản phẩm của Lexaloffle nên ZyperOS không thể tích hợp sẵn.
+en = It is Lexaloffle's: Retronos cannot bring it.
+zh-Hans = 它属于 Lexaloffle：Retronos 无法提供。
+es = Es de Lexaloffle: Retronos no puede traerlo.
+pt-BR = Ele é da Lexaloffle: o Retronos não pode trazê-lo.
+fr = Il appartient à Lexaloffle : Retronos ne peut pas le fournir.
+de = Es gehört Lexaloffle: Retronos kann es nicht mitbringen.
+ja = Lexaloffle の製品なので、Retronos からは入れられません。
+it = È di Lexaloffle: Retronos non può portarlo.
+vi = Đây là sản phẩm của Lexaloffle nên Retronos không thể tích hợp sẵn.
 
 [pico8.point_how]
 note = The page's third point: the two ways to add it. "The Raspberry Pi zip" is the PICO-8 for Raspberry Pi download (a .zip file) the player bought; ZyperOS Installer is the computer app; Bios/PICO-8 the folder on the card
-en = Add the Raspberry Pi zip you bought with ZyperOS Installer, or copy it to Bios/PICO-8.
-zh-Hans = 用 ZyperOS Installer 添加你购买的 Raspberry Pi 版 zip，或把它复制到 Bios/PICO-8。
-es = Añade el zip de Raspberry Pi que compraste con ZyperOS Installer, o cópialo en Bios/PICO-8.
-pt-BR = Adicione o zip de Raspberry Pi que você comprou com o ZyperOS Installer, ou copie-o para Bios/PICO-8.
-fr = Ajoutez le zip Raspberry Pi que vous avez acheté avec ZyperOS Installer, ou copiez-le dans Bios/PICO-8.
-de = Füge das gekaufte Raspberry-Pi-Zip mit dem ZyperOS Installer hinzu oder kopiere es nach Bios/PICO-8.
-ja = 購入した Raspberry Pi 版の zip を ZyperOS Installer で追加するか、Bios/PICO-8 にコピーしてください。
-it = Aggiungi lo zip per Raspberry Pi che hai comprato con ZyperOS Installer, o copialo in Bios/PICO-8.
-vi = Thêm tệp zip bản Raspberry Pi bạn đã mua qua ZyperOS Installer, hoặc chép vào Bios/PICO-8.
+en = Add the Raspberry Pi zip you bought with Retronos, or copy it to Bios/PICO-8.
+zh-Hans = 用 Retronos 添加你购买的 Raspberry Pi 版 zip，或把它复制到 Bios/PICO-8。
+es = Añade el zip de Raspberry Pi que compraste con Retronos, o cópialo en Bios/PICO-8.
+pt-BR = Adicione o zip de Raspberry Pi que você comprou com o Retronos, ou copie-o para Bios/PICO-8.
+fr = Ajoutez le zip Raspberry Pi que vous avez acheté avec Retronos, ou copiez-le dans Bios/PICO-8.
+de = Füge das gekaufte Raspberry-Pi-Zip mit dem Retronos hinzu oder kopiere es nach Bios/PICO-8.
+ja = 購入した Raspberry Pi 版の zip を Retronos で追加するか、Bios/PICO-8 にコピーしてください。
+it = Aggiungi lo zip per Raspberry Pi che hai comprato con Retronos, o copialo in Bios/PICO-8.
+vi = Thêm tệp zip bản Raspberry Pi bạn đã mua qua Retronos, hoặc chép vào Bios/PICO-8.
 
 [pico8.wifi_body]
 note = The question's sentence: with no network, Splore opens with the carts it downloaded on earlier visits only

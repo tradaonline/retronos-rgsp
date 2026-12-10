@@ -11,15 +11,15 @@
 
 [tour.welcome.title]
 note = Zyper's first words, in his big bubble at title size. tight: the bubble is at most about English's width, so a greeting with his name may not fit. review: pt-BR without the article ("Sou o Zyper" is too wide)
-en = Hi! I'm Zyper.
-zh-Hans = 我是 Zyper！
-es = ¡Soy Zyper!
-pt-BR = Oi! Sou Zyper.
-fr = Je suis Zyper\u00a0!
-de = Ich bin Zyper!
-ja = Zyper です！
-it = Sono Zyper!
-vi = Chào! Zyper đây.
+en = Welcome to Retronos!
+zh-Hans = 欢迎使用 Retronos！
+es = ¡Bienvenido a Retronos!
+pt-BR = Bem-vindo ao Retronos!
+fr = Bienvenue sur Retronos\u00a0!
+de = Willkommen bei Retronos!
+ja = Retronos へようこそ！
+it = Benvenuto su Retronos!
+vi = Chào mừng tới Retronos!
 
 [tour.welcome.lines]
 note = The two lines under his bubble; \n is where the second starts.
@@ -780,15 +780,15 @@ vi = Chuẩn rồi!
 
 [tour.cheer.woof]
 note = Zyper is a dog.
-en = Woof!
-zh-Hans = 汪！
-es = ¡Guau!
-pt-BR = Au au!
-fr = Ouaf !
-de = Wuff!
-ja = ワン！
-it = Bau!
-vi = Gâu!
+en = Nice!
+zh-Hans = 漂亮！
+es = ¡Genial!
+pt-BR = Boa!
+fr = Super !
+de = Super!
+ja = いいね！
+it = Ottimo!
+vi = Tuyệt!
 
 [tour.cheer.perfect]
 en = Perfect!
@@ -1109,15 +1109,15 @@ vi = Đang phát
 
 [tour.demo.mix]
 note = The stand-in MP4 screen's album: a playlist of Zyper's. tight: at label size inside the stage.
-en = Zyper's Mix
-zh-Hans = Zyper 的歌单
-es = Mix de Zyper
-pt-BR = Mix do Zyper
-fr = Mix de Zyper
-de = Zypers Mix
-ja = Zyper の曲
-it = Mix di Zyper
-vi = Mix của Zyper
+en = Retronos Mix
+zh-Hans = Retronos 歌单
+es = Mix Retronos
+pt-BR = Mix Retronos
+fr = Mix Retronos
+de = Retronos-Mix
+ja = Retronos の曲
+it = Mix Retronos
+vi = Mix của Retronos
 
 [tour.demo.saved]
 note = The stand-in power-off screen's words.

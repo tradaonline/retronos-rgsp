@@ -630,15 +630,15 @@ vi = Cập nhật
 
 [sysmenu.about]
 note = A MENU row
-en = About ZyperOS
-zh-Hans = 关于 ZyperOS
-es = Acerca de ZyperOS
-pt-BR = Sobre o ZyperOS
-fr = À propos de ZyperOS
-de = Über ZyperOS
-ja = ZyperOS について
-it = Informazioni su ZyperOS
-vi = Giới thiệu ZyperOS
+en = About Retronos
+zh-Hans = 关于 Retronos
+es = Acerca de Retronos
+pt-BR = Sobre o Retronos
+fr = À propos de Retronos
+de = Über Retronos
+ja = Retronos について
+it = Informazioni su Retronos
+vi = Giới thiệu Retronos
 
 # ---- MENU's tabs (DESIGN.md 11.3): the tab row, L1 and R1 going round them
 

@@ -114,27 +114,27 @@ vi = không phải nơi có thể ghi
 
 [transfer.why_root]
 note = One of these folders itself: none of them is ever deleted
-en = ZyperOS's own folders stay
-zh-Hans = ZyperOS 自带的文件夹不能删除
-es = las carpetas de ZyperOS se quedan
-pt-BR = as pastas do ZyperOS ficam
-fr = les dossiers de ZyperOS restent
-de = die eigenen Ordner von ZyperOS bleiben
-ja = ZyperOS のフォルダは削除できません
-it = le cartelle di ZyperOS restano
-vi = thư mục của ZyperOS phải giữ nguyên
+en = Retronos's own folders stay
+zh-Hans = Retronos 自带的文件夹不能删除
+es = las carpetas de Retronos se quedan
+pt-BR = as pastas do Retronos ficam
+fr = les dossiers de Retronos restent
+de = die eigenen Ordner von Retronos bleiben
+ja = Retronos のフォルダは削除できません
+it = le cartelle di Retronos restano
+vi = thư mục của Retronos phải giữ nguyên
 
 [transfer.why_console]
 note = A console's own folder at the top of ROMs or Save States (GBA, NES...): never moved, renamed or deleted from the page, since ZyperOS finds a system's games by that folder's name. A clause, after a folder's name and a colon, or alone when a move or a rename is refused
-en = a console's folder stays where it is, so ZyperOS can find its games
-zh-Hans = 主机的文件夹会保留在原处，ZyperOS 才能找到其中的游戏
-es = la carpeta de una consola se queda donde está para que ZyperOS encuentre sus juegos
-pt-BR = a pasta de um console fica onde está para o ZyperOS achar os jogos
-fr = le dossier d'une console reste en place pour que ZyperOS trouve ses jeux
-de = ein Konsolenordner bleibt, wo er ist, damit ZyperOS seine Spiele findet
-ja = システムのフォルダは、ZyperOS がゲームを見つけられるようにそのまま残ります
-it = la cartella di una console resta dov'è, così ZyperOS trova i suoi giochi
-vi = thư mục của hệ máy phải giữ nguyên chỗ để ZyperOS tìm được game
+en = a console's folder stays where it is, so Retronos can find its games
+zh-Hans = 主机的文件夹会保留在原处，Retronos 才能找到其中的游戏
+es = la carpeta de una consola se queda donde está para que Retronos encuentre sus juegos
+pt-BR = a pasta de um console fica onde está para o Retronos achar os jogos
+fr = le dossier d'une console reste en place pour que Retronos trouve ses jeux
+de = ein Konsolenordner bleibt, wo er ist, damit Retronos seine Spiele findet
+ja = システムのフォルダは、Retronos がゲームを見つけられるようにそのまま残ります
+it = la cartella di una console resta dov'è, così Retronos trova i suoi giochi
+vi = thư mục của hệ máy phải giữ nguyên chỗ để Retronos tìm được game
 
 [transfer.why_empty]
 note = A folder in BIOS, Saves or Save States, or one at the top of ROMs that is no console's

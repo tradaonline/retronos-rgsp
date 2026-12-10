@@ -318,15 +318,15 @@ vi = Quá trình cài đặt bị dừng trước khi hoàn tất. Hãy thử l�
 
 [portmaster.needs_system]
 note = The problem, said in full: the card's system is older than the one PortMaster runs on (it has no Python). MENU and System Update are as the menu says them
-en = PortMaster needs a newer ZyperOS system. Update it in MENU > System Update, then come back.
-zh-Hans = PortMaster 需要更新版本的 ZyperOS 系统。请在 MENU > 系统更新 中更新后再回来。
-es = PortMaster necesita un ZyperOS más reciente. Actualízalo en MENU > Actualización y vuelve.
-pt-BR = O PortMaster precisa de um sistema ZyperOS mais recente. Atualize em MENU > Atualização e volte.
-fr = PortMaster a besoin d'un système ZyperOS plus récent. Mettez-le à jour dans MENU > Mise à jour, puis revenez.
-de = PortMaster braucht ein neueres ZyperOS-System. Aktualisiere es unter MENU > Update und komm dann zurück.
-ja = PortMaster には新しい ZyperOS システムが必要です。MENU > アップデート で更新してから、もう一度開いてください。
-it = PortMaster richiede un sistema ZyperOS più recente. Aggiornalo in MENU > Aggiornamento, poi torna qui.
-vi = PortMaster cần phiên bản ZyperOS mới hơn. Hãy cập nhật trong MENU > Cập nhật hệ thống rồi quay lại.
+en = PortMaster needs a newer Retronos system. Update it in MENU > System Update, then come back.
+zh-Hans = PortMaster 需要更新版本的 Retronos 系统。请在 MENU > 系统更新 中更新后再回来。
+es = PortMaster necesita un Retronos más reciente. Actualízalo en MENU > Actualización y vuelve.
+pt-BR = O PortMaster precisa de um sistema Retronos mais recente. Atualize em MENU > Atualização e volte.
+fr = PortMaster a besoin d'un système Retronos plus récent. Mettez-le à jour dans MENU > Mise à jour, puis revenez.
+de = PortMaster braucht ein neueres Retronos-System. Aktualisiere es unter MENU > Update und komm dann zurück.
+ja = PortMaster には新しい Retronos システムが必要です。MENU > アップデート で更新してから、もう一度開いてください。
+it = PortMaster richiede un sistema Retronos più recente. Aggiornalo in MENU > Aggiornamento, poi torna qui.
+vi = PortMaster cần phiên bản Retronos mới hơn. Hãy cập nhật trong MENU > Cập nhật hệ thống rồi quay lại.
 
 # Reinstall PortMaster (pm-install.py --reinstall): the same page, opened from
 # the row on PortMaster's details page (X on its entry), or by itself when

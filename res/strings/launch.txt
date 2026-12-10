@@ -93,15 +93,15 @@ vi = không thể khởi chạy
 
 [launch.zip_method]
 note = A message under a game's name when its zip is compressed in a way ZyperOS cannot unpack (bzip2, Zstandard): nothing started. Says how to make one that works: zip it again with Deflate, the usual method of every zip tool
-en = This zip uses a compression ZyperOS can't read. Zip the game again with Deflate, the usual method.
-zh-Hans = 这个 zip 使用了 ZyperOS 无法读取的压缩方式。请用 Deflate（常用方式）重新压缩游戏。
-es = Este zip usa una compresión que ZyperOS no puede leer. Vuelve a comprimir el juego con Deflate, el método habitual.
-pt-BR = Este zip usa uma compressão que o ZyperOS não consegue ler. Compacte o jogo de novo com Deflate, o método comum.
-fr = Ce zip utilise une compression que ZyperOS ne sait pas lire. Recompressez le jeu avec Deflate, la méthode habituelle.
-de = Dieses Zip nutzt eine Kompression, die ZyperOS nicht lesen kann. Packe das Spiel mit Deflate neu, der üblichen Methode.
-ja = この zip は ZyperOS が読めない圧縮方式です。一般的な Deflate でゲームを圧縮し直してください。
-it = Questo zip usa una compressione che ZyperOS non sa leggere. Comprimi di nuovo il gioco con Deflate, il metodo usuale.
-vi = Tệp zip này dùng kiểu nén ZyperOS không đọc được. Hãy nén lại game bằng Deflate, phương thức thông thường.
+en = This zip uses a compression Retronos can't read. Zip the game again with Deflate, the usual method.
+zh-Hans = 这个 zip 使用了 Retronos 无法读取的压缩方式。请用 Deflate（常用方式）重新压缩游戏。
+es = Este zip usa una compresión que Retronos no puede leer. Vuelve a comprimir el juego con Deflate, el método habitual.
+pt-BR = Este zip usa uma compressão que o Retronos não consegue ler. Compacte o jogo de novo com Deflate, o método comum.
+fr = Ce zip utilise une compression que Retronos ne sait pas lire. Recompressez le jeu avec Deflate, la méthode habituelle.
+de = Dieses Zip nutzt eine Kompression, die Retronos nicht lesen kann. Packe das Spiel mit Deflate neu, der üblichen Methode.
+ja = この zip は Retronos が読めない圧縮方式です。一般的な Deflate でゲームを圧縮し直してください。
+it = Questo zip usa una compressione che Retronos non sa leggere. Comprimi di nuovo il gioco con Deflate, il metodo usuale.
+vi = Tệp zip này dùng kiểu nén Retronos không đọc được. Hãy nén lại game bằng Deflate, phương thức thông thường.
 
 [launch.core_machine]
 note = A message under the game's name when its core's file would not load because it is a build for another kind of computer (an x86-64 or 32-bit one: an added core). %s is the core's file name (bsnes_libretro.so), never translated. Linux, ARM and the numbers are as written. Drawn on up to five lines
@@ -117,39 +117,39 @@ vi = Không thể tải %s: không phải bản build Linux ARM 64-bit
 
 [launch.core_library]
 note = A message under the game's name when its core would not load because a library it needs (a file with .so in its name) is not on the system: the core's file name and the library's file name (libfoo.so.2), both never translated. Drawn on up to five lines
-en = %s could not be loaded: it needs %s, which ZyperOS does not have
-zh-Hans = 无法加载 %s：它需要 %s，但 ZyperOS 中没有
-es = No se pudo cargar %s: necesita %s, que ZyperOS no tiene
-pt-BR = Não foi possível carregar %s: precisa de %s, que o ZyperOS não tem
-fr = %s n'a pas pu être chargé\u00a0: il a besoin de %s, que ZyperOS n'a pas
-de = %s konnte nicht geladen werden: Es braucht %s, das ZyperOS nicht hat
-ja = %s を読み込めませんでした（%s が必要ですが、ZyperOS にはありません）
-it = Impossibile caricare %s: richiede %s, che ZyperOS non ha
-vi = Không thể tải %s: cần %s mà ZyperOS không có
+en = %s could not be loaded: it needs %s, which Retronos does not have
+zh-Hans = 无法加载 %s：它需要 %s，但 Retronos 中没有
+es = No se pudo cargar %s: necesita %s, que Retronos no tiene
+pt-BR = Não foi possível carregar %s: precisa de %s, que o Retronos não tem
+fr = %s n'a pas pu être chargé\u00a0: il a besoin de %s, que Retronos n'a pas
+de = %s konnte nicht geladen werden: Es braucht %s, das Retronos nicht hat
+ja = %s を読み込めませんでした（%s が必要ですが、Retronos にはありません）
+it = Impossibile caricare %s: richiede %s, che Retronos non ha
+vi = Không thể tải %s: cần %s mà Retronos không có
 
 [launch.core_version]
 note = A message under the game's name when its core would not load because a library it needs is on the system and too old: the core's file name, the library's file name (libstdc++.so.6) and the version of it the core asks for (GLIBCXX_3.4.30), all never translated. Drawn on up to five lines
-en = %s could not be loaded: it needs %s (%s), which ZyperOS does not have
-zh-Hans = 无法加载 %s：它需要 %s（%s），但 ZyperOS 中没有
-es = No se pudo cargar %s: necesita %s (%s), que ZyperOS no tiene
-pt-BR = Não foi possível carregar %s: precisa de %s (%s), que o ZyperOS não tem
-fr = %s n'a pas pu être chargé\u00a0: il a besoin de %s (%s), que ZyperOS n'a pas
-de = %s konnte nicht geladen werden: Es braucht %s (%s), das ZyperOS nicht hat
-ja = %s を読み込めませんでした（%s（%s）が必要ですが、ZyperOS にはありません）
-it = Impossibile caricare %s: richiede %s (%s), che ZyperOS non ha
-vi = Không thể tải %s: cần %s (%s) mà ZyperOS không có
+en = %s could not be loaded: it needs %s (%s), which Retronos does not have
+zh-Hans = 无法加载 %s：它需要 %s（%s），但 Retronos 中没有
+es = No se pudo cargar %s: necesita %s (%s), que Retronos no tiene
+pt-BR = Não foi possível carregar %s: precisa de %s (%s), que o Retronos não tem
+fr = %s n'a pas pu être chargé\u00a0: il a besoin de %s (%s), que Retronos n'a pas
+de = %s konnte nicht geladen werden: Es braucht %s (%s), das Retronos nicht hat
+ja = %s を読み込めませんでした（%s（%s）が必要ですが、Retronos にはありません）
+it = Impossibile caricare %s: richiede %s (%s), che Retronos non ha
+vi = Không thể tải %s: cần %s (%s) mà Retronos không có
 
 [launch.core_symbol]
 note = A message under the game's name when its core would not load because it calls a function that nothing on the system has: the core's file name and the function's name (_ZN5bsnes3fooEv), both never translated. Drawn on up to five lines
-en = %s could not be loaded: it calls %s, which ZyperOS does not have
-zh-Hans = 无法加载 %s：它调用了 %s，但 ZyperOS 中没有
-es = No se pudo cargar %s: usa %s, que ZyperOS no tiene
-pt-BR = Não foi possível carregar %s: usa %s, que o ZyperOS não tem
-fr = %s n'a pas pu être chargé\u00a0: il appelle %s, que ZyperOS n'a pas
-de = %s konnte nicht geladen werden: Es ruft %s auf, das ZyperOS nicht hat
-ja = %s を読み込めませんでした（%s を呼び出しますが、ZyperOS にはありません）
-it = Impossibile caricare %s: chiama %s, che ZyperOS non ha
-vi = Không thể tải %s: có gọi %s mà ZyperOS không có
+en = %s could not be loaded: it calls %s, which Retronos does not have
+zh-Hans = 无法加载 %s：它调用了 %s，但 Retronos 中没有
+es = No se pudo cargar %s: usa %s, que Retronos no tiene
+pt-BR = Não foi possível carregar %s: usa %s, que o Retronos não tem
+fr = %s n'a pas pu être chargé\u00a0: il appelle %s, que Retronos n'a pas
+de = %s konnte nicht geladen werden: Es ruft %s auf, das Retronos nicht hat
+ja = %s を読み込めませんでした（%s を呼び出しますが、Retronos にはありません）
+it = Impossibile caricare %s: chiama %s, che Retronos non ha
+vi = Không thể tải %s: có gọi %s mà Retronos không có
 
 [launch.core_failed]
 note = A message under the game's name when its core would not load and nothing more is known (the log has the system's own words): the core's file name, never translated. Drawn on up to five lines

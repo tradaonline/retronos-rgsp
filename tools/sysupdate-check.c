@@ -146,20 +146,20 @@ int main(void)
 	/* A release for a newer system image */
 	v = base("state needs-system\nversion 0.3.0\n");
 	su_page_build(&v, &pg);
-	CHECK(!strcmp(pg.to, "0.3.0") && !strcmp(pg.line, "Use the ZyperOS Installer.") && is(&pg, "A", "Look Again", SUA_CHECK) &&
+	CHECK(!strcmp(pg.to, "0.3.0") && !strcmp(pg.line, "Use the Retronos Installer.") && is(&pg, "A", "Look Again", SUA_CHECK) &&
 	      !is(&pg, "A", "Download", SUA_DOWNLOAD), "needs-system: the Installer, A Look Again, no Download");
 
 	/* A system bigger than this card's slots */
 	v = base("state too-big\nversion 0.3.0\nkind system\n");
 	su_page_build(&v, &pg);
 	CHECK(!strcmp(pg.to, "0.3.0") && !strcmp(pg.sub, "Needs a fresh install") && strstr(pg.warn, "system slots") &&
-	      strstr(pg.warn, "erases the card") && strlen(pg.warn) <= 72 && !strcmp(pg.line, "Use the ZyperOS Installer.") &&
+	      strstr(pg.warn, "erases the card") && strlen(pg.warn) <= 72 && !strcmp(pg.line, "Use the Retronos Installer.") &&
 	      is(&pg, "A", "Look Again", SUA_CHECK), "too-big: a fresh install, said in full in three lines, A Look Again, no Download");
 
 	/* An image without System Update */
 	v = base("state unsupported\n");
 	su_page_build(&v, &pg);
-	CHECK(!strcmp(pg.sub, "This system was made without System Update.") && strstr(pg.line, "ZyperOS Installer") &&
+	CHECK(!strcmp(pg.sub, "This system was made without System Update.") && strstr(pg.line, "Retronos Installer") &&
 	      strstr(pg.line, "Wi-Fi") && is(&pg, "A", "Look Again", SUA_CHECK) && btn(&pg, "B"),
 	      "unsupported: why, what to do, A Look Again and B");
 	v.wifi = false;
@@ -170,7 +170,7 @@ int main(void)
 	v = base("state available\nversion 0.2.0\ndownload 14200000\n");
 	snprintf(v.result, sizeof v.result, "failed 0.2.0");
 	su_page_build(&v, &pg);
-	CHECK(!strcmp(pg.sub, "Back on 0.1.0") && !strcmp(pg.warn, "0.2.0 did not start twice, so ZyperOS went back to 0.1.0 by itself.") && !pg.to[0],
+	CHECK(!strcmp(pg.sub, "Back on 0.1.0") && !strcmp(pg.warn, "0.2.0 did not start twice, so Retronos went back to 0.1.0 by itself.") && !pg.to[0],
 	      "went back: says so in full");
 	CHECK(is(&pg, "A", "Try Again", SUA_DOWNLOAD), "went back: A Try Again");
 
@@ -226,8 +226,8 @@ int main(void)
 	v = base("state available\nversion 0.3.0\ndownload 95000000\nkind system\nother 0.1.0\n");
 	su_page_build(&v, &pg);
 	CHECK(v.st.system && !strcmp(v.st.other, "0.1.0"), "kind system and the other slot read back");
-	CHECK(!strcmp(pg.sub, "System and ZyperOS \xc2\xb7 95 MB") && is(&pg, "A", "Download", SUA_DOWNLOAD),
-	      "a system update: System and ZyperOS, A Download");
+	CHECK(!strcmp(pg.sub, "System and Retronos \xc2\xb7 95 MB") && is(&pg, "A", "Download", SUA_DOWNLOAD),
+	      "a system update: System and Retronos, A Download");
 	v = base("state installing\nversion 0.3.0\nkind system\ndone 50\ntotal 200\n");
 	v.running = true;
 	su_page_build(&v, &pg);

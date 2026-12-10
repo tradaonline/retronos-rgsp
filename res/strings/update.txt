@@ -65,27 +65,27 @@ vi = Hệ thống này được cài trước khi có Cập nhật hệ thống.
 
 [update.unsupported_how]
 note = Where the bar goes, on that handheld: what to do, in up to two lines. One update with the ZyperOS Installer (the computer app that writes a card) switches System Update on
-en = Update once with the ZyperOS Installer on a computer to turn it on. After that, updates come over Wi-Fi.
-zh-Hans = 请先在电脑上用 ZyperOS 安装器更新一次以启用此功能，之后即可通过 Wi-Fi 更新。
-es = Actualiza una vez con el instalador de ZyperOS en un ordenador para activarla. Después, las actualizaciones llegan por Wi-Fi.
-pt-BR = Atualize uma vez pelo instalador do ZyperOS em um computador para ativar. Depois, as atualizações chegam pelo Wi-Fi.
-fr = Mettez à jour une fois avec l'installateur ZyperOS sur un ordinateur pour l'activer. Ensuite, les mises à jour arrivent par Wi-Fi.
-de = Aktualisiere einmal mit dem ZyperOS Installer an einem Computer, um es einzuschalten. Danach kommen Updates per WLAN.
-ja = パソコンで ZyperOS Installer を使って一度アップデートすると有効になります。以降は Wi-Fi で更新できます。
-it = Aggiorna una volta con l'installer di ZyperOS su un computer per attivarlo. Poi gli aggiornamenti arrivano via Wi-Fi.
-vi = Hãy cập nhật một lần bằng ZyperOS Installer trên máy tính để bật tính năng này. Sau đó, các bản cập nhật sẽ tải qua Wi-Fi.
+en = Update once with the Retronos Installer on a computer to turn it on. After that, updates come over Wi-Fi.
+zh-Hans = 请先在电脑上用 Retronos 安装器更新一次以启用此功能，之后即可通过 Wi-Fi 更新。
+es = Actualiza una vez con el instalador de Retronos en un ordenador para activarla. Después, las actualizaciones llegan por Wi-Fi.
+pt-BR = Atualize uma vez pelo instalador do Retronos em um computador para ativar. Depois, as atualizações chegam pelo Wi-Fi.
+fr = Mettez à jour une fois avec l'installateur Retronos sur un ordinateur pour l'activer. Ensuite, les mises à jour arrivent par Wi-Fi.
+de = Aktualisiere einmal mit dem Retronos an einem Computer, um es einzuschalten. Danach kommen Updates per WLAN.
+ja = パソコンで Retronos を使って一度アップデートすると有効になります。以降は Wi-Fi で更新できます。
+it = Aggiorna una volta con l'installer di Retronos su un computer per attivarlo. Poi gli aggiornamenti arrivano via Wi-Fi.
+vi = Hãy cập nhật một lần bằng Retronos trên máy tính để bật tính năng này. Sau đó, các bản cập nhật sẽ tải qua Wi-Fi.
 
 [update.use_installer]
 note = Where the bar goes: the ZyperOS Installer is the computer app that writes a card
-en = Use the ZyperOS Installer.
-zh-Hans = 请使用 ZyperOS 安装器。
-es = Usa el instalador de ZyperOS.
-pt-BR = Use o instalador do ZyperOS.
-fr = Utilisez l'installateur ZyperOS.
-de = Nutze den ZyperOS Installer.
-ja = ZyperOS Installer をお使いください。
-it = Usa l'installer di ZyperOS.
-vi = Hãy dùng ZyperOS Installer.
+en = Use the Retronos Installer.
+zh-Hans = 请使用 Retronos 安装器。
+es = Usa el instalador de Retronos.
+pt-BR = Use o instalador do Retronos.
+fr = Utilisez l'installateur Retronos.
+de = Nutze den Retronos-Installer.
+ja = Retronos インストーラーをお使いください。
+it = Usa l'installer di Retronos.
+vi = Hãy dùng trình cài đặt Retronos.
 
 [update.not_looked]
 note = The line under the version before it has ever looked for an update
@@ -196,15 +196,15 @@ vi = Kiểm tra lại
 
 [update.size_system]
 note = The line under the versions for a system update (the system and ZyperOS together): %s is its download size ("120 MB")
-en = System and ZyperOS · %s
-zh-Hans = 系统和 ZyperOS · %s
-es = Sistema y ZyperOS · %s
-pt-BR = Sistema e ZyperOS · %s
-fr = Système et ZyperOS · %s
-de = System und ZyperOS · %s
-ja = システムと ZyperOS · %s
-it = Sistema e ZyperOS · %s
-vi = Hệ thống và ZyperOS · %s
+en = System and Retronos · %s
+zh-Hans = 系统和 Retronos · %s
+es = Sistema y Retronos · %s
+pt-BR = Sistema e Retronos · %s
+fr = Système et Retronos · %s
+de = System und Retronos · %s
+ja = システムと Retronos · %s
+it = Sistema e Retronos · %s
+vi = Hệ thống và Retronos · %s
 
 [update.size_both]
 note = The line under the versions: what downloads, then the new version's whole size ("14 MB to download · 168 MB in all")
@@ -616,15 +616,15 @@ vi = Đã quay lại %s
 
 [update.went_back_itself]
 note = The problem, said in full: the first %s is the version that did not start, the second the one it went back to
-en = %s did not start twice, so ZyperOS went back to %s by itself.
-zh-Hans = %s 两次未能启动，ZyperOS 已自动回到 %s。
-es = %s no arrancó dos veces, así que ZyperOS volvió solo a %s.
-pt-BR = %s não iniciou duas vezes, então o ZyperOS voltou sozinho para %s.
-fr = %s n'a pas démarré deux fois, ZyperOS est donc revenu de lui-même à %s.
-de = %s ist zweimal nicht gestartet, daher ist ZyperOS von selbst zu %s zurückgekehrt.
-ja = %s が 2 回起動しなかったため、ZyperOS は自動で %s に戻りました。
-it = %s non si è avviato due volte, quindi ZyperOS è tornato da solo a %s.
-vi = %s không khởi động được hai lần, nên ZyperOS đã tự quay lại %s.
+en = %s did not start twice, so Retronos went back to %s by itself.
+zh-Hans = %s 两次未能启动，Retronos 已自动回到 %s。
+es = %s no arrancó dos veces, así que Retronos volvió solo a %s.
+pt-BR = %s não iniciou duas vezes, então o Retronos voltou sozinho para %s.
+fr = %s n'a pas démarré deux fois, Retronos est donc revenu de lui-même à %s.
+de = %s ist zweimal nicht gestartet, daher ist Retronos von selbst zu %s zurückgekehrt.
+ja = %s が 2 回起動しなかったため、Retronos は自動で %s に戻りました。
+it = %s non si è avviato due volte, quindi Retronos è tornato da solo a %s.
+vi = %s không khởi động được hai lần, nên Retronos đã tự quay lại %s.
 
 [update.back]
 note = The B button's label at the foot of the page
@@ -664,27 +664,27 @@ vi = Quá trình tải sẽ tự tiếp tục từ chỗ đã dừng khi có l�
 
 [update.news_available]
 note = Zyper's bubble on the shelf, or a notice over a game, the first time a look finds a new release: %s is its version. Sentence case, no full stop.
-en = ZyperOS %s is ready to download
-zh-Hans = ZyperOS %s 可以下载了
-es = ZyperOS %s está listo para descargar
-pt-BR = O ZyperOS %s está pronto para baixar
-fr = ZyperOS %s est prêt à télécharger
-de = ZyperOS %s kann geladen werden
-ja = ZyperOS %s をダウンロードできます
-it = ZyperOS %s è pronto da scaricare
-vi = ZyperOS %s đã sẵn sàng để tải về
+en = Retronos %s is ready to download
+zh-Hans = Retronos %s 可以下载了
+es = Retronos %s está listo para descargar
+pt-BR = O Retronos %s está pronto para baixar
+fr = Retronos %s est prêt à télécharger
+de = Retronos %s kann geladen werden
+ja = Retronos %s をダウンロードできます
+it = Retronos %s è pronto da scaricare
+vi = Retronos %s đã sẵn sàng để tải về
 
 [update.news_ready]
 note = Zyper's bubble on the shelf, or a notice over a game, when a download in the background is done and checked: %s is its version. Sentence case, no full stop.
-en = ZyperOS %s is ready to install
-zh-Hans = ZyperOS %s 可以安装了
-es = ZyperOS %s está listo para instalar
-pt-BR = O ZyperOS %s está pronto para instalar
-fr = ZyperOS %s est prêt à installer
-de = ZyperOS %s kann installiert werden
-ja = ZyperOS %s をインストールできます
-it = ZyperOS %s è pronto da installare
-vi = ZyperOS %s đã sẵn sàng để cài đặt
+en = Retronos %s is ready to install
+zh-Hans = Retronos %s 可以安装了
+es = Retronos %s está listo para instalar
+pt-BR = O Retronos %s está pronto para instalar
+fr = Retronos %s est prêt à installer
+de = Retronos %s kann installiert werden
+ja = Retronos %s をインストールできます
+it = Retronos %s è pronto da installare
+vi = Retronos %s đã sẵn sàng để cài đặt
 
 [update.news_where]
 note = The second line of Zyper's bubble (and of the notice over a game) under update.news_available or update.news_ready: where to go, the MENU row by its name there (sysmenu.update, the short form).

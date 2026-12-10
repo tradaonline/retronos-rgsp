@@ -28,15 +28,15 @@ vi = Âm lượng
 
 [music.builtin]
 note = Menu Music's row: whether ZyperOS's own tracks play along with yours. On or Off.
-en = ZyperOS Tracks
-zh-Hans = ZyperOS 曲目
-es = Pistas de ZyperOS
-pt-BR = Faixas do ZyperOS
-fr = Pistes ZyperOS
-de = ZyperOS-Titel
-ja = ZyperOS の曲
-it = Tracce di ZyperOS
-vi = Nhạc của ZyperOS
+en = Retronos Tracks
+zh-Hans = Retronos 曲目
+es = Pistas de Retronos
+pt-BR = Faixas do Retronos
+fr = Pistes Retronos
+de = Retronos-Titel
+ja = Retronos の曲
+it = Tracce di Retronos
+vi = Nhạc của Retronos
 
 [music.track]
 note = Menu Music's row: Shuffle, or one track over and over
@@ -112,21 +112,21 @@ vi = Chưa có bài nào
 
 [music.mine_and_builtin]
 note = A note under the rows: how many of the card's own tracks play (those in its Menu Music folder), then how many of ZyperOS's. Plural by the first number.
-en.one = %d of yours, %d ZyperOS
-en.other = %d of yours, %d ZyperOS
-zh-Hans = 你的 %d 首，ZyperOS %d 首
-es.one = %d tuya, %d de ZyperOS
-es.other = %d tuyas, %d de ZyperOS
-pt-BR.one = %d sua, %d do ZyperOS
-pt-BR.other = %d suas, %d do ZyperOS
-fr.one = %d des vôtres, %d de ZyperOS
-fr.other = %d des vôtres, %d de ZyperOS
-de.one = %d eigener, %d von ZyperOS
-de.other = %d eigene, %d von ZyperOS
-ja = 自分の曲 %d 曲、ZyperOS %d 曲
-it.one = %d tua, %d di ZyperOS
-it.other = %d tue, %d di ZyperOS
-vi = %d bài của bạn, %d của ZyperOS
+en.one = %d of yours, %d Retronos
+en.other = %d of yours, %d Retronos
+zh-Hans = 你的 %d 首，Retronos %d 首
+es.one = %d tuya, %d de Retronos
+es.other = %d tuyas, %d de Retronos
+pt-BR.one = %d sua, %d do Retronos
+pt-BR.other = %d suas, %d do Retronos
+fr.one = %d des vôtres, %d de Retronos
+fr.other = %d des vôtres, %d de Retronos
+de.one = %d eigener, %d von Retronos
+de.other = %d eigene, %d von Retronos
+ja = 自分の曲 %d 曲、Retronos %d 曲
+it.one = %d tua, %d di Retronos
+it.other = %d tue, %d di Retronos
+vi = %d bài của bạn, %d của Retronos
 
 [music.mine_count]
 note = A note under the rows: how many of the card's own tracks play, ZyperOS's left out

@@ -208,15 +208,15 @@ vi = Không đánh dấu: mục đang chọn phóng to và các mục khác lùi
 
 [look.zyper]
 note = A row of the Theme page: Zyper in the menus' corner, the song pop-up and the achievement notice, On or Off
-en = Zyper
-zh-Hans = Zyper
-es = Zyper
-pt-BR = Zyper
-fr = Zyper
-de = Zyper
-ja = Zyper
-it = Zyper
-vi = Zyper
+en = Mascot
+zh-Hans = 徽标
+es = Insignia
+pt-BR = Emblema
+fr = Emblème
+de = Symbol
+ja = マスコット
+it = Emblema
+vi = Biểu tượng
 
 [look.reset]
 note = The Theme page's last row: the accent, tones, folders' color, corners, Highlight and Zyper as ZyperOS ships them

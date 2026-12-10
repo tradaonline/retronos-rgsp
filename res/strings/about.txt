@@ -4,15 +4,15 @@
 
 [about.heading]
 note = The heading of About's first two pages.
-en = About ZyperOS
-zh-Hans = 关于 ZyperOS
-es = Acerca de ZyperOS
-pt-BR = Sobre o ZyperOS
-fr = À propos de ZyperOS
-de = Über ZyperOS
-ja = ZyperOS について
-it = Informazioni su ZyperOS
-vi = Giới thiệu ZyperOS
+en = About Retronos
+zh-Hans = 关于 Retronos
+es = Acerca de Retronos
+pt-BR = Sobre o Retronos
+fr = À propos de Retronos
+de = Über Retronos
+ja = Retronos について
+it = Informazioni su Retronos
+vi = Giới thiệu Retronos
 
 [about.version]
 note = About, page 1: a row label; its value is "1.0.0".
@@ -220,27 +220,27 @@ vi = Mức pin thiết kế
 
 [about.the_name]
 note = The heading of About's third page: the story of the name, about.story.
-en = The name
-zh-Hans = 名字的由来
-es = El nombre
-pt-BR = O nome
-fr = Le nom
-de = Der Name
-ja = 名前の由来
-it = Il nome
-vi = Tên gọi
+en = About the project
+zh-Hans = 关于项目
+es = Sobre el proyecto
+pt-BR = Sobre o projeto
+fr = À propos du projet
+de = Über das Projekt
+ja = プロジェクトについて
+it = Sul progetto
+vi = Về dự án
 
 [about.story]
 note = About, page 3, beside a photo of Zyper: my words about my dog Zyper, who died, after whom ZyperOS is named. Warm and plain; review: my own words, pt-BR above all. "zippy" and "hyper" are the two English words in the name: keep them in English and say what they mean. Signed "Tarik".
-en = ZyperOS is named after Zyper, my dog, who passed away. He was quick, light on his feet and full of energy, and that is what this system tries to be.\n\nThe name is also two words in one: zippy and hyper. Games start the moment you press A, and the menus never make you wait.\n\nTarik
-zh-Hans = ZyperOS 以我已经离开的狗狗 Zyper 命名。它敏捷、轻快、精力十足，这正是这个系统想成为的样子。\n\n这个名字也是两个英文单词的合体：zippy（敏捷）和 hyper（活力十足）。按下 A，游戏立刻开始；菜单也从不让你等待。\n\nTarik
-es = ZyperOS lleva el nombre de Zyper, mi perro, que ya no está. Era rápido, ágil y lleno de energía, y eso es lo que este sistema intenta ser.\n\nEl nombre también une dos palabras en inglés: zippy (veloz) y hyper (enérgico). Los juegos empiezan en cuanto pulsas A, y los menús nunca te hacen esperar.\n\nTarik
-pt-BR = O ZyperOS leva o nome do Zyper, meu cachorro, que já se foi. Ele era rápido, leve e cheio de energia, e é isso que este sistema tenta ser.\n\nO nome também junta duas palavras em inglês: zippy (ágil) e hyper (elétrico). Os jogos começam no instante em que você aperta A, e os menus nunca fazem você esperar.\n\nTarik
-fr = ZyperOS porte le nom de Zyper, mon chien, qui nous a quittés. Il était vif, léger et plein d'énergie, et c'est ce que ce système essaie d'être.\n\nLe nom réunit aussi deux mots anglais\u00a0: zippy (rapide) et hyper. Les jeux démarrent dès que vous appuyez sur A, et les menus ne vous font jamais attendre.\n\nTarik
-de = ZyperOS ist nach Zyper benannt, meinem Hund, der nicht mehr bei uns ist. Er war schnell, leichtfüßig und voller Energie, und genau das möchte dieses System sein.\n\nIm Namen stecken außerdem zwei englische Wörter: zippy (flink) und hyper (aufgedreht). Spiele starten, sobald du A drückst, und die Menüs lassen dich nie warten.\n\nTarik
-ja = ZyperOS の名前は、亡くなった私の愛犬 Zyper からとりました。すばしっこくて身軽で、元気いっぱいの子でした。このシステムが目指しているのも、そんな姿です。\n\nこの名前は、zippy（きびきびした）と hyper（元気いっぱい）という 2 つの英単語を合わせたものでもあります。A を押した瞬間にゲームが始まり、メニューで待たされることもありません。\n\nTarik
-it = ZyperOS prende il nome da Zyper, il mio cane, che non c'è più. Era veloce, agile e pieno di energia, ed è proprio ciò che questo sistema cerca di essere.\n\nIl nome unisce anche due parole inglesi: zippy (scattante) e hyper (pieno di energia). I giochi partono appena premi A, e i menu non ti fanno mai aspettare.\n\nTarik
-vi = ZyperOS được đặt theo tên Zyper, chú chó của tôi đã qua đời. Nó rất nhanh nhẹn, bước đi nhẹ nhàng và luôn tràn đầy năng lượng — đó cũng là điều hệ điều hành này hướng tới.\n\nCái tên này còn ghép từ hai chữ tiếng Anh: zippy (nhanh thoăn thoắt) và hyper (cực kỳ sung sức). Game mở ngay khoảnh khắc bạn nhấn A, và menu không bao giờ để bạn phải chờ.\n\nTarik
+en = Retronos is an open-source firmware for the TrimUI Smart Pro S (TG5050), based on ZyperOS by Tarik Caramanico.\n\nIt pairs fast cold boot, smart power & fan profiles, native Wi-Fi OTA updates and full Vietnamese support with a clean 60 fps retro launcher.
+zh-Hans = Retronos 是基于 Tarik Caramanico 开发的 ZyperOS 打造的 TrimUI Smart Pro S (TG5050) 开源固件。\n\n它将快速启动、智能功耗与风扇策略、原生 Wi-Fi OTA 更新以及完整本地化融入简洁的 60 帧复古启动器中。
+es = Retronos es un firmware libre para TrimUI Smart Pro S (TG5050), basado en ZyperOS de Tarik Caramanico.\n\nCombina arranque rápido, perfiles inteligentes de energía y ventilador, actualizaciones OTA por Wi-Fi e interfaz fluida a 60 fps.
+pt-BR = Retronos é um firmware aberto para o TrimUI Smart Pro S (TG5050), baseado no ZyperOS de Tarik Caramanico.\n\nEle une inicialização rápida, perfis inteligentes de energia e ventoinha, atualizações OTA por Wi-Fi e interface fluida a 60 fps.
+fr = Retronos est un firmware libre pour la TrimUI Smart Pro S (TG5050), basé sur ZyperOS de Tarik Caramanico.\n\nIl associe démarrage rapide, profils intelligents d'énergie et de ventilation, mises à jour OTA en Wi-Fi et interface fluide à 60\u00a0ips.
+de = Retronos ist eine Open-Source-Firmware für den TrimUI Smart Pro S (TG5050), basierend auf ZyperOS von Tarik Caramanico.\n\nSie verbindet schnellen Kaltstart, clevere Energie- und Lüfterprofile sowie native WLAN-OTA-Updates mit einem flüssigen 60-fps-Launcher.
+ja = Retronos は Tarik Caramanico 氏の ZyperOS をベースにした TrimUI Smart Pro S (TG5050) 向けオープンソースファームウェアです。\n\n高速起動、電源・ファン制御、Wi-Fi OTA 更新、滑らかな 60 fps ランチャーを備えています。
+it = Retronos è un firmware open-source per TrimUI Smart Pro S (TG5050), basato su ZyperOS di Tarik Caramanico.\n\nUnisce avvio rapido, profili intelligenti per energia e ventola, aggiornamenti OTA via Wi-Fi e un launcher fluido a 60 fps.
+vi = Retronos là hệ điều hành mã nguồn mở cho TrimUI Smart Pro S (TG5050), phát triển dựa trên nền tảng ZyperOS của tác giả gốc Tarik Caramanico.\n\nDự án kết hợp tốc độ khởi động nhanh, tối ưu hiệu năng/tản nhiệt thông minh, cập nhật OTA qua Wi-Fi và Tiếng Việt đầy đủ trên giao diện 60 fps.
 
 [about.thanks]
 note = The heading of About's last page, which scrolls: the projects ZyperOS is built on, a row each, the name and what of theirs it runs; then the people who help with other handhelds.
@@ -436,60 +436,60 @@ vi = Cảm ơn bạn
 
 [about.support_thanks]
 note = About's fifth page, beside the Discord's QR code: my thank-you, warm and plain, one sentence, no colon.
-en = Thank you for playing, testing and sharing ZyperOS.
-zh-Hans = 谢谢你游玩、测试和分享 ZyperOS。
-es = Gracias por jugar, probar y compartir ZyperOS.
-pt-BR = Obrigado por jogar, testar e compartilhar o ZyperOS.
-fr = Merci de jouer à ZyperOS, de le tester et de le partager.
-de = Danke, dass du ZyperOS spielst, testest und weitererzählst.
-ja = ZyperOS を遊んで、試して、広めてくれてありがとうございます。
-it = Grazie per giocare, provare e condividere ZyperOS.
-vi = Cảm ơn bạn đã chơi, thử nghiệm và chia sẻ ZyperOS.
+en = Thank you for playing, testing and sharing Retronos.
+zh-Hans = 谢谢你游玩、测试和分享 Retronos。
+es = Gracias por jugar, probar y compartir Retronos.
+pt-BR = Obrigado por jogar, testar e compartilhar o Retronos.
+fr = Merci de jouer à Retronos, de le tester et de le partager.
+de = Danke, dass du Retronos spielst, testest und weitererzählst.
+ja = Retronos を遊んで、試して、広めてくれてありがとうございます。
+it = Grazie per giocare, provare e condividere Retronos.
+vi = Cảm ơn bạn đã chơi, thử nghiệm và chia sẻ Retronos.
 
 [about.support_discord]
 note = About's fifth page: the name of the Discord's QR code, over its address (discord.gg/Ust8sE22Tm, kept as it is). An invitation, short; Title Case in English.
-en = Join the Discord
-zh-Hans = 加入 Discord
-es = Únete al Discord
-pt-BR = Entre no Discord
-fr = Rejoindre le Discord
-de = Komm in den Discord
-ja = Discord に参加
-it = Unisciti al Discord
-vi = Tham gia Discord
+en = Source Code
+zh-Hans = 源代码
+es = Código fuente
+pt-BR = Código-fonte
+fr = Code source
+de = Quellcode
+ja = ソースコード
+it = Codice sorgente
+vi = Mã nguồn GitHub
 
 [about.support_tip_heading]
 note = The heading of About's sixth and last page: a tip to help me keep ZyperOS going, beside the tip page's QR code. Title Case in English.
-en = Support ZyperOS
-zh-Hans = 支持 ZyperOS
-es = Apoya ZyperOS
-pt-BR = Apoie o ZyperOS
-fr = Soutenir ZyperOS
-de = ZyperOS unterstützen
-ja = ZyperOS を応援
-it = Sostieni ZyperOS
-vi = Ủng hộ ZyperOS
+en = Issues & Releases
+zh-Hans = 问题反馈与发布
+es = Incidencias y versiones
+pt-BR = Problemas e versões
+fr = Problèmes et versions
+de = Fehler & Releases
+ja = 不具合報告・リリース
+it = Segnalazioni e rilasci
+vi = Báo lỗi & Cập nhật
 
 [about.support_tip_note]
 note = About's last page, beside the tip page's QR code (zyperos.com/tip). My own words, warm and plain, never pushy, no colon: a tip is optional, paid once, and unlocks no features, as the site says.
-en = If you'd like to help me keep it going, a one-time tip is welcome. It's optional and unlocks nothing.
-zh-Hans = 如果你想帮我把它继续做下去，欢迎一次性打赏。完全自愿，也不会解锁任何东西。
-es = Si quieres ayudarme a mantenerlo, una propina única es bienvenida. Es opcional y no desbloquea nada.
-pt-BR = Se quiser me ajudar a manter o projeto, uma contribuição única é bem-vinda. É opcional e não libera nada.
-fr = Si vous voulez m'aider à le faire vivre, un pourboire unique est le bienvenu. Il est facultatif et ne débloque rien.
-de = Wenn du mir helfen willst, dranzubleiben, freue ich mich über ein einmaliges Trinkgeld. Es ist freiwillig und schaltet nichts frei.
-ja = 続けていくのを応援してもらえるなら、1 回きりのチップも大歓迎です。任意で、何も解放されません。
-it = Se vuoi aiutarmi a portarlo avanti, una mancia una tantum è benvenuta. È facoltativa e non sblocca nulla.
-vi = Nếu bạn muốn góp sức giúp tôi duy trì dự án, một khoản ủng hộ nhỏ một lần luôn được trân trọng. Điều này hoàn toàn tự nguyện và không mở khóa tính năng nào.
+en = Found a bug on TrimUI Smart Pro S or want to view releases and source code? Scan to open the GitHub Issues page.
+zh-Hans = 在 TrimUI Smart Pro S 上遇到问题或想查看源码与更新？扫码前往 GitHub Issues 页面。
+es = ¿Encontraste un fallo en TrimUI Smart Pro S o quieres ver nuevas versiones? Escanea para abrir GitHub Issues.
+pt-BR = Encontrou um bug no TrimUI Smart Pro S ou quer ver novas versões? Escaneie para abrir o GitHub Issues.
+fr = Un bug sur TrimUI Smart Pro S ou envie de suivre les versions ? Scannez pour ouvrir la page GitHub Issues.
+de = Fehler auf dem TrimUI Smart Pro S gefunden oder Releases ansehen? Scannen für die GitHub-Issues-Seite.
+ja = TrimUI Smart Pro S での不具合報告やリリース確認はこちらの GitHub Issues ページからどうぞ。
+it = Hai trovato un bug su TrimUI Smart Pro S o cerchi i rilasci? Scansiona per aprire la pagina GitHub Issues.
+vi = Gặp lỗi trên TrimUI Smart Pro S hoặc muốn đóng góp/theo dõi bản phát hành? Quét mã để mở trang GitHub Issues.
 
 [about.support_tip]
 note = About's last page: the name of the tip page's QR code, over its address (zyperos.com/tip, kept as it is). Short; Title Case in English.
-en = Leave a Tip
-zh-Hans = 打赏一下
-es = Deja una propina
-pt-BR = Deixe uma contribuição
-fr = Laisser un pourboire
-de = Trinkgeld geben
-ja = チップを送る
-it = Lascia una mancia
-vi = Gửi ủng hộ
+en = GitHub Issues
+zh-Hans = GitHub Issues
+es = GitHub Issues
+pt-BR = GitHub Issues
+fr = GitHub Issues
+de = GitHub Issues
+ja = GitHub Issues
+it = GitHub Issues
+vi = GitHub Issues

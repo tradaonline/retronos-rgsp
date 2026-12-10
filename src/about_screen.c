@@ -160,10 +160,10 @@ static int handheld_rows(about_view *v, menu_row *out, int room_rows, const char
  * **text-soft** filled to the column, and at the tile's foot the code's name
  * in **meta** **text** over its address in **meta** **text-soft**, to type.
  * The panel is as tall on both pages: the taller of the two. */
-#define SUPPORT_DISCORD_QR   "https://discord.gg/Ust8sE22Tm"
-#define SUPPORT_DISCORD      "discord.gg/Ust8sE22Tm"
-#define SUPPORT_TIP_QR       "https://zyperos.com/tip/"
-#define SUPPORT_TIP          "zyperos.com/tip"
+#define SUPPORT_DISCORD_QR   "https://github.com/tradaonline/retronos"
+#define SUPPORT_DISCORD      "github.com/tradaonline/retronos"
+#define SUPPORT_TIP_QR       "https://github.com/tradaonline/retronos/issues"
+#define SUPPORT_TIP          "github.com/tradaonline/retronos/issues"
 #define SUPPORT_LINES        10
 #define SUPPORT_GAP          (4 * DS_GRID)   /* the tile to its column */
 #define SUPPORT_NAME_GAP     DS_SECTION      /* the words to the name, at least */
@@ -234,13 +234,9 @@ static void support_header(app *a, const SDL_Rect *r)
  * when About opens: neither changes while it is open */
 void about_pages(app *a, about_view *v)
 {
-	char path[CFG_STR * 2];
 	int i, n = 0, wrap = menu_std_width(a);
 
-	/* No photo (a host shot's card, say) is the story at the full width */
-	snprintf(path, sizeof path, "%s/zyper.png", P_ROOT);
-	if (!v->photo && (v->photo = IMG_LoadTexture(a->r, path)))
-		SDL_SetTextureBlendMode(v->photo, SDL_BLENDMODE_BLEND);
+	/* Story renders at full width without upstream mascot photo. */
 	if (v->photo) wrap -= ABOUT_PHOTO_W + ABOUT_PHOTO_GAP;
 	/* Laid out once, not twice: it holds still and is walked by hand */
 	v->nstory = syn_layout(T(S_ABOUT_STORY), wrap, v->story_lines, v->story, &v->story_loop);

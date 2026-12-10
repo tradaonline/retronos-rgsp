@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 145 40" fill="none">
+  <rect x="2" y="4" width="32" height="32" rx="7" fill="#232834" stroke="#4fb3a5" stroke-width="1.5"/>
+  <rect x="7" y="9" width="22" height="11" rx="2" fill="#13151b"/>
+  <rect x="9" y="12" width="18" height="2.5" rx="1" fill="#e06a50"/>
+  <rect x="9" y="15.5" width="12" height="2" rx="1" fill="#4fb3a5"/>
+  <rect x="8" y="26" width="7" height="2.5" rx="1" fill="#d9dfe8"/>
+  <rect x="10.25" y="23.75" width="2.5" height="7" rx="1" fill="#d9dfe8"/>
+  <circle cx="24" cy="26.5" r="1.8" fill="#e06a50"/>
+  <circle cx="27.5" cy="24.5" r="1.8" fill="#e8b85a"/>
+  <text x="42" y="25" fill="#f3f4f6" font-family="system-ui,-apple-system,sans-serif" font-size="16" font-weight="700" letter-spacing="0.06em">RETRONOS</text>
+</svg>

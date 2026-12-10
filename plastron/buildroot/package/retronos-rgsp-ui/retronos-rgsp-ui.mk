@@ -75,17 +75,17 @@ define RETRONOS_RGSP_UI_INSTALL_TARGET_CMDS
 	   $(@D)/res/fonts/zh-menu.otf $(@D)/res/fonts/zh-title.otf \
 	   $(@D)/res/fonts/ja-menu.otf $(@D)/res/fonts/ja-title.otf \
 	   $(@D)/res/fonts/hand.ttf "$$P/"; \
-	cp $(@D)/res/singles.png $(@D)/res/zyper.png $(@D)/res/ssl/cacert.pem "$$P/"; \
+	cp $(@D)/res/singles.png $(@D)/res/ssl/cacert.pem "$$P/"; \
 	for v in $(@D)/res/sounds/*/; do \
 		bn=$$(basename "$$v"); \
 		mkdir -p "$$P/res/sounds/$$bn"; \
 		cp "$$v"*.wav "$$P/res/sounds/$$bn/"; \
 	done; \
-	cp $(@D)/res/loading/zyper-*.png "$$P/res/loading/"; \
 	cp $(@D)/res/bgm/*.mp3 "$$P/res/bgm/"; \
 	cp $(@D)/res/tour/*.png "$$P/res/tour/"; \
 	cp $(@D)/res/shaderdemo/640x480/*.png "$$P/res/shaderdemo/720x480/"; \
-	cp -R $(@D)/res/web/* "$$P/res/web/"
+	cp -R $(@D)/res/web/* "$$P/res/web/" && \
+	rm -f "$$P/res/web/icon.svg" "$$P/res/web/mark"*.svg "$$P/res/web/zyper"*.svg
 endef
 
 $(eval $(generic-package))

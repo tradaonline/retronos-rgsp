@@ -552,15 +552,15 @@ vi = Đặt lại nút bấm của %s cho %s?
 
 [gamemenu.reset_buttons_all]
 note = Reset Buttons' question while Applies To says the system, wrapped to the confirm panel as Delete Game's is, over gamemenu.reset_buttons_yes and Cancel: %s is the system's name (PlayStation). Every game of it without buttons of its own goes back to ZyperOS's.
-en = Put back ZyperOS's buttons for every %s game?
-zh-Hans = 将所有 %s 游戏恢复为 ZyperOS 的按键？
-es = ¿Volver a los botones de ZyperOS en todos los juegos de %s?
-pt-BR = Voltar aos botões do ZyperOS em todos os jogos de %s?
-fr = Remettre les boutons de ZyperOS pour tous les jeux %s ?
-de = ZyperOS-Tasten für alle %s-Spiele wiederherstellen?
-ja = すべての %s ゲームのボタンを ZyperOS の設定に戻しますか？
-it = Ripristinare i pulsanti di ZyperOS in tutti i giochi %s?
-vi = Đặt lại nút bấm mặc định của ZyperOS cho mọi game %s?
+en = Put back Retronos's buttons for every %s game?
+zh-Hans = 将所有 %s 游戏恢复为 Retronos 的按键？
+es = ¿Volver a los botones de Retronos en todos los juegos de %s?
+pt-BR = Voltar aos botões do Retronos em todos os jogos de %s?
+fr = Remettre les boutons de Retronos pour tous les jeux %s ?
+de = Retronos-Tasten für alle %s-Spiele wiederherstellen?
+ja = すべての %s ゲームのボタンを Retronos の設定に戻しますか？
+it = Ripristinare i pulsanti di Retronos in tutti i giochi %s?
+vi = Đặt lại nút bấm mặc định của Retronos cho mọi game %s?
 
 [gamemenu.reset_buttons_yes]
 note = The yes answer to Reset Buttons' two questions, above Cancel: put the buttons back. Not gamemenu.reset, which starts the game over (a restart in Spanish, Portuguese, German and Italian).

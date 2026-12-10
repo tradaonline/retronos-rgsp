@@ -1846,27 +1846,27 @@ vi = Tải nhật ký
 
 [web.update.head]
 note = USB File Transfer only: the update, with this computer's internet
-en = Update ZyperOS
-zh-Hans = 更新 ZyperOS
-es = Actualizar ZyperOS
-pt-BR = Atualizar o ZyperOS
-fr = Mettre à jour ZyperOS
-de = ZyperOS aktualisieren
-ja = ZyperOS をアップデート
-it = Aggiorna ZyperOS
-vi = Cập nhật ZyperOS
+en = Update Retronos
+zh-Hans = 更新 Retronos
+es = Actualizar Retronos
+pt-BR = Atualizar o Retronos
+fr = Mettre à jour Retronos
+de = Retronos aktualisieren
+ja = Retronos をアップデート
+it = Aggiorna Retronos
+vi = Cập nhật Retronos
 
 [web.update.have]
 note = %s is a version ("1.0.0")
-en = You have ZyperOS %s.
-zh-Hans = 你的版本是 ZyperOS %s。
-es = Tienes ZyperOS %s.
-pt-BR = Você tem o ZyperOS %s.
-fr = Vous avez ZyperOS %s.
-de = Du hast ZyperOS %s.
-ja = お使いのバージョンは ZyperOS %s です。
-it = Hai ZyperOS %s.
-vi = Bạn đang dùng ZyperOS %s.
+en = You have Retronos %s.
+zh-Hans = 你的版本是 Retronos %s。
+es = Tienes Retronos %s.
+pt-BR = Você tem o Retronos %s.
+fr = Vous avez Retronos %s.
+de = Du hast Retronos %s.
+ja = お使いのバージョンは Retronos %s です。
+it = Hai Retronos %s.
+vi = Bạn đang dùng Retronos %s.
 
 [web.update.off]
 note = %s is the handheld's reason, a sentence or two
@@ -1881,15 +1881,15 @@ it = Gli aggiornamenti tramite computer sono disattivati su questa console. %s
 vi = Cập nhật qua máy tính đang tắt trên máy này. %s
 
 [web.update.installing]
-en = Installing ZyperOS %s on the handheld.
-zh-Hans = 正在掌机上安装 ZyperOS %s。
-es = Instalando ZyperOS %s en la consola.
-pt-BR = Instalando o ZyperOS %s no console.
-fr = Installation de ZyperOS %s sur la console.
-de = ZyperOS %s wird auf der Konsole installiert.
-ja = 本体に ZyperOS %s をインストール中です。
-it = Installazione di ZyperOS %s sulla console.
-vi = Đang cài đặt ZyperOS %s lên máy.
+en = Installing Retronos %s on the handheld.
+zh-Hans = 正在掌机上安装 Retronos %s。
+es = Instalando Retronos %s en la consola.
+pt-BR = Instalando o Retronos %s no console.
+fr = Installation de Retronos %s sur la console.
+de = Retronos %s wird auf der Konsole installiert.
+ja = 本体に Retronos %s をインストール中です。
+it = Installazione di Retronos %s sulla console.
+vi = Đang cài đặt Retronos %s lên máy.
 
 [web.update.work_starting]
 note = The update program's steps, beside its bar
@@ -1995,15 +1995,15 @@ vi = Giữ nguyên cáp cắm. Bạn có thể rời trang này, máy vẫn ti�
 
 [web.update.ready]
 note = An update is staged; %s is its version
-en = ZyperOS %s is ready.
-zh-Hans = ZyperOS %s 已准备就绪。
-es = ZyperOS %s está listo.
-pt-BR = O ZyperOS %s está pronto.
-fr = ZyperOS %s est prêt.
-de = ZyperOS %s ist bereit.
-ja = ZyperOS %s の準備ができました。
-it = ZyperOS %s è pronto.
-vi = ZyperOS %s đã sẵn sàng.
+en = Retronos %s is ready.
+zh-Hans = Retronos %s 已准备就绪。
+es = Retronos %s está listo.
+pt-BR = O Retronos %s está pronto.
+fr = Retronos %s est prêt.
+de = Retronos %s ist bereit.
+ja = Retronos %s の準備ができました。
+it = Retronos %s è pronto.
+vi = Retronos %s đã sẵn sàng.
 
 [web.update.restart_text]
 en = Restart the handheld to install it. It takes about 10 seconds.
@@ -2029,15 +2029,15 @@ it = Riavvia la console
 vi = Khởi động lại máy
 
 [web.update.sending]
-en = Sending ZyperOS %s to the handheld.
-zh-Hans = 正在把 ZyperOS %s 发送到掌机。
-es = Enviando ZyperOS %s a la consola.
-pt-BR = Enviando o ZyperOS %s para o console.
-fr = Envoi de ZyperOS %s vers la console.
-de = ZyperOS %s wird an die Konsole gesendet.
-ja = ZyperOS %s を本体に送信中です。
-it = Invio di ZyperOS %s alla console.
-vi = Đang gửi ZyperOS %s tới máy.
+en = Sending Retronos %s to the handheld.
+zh-Hans = 正在把 Retronos %s 发送到掌机。
+es = Enviando Retronos %s a la consola.
+pt-BR = Enviando o Retronos %s para o console.
+fr = Envoi de Retronos %s vers la console.
+de = Retronos %s wird an die Konsole gesendet.
+ja = Retronos %s を本体に送信中です。
+it = Invio di Retronos %s alla console.
+vi = Đang gửi Retronos %s tới máy.
 
 [web.update.next]
 en = Next, the handheld checks the signature and every file, then installs. Keep the cable in.
@@ -2075,26 +2075,26 @@ it = Questo aggiornamento richiede un'immagine di sistema più recente di quella
 vi = Bản cập nhật này cần bản hệ thống mới hơn bản trên máy. Hãy gửi kèm các tệp hệ thống.
 
 [web.update.needs_system_installer]
-en = This update needs a newer system image than the handheld has. Use the ZyperOS Installer.
-zh-Hans = 此更新需要比掌机上更新的系统镜像。请使用 ZyperOS Installer。
-es = Esta actualización necesita una imagen del sistema más nueva que la de la consola. Usa el ZyperOS Installer.
-pt-BR = Esta atualização precisa de uma imagem do sistema mais nova que a do console. Use o ZyperOS Installer.
-fr = Cette mise à jour nécessite une image système plus récente que celle de la console. Utilisez ZyperOS Installer.
-de = Dieses Update braucht ein neueres Systemimage als das der Konsole. Nutze den ZyperOS Installer.
-ja = このアップデートには、本体より新しいシステムイメージが必要です。ZyperOS Installer をお使いください。
-it = Questo aggiornamento richiede un'immagine di sistema più recente di quella della console. Usa ZyperOS Installer.
-vi = Bản cập nhật này cần bản hệ thống mới hơn bản trên máy. Hãy dùng ZyperOS Installer.
+en = This update needs a newer system image than the handheld has. Use the Retronos Installer.
+zh-Hans = 此更新需要比掌机上更新的系统镜像。请使用 Retronos 安装程序。
+es = Esta actualización necesita una imagen del sistema más nueva que la de la consola. Usa el Instalador de Retronos.
+pt-BR = Esta atualização precisa de uma imagem do sistema mais nova que a do console. Use o Instalador do Retronos.
+fr = Cette mise à jour nécessite une image système plus récente que celle de la console. Utilisez l'Installateur Retronos.
+de = Dieses Update braucht ein neueres Systemimage als das der Konsole. Nutze den Retronos-Installer.
+ja = このアップデートには、本体より新しいシステムイメージが必要です。Retronos インストーラーをお使いください。
+it = Questo aggiornamento richiede un'immagine di sistema più recente di quella della console. Usa l'Installer di Retronos.
+vi = Bản cập nhật này cần bản hệ thống mới hơn bản trên máy. Hãy dùng trình cài đặt Retronos.
 
 [web.update.too_big]
-en = The new system does not fit this card's system slots. Use the ZyperOS Installer.
-zh-Hans = 新系统放不进这张存储卡的系统分区。请使用 ZyperOS Installer。
-es = El nuevo sistema no cabe en las ranuras de sistema de esta tarjeta. Usa el ZyperOS Installer.
-pt-BR = O novo sistema não cabe nos slots de sistema deste cartão. Use o ZyperOS Installer.
-fr = Le nouveau système ne tient pas dans les emplacements système de cette carte. Utilisez ZyperOS Installer.
-de = Das neue System passt nicht in die Systemslots dieser Karte. Nutze den ZyperOS Installer.
-ja = 新しいシステムがこのカードのシステム領域に収まりません。ZyperOS Installer をお使いください。
-it = Il nuovo sistema non entra negli slot di sistema di questa scheda. Usa ZyperOS Installer.
-vi = Hệ thống mới không vừa với phân vùng hệ thống của thẻ này. Hãy dùng ZyperOS Installer.
+en = The new system does not fit this card's system slots. Use the Retronos Installer.
+zh-Hans = 新系统放不进这张存储卡的系统分区。请使用 Retronos 安装程序。
+es = El nuevo sistema no cabe en las ranuras de sistema de esta tarjeta. Usa el Instalador de Retronos.
+pt-BR = O novo sistema não cabe nos slots de sistema deste cartão. Use o Instalador do Retronos.
+fr = Le nouveau système ne tient pas dans les emplacements système de cette carte. Utilisez l'Installateur Retronos.
+de = Das neue System passt nicht in die Systemslots dieser Karte. Nutze den Retronos-Installer.
+ja = 新しいシステムがこのカードのシステム領域に収まりません。Retronos インストーラーをお使いください。
+it = Il nuovo sistema non entra negli slot di sistema di questa scheda. Usa l'Installer di Retronos.
+vi = Hệ thống mới không vừa với phân vùng hệ thống của thẻ này. Hãy dùng trình cài đặt Retronos.
 
 [web.update.battery]
 en = Charge the handheld to 25%% first.
@@ -2152,15 +2152,15 @@ it = Ricerca della versione più recente...
 vi = Đang tìm bản phát hành mới nhất...
 
 [web.update.no_release]
-en = ZyperOS has no release on GitHub yet.
-zh-Hans = ZyperOS 在 GitHub 上还没有发布版本。
-es = ZyperOS aún no tiene una versión en GitHub.
-pt-BR = O ZyperOS ainda não tem uma versão no GitHub.
-fr = ZyperOS n'a pas encore de version sur GitHub.
-de = ZyperOS hat noch keine Version auf GitHub.
-ja = ZyperOS はまだ GitHub でリリースされていません。
-it = ZyperOS non ha ancora una versione su GitHub.
-vi = ZyperOS chưa có bản phát hành nào trên GitHub.
+en = Retronos has no release on GitHub yet.
+zh-Hans = Retronos 在 GitHub 上还没有发布版本。
+es = Retronos aún no tiene una versión en GitHub.
+pt-BR = O Retronos ainda não tem uma versão no GitHub.
+fr = Retronos n'a pas encore de version sur GitHub.
+de = Retronos hat noch keine Version auf GitHub.
+ja = Retronos はまだ GitHub でリリースされていません。
+it = Retronos non ha ancora una versione su GitHub.
+vi = Retronos chưa có bản phát hành nào trên GitHub.
 
 [web.gh.answered_stop]
 note = Why the newest release could not be read: GitHub's HTTP status
@@ -2198,39 +2198,39 @@ it = La versione più recente, %s, non ha un aggiornamento per questa console.
 vi = Bản phát hành mới nhất (%s) chưa có bản cập nhật cho máy này.
 
 [web.update.newest]
-en = ZyperOS %s is the newest.
-zh-Hans = ZyperOS %s 已是最新版本。
-es = ZyperOS %s es la versión más reciente.
-pt-BR = O ZyperOS %s é a versão mais recente.
-fr = ZyperOS %s est la dernière version.
-de = ZyperOS %s ist die neueste Version.
-ja = ZyperOS %s が最新です。
-it = ZyperOS %s è la versione più recente.
-vi = ZyperOS %s là bản mới nhất.
+en = Retronos %s is the newest.
+zh-Hans = Retronos %s 已是最新版本。
+es = Retronos %s es la versión más reciente.
+pt-BR = O Retronos %s é a versão mais recente.
+fr = Retronos %s est la dernière version.
+de = Retronos %s ist die neueste Version.
+ja = Retronos %s が最新です。
+it = Retronos %s è la versione più recente.
+vi = Retronos %s là bản mới nhất.
 
 [web.update.out]
 note = The newest release's version, then the handheld's
-en = ZyperOS %s is out. You have %s.
-zh-Hans = ZyperOS %s 已发布。你的版本是 %s。
-es = Ya salió ZyperOS %s. Tienes %s.
-pt-BR = O ZyperOS %s saiu. Você tem o %s.
-fr = ZyperOS %s est disponible. Vous avez %s.
-de = ZyperOS %s ist da. Du hast %s.
-ja = ZyperOS %s が公開されました。お使いのバージョンは %s です。
-it = È uscito ZyperOS %s. Hai la %s.
-vi = Đã có ZyperOS %s. Bạn đang dùng %s.
+en = Retronos %s is out. You have %s.
+zh-Hans = Retronos %s 已发布。你的版本是 %s。
+es = Ya salió Retronos %s. Tienes %s.
+pt-BR = O Retronos %s saiu. Você tem o %s.
+fr = Retronos %s est disponible. Vous avez %s.
+de = Retronos %s ist da. Du hast %s.
+ja = Retronos %s が公開されました。お使いのバージョンは %s です。
+it = È uscito Retronos %s. Hai la %s.
+vi = Đã có Retronos %s. Bạn đang dùng %s.
 
 [web.update.out_system]
 note = The same when only the handheld's system image is older than the newest release (its ZyperOS folder has it already, on a card with two system slots): the newest release's version, then the system's
-en = ZyperOS %s is out. The handheld's system is %s.
-zh-Hans = ZyperOS %s 已发布。掌机的系统是 %s。
-es = Ya salió ZyperOS %s. El sistema de la consola es %s.
-pt-BR = O ZyperOS %s saiu. O sistema do console é o %s.
-fr = ZyperOS %s est disponible. Le système de la console est en version %s.
-de = ZyperOS %s ist da. Das System der Konsole hat Version %s.
-ja = ZyperOS %s が公開されました。本体のシステムは %s です。
-it = È uscito ZyperOS %s. Il sistema della console è alla %s.
-vi = Đã có ZyperOS %s. Hệ thống của máy đang là %s.
+en = Retronos %s is out. The handheld's system is %s.
+zh-Hans = Retronos %s 已发布。掌机的系统是 %s。
+es = Ya salió Retronos %s. El sistema de la consola es %s.
+pt-BR = O Retronos %s saiu. O sistema do console é o %s.
+fr = Retronos %s est disponible. Le système de la console est en version %s.
+de = Retronos %s ist da. Das System der Konsole hat Version %s.
+ja = Retronos %s が公開されました。本体のシステムは %s です。
+it = È uscito Retronos %s. Il sistema della console è alla %s.
+vi = Đã có Retronos %s. Hệ thống của máy đang là %s.
 
 [web.update.download_text]
 note = Step 1, over a link for each file (its name): how many files (always two or four) and their size
@@ -2508,15 +2508,15 @@ vi = Đã chuyển về vị trí cũ.
 
 [web.console.kept]
 note = A line on a console's own folder (GBA, NES... at the top of ROMs or Save States): in its row's menu, which has no Rename, Move or Delete, and as a toast when someone tries to drag or pick it
-en = Console folders stay where they are, so ZyperOS can find their games.
-zh-Hans = 主机文件夹会保留在原处，ZyperOS 才能找到其中的游戏。
-es = Las carpetas de consola se quedan donde están para que ZyperOS encuentre sus juegos.
-pt-BR = As pastas de console ficam onde estão para o ZyperOS achar os jogos.
-fr = Les dossiers des consoles restent en place pour que ZyperOS trouve leurs jeux.
-de = Konsolenordner bleiben, wo sie sind, damit ZyperOS ihre Spiele findet.
-ja = システムのフォルダは、ZyperOS がゲームを見つけられるようにそのまま残ります。
-it = Le cartelle delle console restano dove sono, così ZyperOS trova i loro giochi.
-vi = Thư mục hệ máy giữ nguyên vị trí để ZyperOS tìm được game.
+en = Console folders stay where they are, so Retronos can find their games.
+zh-Hans = 主机文件夹会保留在原处，Retronos 才能找到其中的游戏。
+es = Las carpetas de consola se quedan donde están para que Retronos encuentre sus juegos.
+pt-BR = As pastas de console ficam onde estão para o Retronos achar os jogos.
+fr = Les dossiers des consoles restent en place pour que Retronos trouve leurs jeux.
+de = Konsolenordner bleiben, wo sie sind, damit Retronos ihre Spiele findet.
+ja = システムのフォルダは、Retronos がゲームを見つけられるようにそのまま残ります。
+it = Le cartelle delle console restano dove sono, così Retronos trova i loro giochi.
+vi = Thư mục hệ máy giữ nguyên vị trí để Retronos tìm được game.
 
 [web.sel.count]
 note = The bar at the foot of the list while rows are picked: how many files and folders are picked (followed by their size when they are all files)

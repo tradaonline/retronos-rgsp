@@ -34,27 +34,27 @@ vi = %d / %d · %d đang chờ gửi
 
 [achtab.not_system]
 note = Where the list would be, for a game of a system whose games ZyperOS cannot identify for RetroAchievements (the Sega CD, the Saturn, ...). One or two sentences, balanced onto up to four lines.
-en = ZyperOS cannot yet identify this system's games for RetroAchievements.
-zh-Hans = ZyperOS 暂时无法为 RetroAchievements 识别此系统的游戏。
-es = ZyperOS aún no puede identificar los juegos de este sistema para RetroAchievements.
-pt-BR = O ZyperOS ainda não consegue identificar os jogos deste sistema para o RetroAchievements.
-fr = ZyperOS ne sait pas encore identifier les jeux de ce système pour RetroAchievements.
-de = ZyperOS kann die Spiele dieses Systems noch nicht für RetroAchievements erkennen.
-ja = ZyperOS はまだこのシステムのゲームを RetroAchievements 用に識別できません。
-it = ZyperOS non sa ancora riconoscere i giochi di questo sistema per RetroAchievements.
-vi = ZyperOS chưa thể nhận diện game của hệ máy này cho RetroAchievements.
+en = Retronos cannot yet identify this system's games for RetroAchievements.
+zh-Hans = Retronos 暂时无法为 RetroAchievements 识别此系统的游戏。
+es = Retronos aún no puede identificar los juegos de este sistema para RetroAchievements.
+pt-BR = O Retronos ainda não consegue identificar os jogos deste sistema para o RetroAchievements.
+fr = Retronos ne sait pas encore identifier les jeux de ce système pour RetroAchievements.
+de = Retronos kann die Spiele dieses Systems noch nicht für RetroAchievements erkennen.
+ja = Retronos はまだこのシステムのゲームを RetroAchievements 用に識別できません。
+it = Retronos non sa ancora riconoscere i giochi di questo sistema per RetroAchievements.
+vi = Retronos chưa thể nhận diện game của hệ máy này cho RetroAchievements.
 
 [achtab.not_file]
 note = The same, for a game in a kind of file ZyperOS cannot identify, on a system where another kind works (a PlayStation .ccd)
-en = ZyperOS cannot identify games in this kind of file for RetroAchievements. Another kind of file may work.
-zh-Hans = ZyperOS 无法为 RetroAchievements 识别这种文件中的游戏。换成其他文件类型也许可以。
-es = ZyperOS no puede identificar juegos en este tipo de archivo para RetroAchievements. Otro tipo de archivo puede funcionar.
-pt-BR = O ZyperOS não consegue identificar jogos neste tipo de arquivo para o RetroAchievements. Outro tipo de arquivo pode funcionar.
-fr = ZyperOS ne sait pas identifier les jeux dans ce type de fichier pour RetroAchievements. Un autre type de fichier peut marcher.
-de = ZyperOS kann Spiele in dieser Dateiart nicht für RetroAchievements erkennen. Eine andere Dateiart geht vielleicht.
-ja = ZyperOS はこの種類のファイルのゲームを RetroAchievements 用に識別できません。別の種類のファイルなら使えるかもしれません。
-it = ZyperOS non sa riconoscere i giochi in questo tipo di file per RetroAchievements. Un altro tipo di file potrebbe funzionare.
-vi = ZyperOS không nhận diện được game trong loại tệp này cho RetroAchievements. Loại tệp khác có thể dùng được.
+en = Retronos cannot identify games in this kind of file for RetroAchievements. Another kind of file may work.
+zh-Hans = Retronos 无法为 RetroAchievements 识别这种文件中的游戏。换成其他文件类型也许可以。
+es = Retronos no puede identificar juegos en este tipo de archivo para RetroAchievements. Otro tipo de archivo puede funcionar.
+pt-BR = O Retronos não consegue identificar jogos neste tipo de arquivo para o RetroAchievements. Outro tipo de arquivo pode funcionar.
+fr = Retronos ne sait pas identifier les jeux dans ce type de fichier pour RetroAchievements. Un autre type de fichier peut marcher.
+de = Retronos kann Spiele in dieser Dateiart nicht für RetroAchievements erkennen. Eine andere Dateiart geht vielleicht.
+ja = Retronos はこの種類のファイルのゲームを RetroAchievements 用に識別できません。別の種類のファイルなら使えるかもしれません。
+it = Retronos non sa riconoscere i giochi in questo tipo di file per RetroAchievements. Un altro tipo di file potrebbe funzionare.
+vi = Retronos không nhận diện được game trong loại tệp này cho RetroAchievements. Loại tệp khác có thể dùng được.
 
 [achtab.signed_out]
 note = Where the list would be, when nobody is signed in to RetroAchievements and the card has no set for the game. MENU is the button's name; Downloads is the MENU row (downloads.heading), Settings its last row (home.settings).

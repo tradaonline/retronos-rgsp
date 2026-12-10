@@ -151,15 +151,15 @@ vi = Đặt lại
 
 [hotkeys.reset_every]
 note = The question Reset Hotkeys asks on MENU > System > Hotkeys, or with Applies To on Every Game. Wrapped to the panel.
-en = Put back ZyperOS's hotkeys for every game?
-zh-Hans = 恢复所有游戏的 ZyperOS 默认快捷键？
-es = ¿Volver a los atajos de ZyperOS en todos los juegos?
-pt-BR = Voltar aos atalhos do ZyperOS em todos os jogos?
-fr = Remettre les raccourcis de ZyperOS pour tous les jeux ?
-de = Die Schnelltasten von ZyperOS für alle Spiele zurückholen?
-ja = すべてのゲームのホットキーを ZyperOS の初期設定に戻しますか？
-it = Ripristinare le scorciatoie di ZyperOS per tutti i giochi?
-vi = Khôi phục phím tắt mặc định của ZyperOS cho mọi game?
+en = Put back Retronos's hotkeys for every game?
+zh-Hans = 恢复所有游戏的 Retronos 默认快捷键？
+es = ¿Volver a los atajos de Retronos en todos los juegos?
+pt-BR = Voltar aos atalhos do Retronos em todos os jogos?
+fr = Remettre les raccourcis de Retronos pour tous les jeux ?
+de = Die Schnelltasten von Retronos für alle Spiele zurückholen?
+ja = すべてのゲームのホットキーを Retronos の初期設定に戻しますか？
+it = Ripristinare le scorciatoie di Retronos per tutti i giochi?
+vi = Khôi phục phím tắt mặc định của Retronos cho mọi game?
 
 [hotkeys.reset_system]
 note = The question Reset Hotkeys asks with Applies To on a system: %s is the system's name (PlayStation). Its games go back to the hotkeys of every game. Wrapped to the panel.

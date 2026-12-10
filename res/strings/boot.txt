@@ -5,27 +5,27 @@
 
 [boot.setup]
 note = Under the boot animation while a new card gets its ZyperOS, about a minute. One line, centered, at most 560 of the panel's 640 pixels.
-en = Setting up ZyperOS on this card
-zh-Hans = 正在为此存储卡设置 ZyperOS
-es = Preparando ZyperOS en esta tarjeta
-pt-BR = Preparando o ZyperOS neste cartão
-fr = Installation de ZyperOS sur cette carte
-de = ZyperOS wird auf dieser Karte eingerichtet
-ja = このカードに ZyperOS をセットアップ中
-it = Installazione di ZyperOS su questa scheda
-vi = Đang cài đặt ZyperOS lên thẻ nhớ
+en = Setting up Retronos on this card
+zh-Hans = 正在为此存储卡设置 Retronos
+es = Preparando Retronos en esta tarjeta
+pt-BR = Preparando o Retronos neste cartão
+fr = Installation de Retronos sur cette carte
+de = Retronos wird auf dieser Karte eingerichtet
+ja = このカードに Retronos をセットアップ中
+it = Installazione di Retronos su questa scheda
+vi = Đang cài đặt Retronos lên thẻ nhớ
 
 [boot.update]
 note = The same, after a system update, while the newer ZyperOS is copied onto the card
-en = Updating ZyperOS on this card
-zh-Hans = 正在更新此存储卡上的 ZyperOS
-es = Actualizando ZyperOS en esta tarjeta
-pt-BR = Atualizando o ZyperOS neste cartão
-fr = Mise à jour de ZyperOS sur cette carte
-de = ZyperOS wird auf dieser Karte aktualisiert
-ja = このカードの ZyperOS を更新中
-it = Aggiornamento di ZyperOS su questa scheda
-vi = Đang cập nhật ZyperOS trên thẻ nhớ
+en = Updating Retronos on this card
+zh-Hans = 正在更新此存储卡上的 Retronos
+es = Actualizando Retronos en esta tarjeta
+pt-BR = Atualizando o Retronos neste cartão
+fr = Mise à jour de Retronos sur cette carte
+de = Retronos wird auf dieser Karte aktualisiert
+ja = このカードの Retronos を更新中
+it = Aggiornamento di Retronos su questa scheda
+vi = Đang cập nhật Retronos trên thẻ nhớ
 
 # The TrimUI Brick's start when its closed files are missing from the card
 # (the PowerVR driver and the XR829 firmware, the player's own copy, which
@@ -47,15 +47,15 @@ vi = Thẻ nhớ thiếu tệp đồ họa và Wi-Fi của Brick
 
 [boot.closed_missing_do]
 note = Under the heading: what to do. POWER is the button. At most 900 of the Brick's 1024 pixels.
-en = Run the ZyperOS Installer's Update on a computer. POWER turns the Brick off.
-zh-Hans = 请在电脑上运行 ZyperOS 安装程序的“更新”。按 POWER 关闭 Brick。
-es = Ejecuta Actualizar del Instalador de ZyperOS en un ordenador. POWER apaga el Brick.
-pt-BR = Use Atualizar do Instalador do ZyperOS em um computador. POWER desliga o Brick.
-fr = Lancez la mise à jour de l'Installateur ZyperOS sur un ordinateur. POWER éteint le Brick.
-de = Führe das Update im ZyperOS-Installer an einem Computer aus. POWER schaltet den Brick aus.
-ja = パソコンで ZyperOS インストーラーの「アップデート」を実行してください。POWER で Brick の電源が切れます。
-it = Esegui Aggiorna dell'Installer di ZyperOS su un computer. POWER spegne il Brick.
-vi = Hãy chạy Update trong ZyperOS Installer trên máy tính. Nhấn POWER để tắt Brick.
+en = Run the Retronos Installer's Update on a computer. POWER turns the Brick off.
+zh-Hans = 请在电脑上运行 Retronos的“更新”。按 POWER 关闭 Brick。
+es = Ejecuta Actualizar del Retronos en un ordenador. POWER apaga el Brick.
+pt-BR = Use Atualizar do Retronos em um computador. POWER desliga o Brick.
+fr = Lancez la mise à jour de l'Retronos sur un ordinateur. POWER éteint le Brick.
+de = Führe das Update im Retronos an einem Computer aus. POWER schaltet den Brick aus.
+ja = パソコンで Retronosの「アップデート」を実行してください。POWER で Brick の電源が切れます。
+it = Esegui Aggiorna dell'Retronos su un computer. POWER spegne il Brick.
+vi = Hãy chạy Update trong Retronos trên máy tính. Nhấn POWER để tắt Brick.
 
 
 # The same on the TrimUI Smart Pro, whose start is the Brick's and needs the
@@ -75,15 +75,15 @@ vi = Thẻ nhớ thiếu tệp đồ họa và Wi-Fi của Smart Pro
 
 [boot.closed_missing_smartpro_do]
 note = Under the heading on the Smart Pro: what to do, as boot.closed_missing_do, with its name. POWER is the button.
-en = Run the ZyperOS Installer's Update on a computer. POWER turns the Smart Pro off.
-zh-Hans = 请在电脑上运行 ZyperOS 安装程序的“更新”。按 POWER 关闭 Smart Pro。
-es = Ejecuta Actualizar del Instalador de ZyperOS en un ordenador. POWER apaga el Smart Pro.
-pt-BR = Use Atualizar do Instalador do ZyperOS em um computador. POWER desliga o Smart Pro.
-fr = Lancez la mise à jour de l'Installateur ZyperOS sur un ordinateur. POWER éteint le Smart Pro.
-de = Führe das Update im ZyperOS-Installer an einem Computer aus. POWER schaltet den Smart Pro aus.
-ja = パソコンで ZyperOS インストーラーの「アップデート」を実行してください。POWER で Smart Pro の電源が切れます。
-it = Esegui Aggiorna dell'Installer di ZyperOS su un computer. POWER spegne lo Smart Pro.
-vi = Hãy chạy Update trong ZyperOS Installer trên máy tính. Nhấn POWER để tắt Smart Pro.
+en = Run the Retronos Installer's Update on a computer. POWER turns the Smart Pro off.
+zh-Hans = 请在电脑上运行 Retronos的“更新”。按 POWER 关闭 Smart Pro。
+es = Ejecuta Actualizar del Retronos en un ordenador. POWER apaga el Smart Pro.
+pt-BR = Use Atualizar do Retronos em um computador. POWER desliga o Smart Pro.
+fr = Lancez la mise à jour de l'Retronos sur un ordinateur. POWER éteint le Smart Pro.
+de = Führe das Update im Retronos an einem Computer aus. POWER schaltet den Smart Pro aus.
+ja = パソコンで Retronosの「アップデート」を実行してください。POWER で Smart Pro の電源が切れます。
+it = Esegui Aggiorna dell'Retronos su un computer. POWER spegne lo Smart Pro.
+vi = Hãy chạy Update trong Retronos trên máy tính. Nhấn POWER để tắt Smart Pro.
 
 # A start that is taking longer than it should (DESIGN.md 11.20, "Slower than
 # usual"): drawn into pictures by tools/genbootslow.py, one set a language and
@@ -154,15 +154,15 @@ vi = Đang chuyển sang phiên bản mới
 
 [boot.stage_launch]
 note = The same: ZyperOS itself is starting, the last step before the home.
-en = Starting ZyperOS
-zh-Hans = 正在启动 ZyperOS
-es = Iniciando ZyperOS
-pt-BR = Iniciando o ZyperOS
-fr = Démarrage de ZyperOS
-de = ZyperOS wird gestartet
-ja = ZyperOS を起動しています
-it = Avvio di ZyperOS
-vi = Đang khởi động ZyperOS
+en = Starting Retronos
+zh-Hans = 正在启动 Retronos
+es = Iniciando Retronos
+pt-BR = Iniciando o Retronos
+fr = Démarrage de Retronos
+de = Retronos wird gestartet
+ja = Retronos を起動しています
+it = Avvio di Retronos
+vi = Đang khởi động Retronos
 
 [boot.stuck]
 note = Under the step, from 20 s, and in place of the first start's line when its bar has not moved for a minute: what to do if the start never ends. POWER is the button. The tutorial's "Frozen screen? Hold POWER for 10 s." in other words. At most 896 units at meta size (37).
