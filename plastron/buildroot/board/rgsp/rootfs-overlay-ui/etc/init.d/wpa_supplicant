@@ -36,8 +36,14 @@ radio() {
 			sleep 0.2
 		fi
 		if [ -f /lib/modules/4.9.170/8821cs.ko ] && ! grep -q '^8821cs ' /proc/modules; then
-			insmod /lib/modules/4.9.170/8821cs.ko rtw_power_mgnt=0 rtw_ips_mode=0 2>/dev/null || \
-				insmod /lib/modules/4.9.170/8821cs.ko 2>/dev/null || true
+			# The driver's own power saving, as stock and BaseOS load it
+			# (BaseOS docs/05-runtime-power-network.md: rtw_power_mgnt=2,
+			# the default). The 0/0 here before came from the 8188eu USB
+			# dongle's (board/zyperos modprobe.d/rtl8188eu.conf), not from
+			# this chip: with it off the radio never dozes, about 250
+			# wakeups and 200 SDIO interrupts a second while joined
+			# (reference/live-2026-12-10/perf-baseline).
+			insmod /lib/modules/4.9.170/8821cs.ko 2>/dev/null || true
 		fi
 		for i in $(seq 1 50); do
 			[ -d "$NET/wlan0" ] && break
