@@ -21,7 +21,13 @@
 # two clients, each with a lease.
 #
 # CONNECTED: udhcpc when none runs, with the options the launcher used
-# (-S -t 5 -T 7, no -q: it stays and renews its lease), started by
+# (-S -t 5 -T 7, no -q: it stays and renews its lease) and -a: each offered
+# address is ARP-probed first (RFC 5227), and one that another host already
+# answers for is declined (DHCPDECLINE) and the next asked for. Without it a
+# lease the server handed out twice - a host with a static address inside
+# its pool, an RG SP's 2026-12-10 - was taken as it came, and the two hosts
+# took turns at the address, each connection to the handheld cut whenever
+# the other answered its ARP. Started by
 # start-stop-daemon, whose -b returns only once the client runs and its PID
 # file is written (busybox's: vfork), so wpa_cli's next event finds it. When
 # one runs, SIGUSR1: from the released state a drop leaves it in, busybox
@@ -99,7 +105,7 @@ CONNECTED | DISCONNECTED)
 			rm -f "$DHCP_PID"
 			trap '' USR1 USR2
 			start-stop-daemon -S -q -b -m -p "$DHCP_PID" -x /sbin/udhcpc -- \
-				-i "$IFACE" -S -t 5 -T 7 -f -p "$DHCP_PID" 9>&-
+				-i "$IFACE" -S -t 5 -T 7 -a -f -p "$DHCP_PID" 9>&-
 		}
 	fi
 	;;

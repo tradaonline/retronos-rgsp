@@ -145,7 +145,7 @@ ev CONNECTED
 c1=$(cat "$PIDF" 2> /dev/null)
 [ "$(starts)" -eq 1 ] && alive "$c1" && ok "a join: one client, its PID file written" ||
 	bad "a join: $(starts) started, PID file '$c1'"
-[ "$(cat "$T/started")" = "/sbin/udhcpc -i wlan0 -S -t 5 -T 7 -f -p $PIDF" ] &&
+[ "$(cat "$T/started")" = "/sbin/udhcpc -i wlan0 -S -t 5 -T 7 -a -f -p $PIDF" ] &&
 	ok "the client stays (no -q), in the foreground, with its own PID file" ||
 	bad "the client was started as: $(cat "$T/started")"
 [ "$(said "$c1 ready ignoring")" -eq 1 ] &&
