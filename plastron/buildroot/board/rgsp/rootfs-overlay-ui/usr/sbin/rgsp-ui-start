@@ -104,6 +104,11 @@ fi
 
 # Bring up loopback and SSH (dev builds) asynchronously so crng entropy does
 # not delay UI launch, persisting the ed25519 host key under USERDATA_PATH.
+# Keys only (-s), never a password: root's is empty. The keys dropbear reads
+# from ~/.ssh/authorized_keys (/root/.ssh -> /run/root-ssh, made by
+# post-build) are the image's (/etc/dropbear/authorized_keys, from plastron's
+# local/authorized_keys) and the card's Developer/*.pub, as Developer Mode
+# reads them (src/devmode.h).
 ifconfig lo 127.0.0.1 up 2>/dev/null || true
 DEV_SSH=0
 if [ -e /etc/init.d/S50dropbear ]; then
@@ -117,6 +122,15 @@ if [ "$DEV_SSH" = "1" ] && [ -x /usr/sbin/dropbear ]; then
 		mkdir -p /var/run /var/run/dropbear "$USERDATA_PATH/logs"
 		SSH_LOG=/tmp/dropbear.log
 		: > "$SSH_LOG"
+		AUTH_DIR=/run/root-ssh
+		mkdir -p "$AUTH_DIR" && chmod 700 "$AUTH_DIR"
+		(
+			umask 077
+			for k in /etc/dropbear/authorized_keys /mnt/SDCARD/Developer/*.pub; do
+				[ -f "$k" ] && tr -d '\r' < "$k" | grep -E '^(ssh-|ecdsa-|sk-)'
+			done > "$AUTH_DIR/authorized_keys"
+		)
+		echo "authorized keys: $(wc -l < "$AUTH_DIR/authorized_keys")" >>"$SSH_LOG"
 		KEY=/etc/dropbear/dropbear_ed25519_host_key
 		if [ ! -f "$KEY" ]; then
 			SAVED_KEY="$USERDATA_PATH/dropbear_ed25519_host_key"
@@ -132,9 +146,9 @@ if [ "$DEV_SSH" = "1" ] && [ -x /usr/sbin/dropbear ]; then
 		fi
 		cp "$SSH_LOG" "$USERDATA_PATH/logs/dropbear.log" 2>/dev/null || true
 		if [ -s "$KEY" ]; then
-			exec /usr/sbin/dropbear -F -E -B -r "$KEY" -p 0.0.0.0:22 >>"$SSH_LOG" 2>&1
+			exec /usr/sbin/dropbear -F -E -s -r "$KEY" -p 0.0.0.0:22 >>"$SSH_LOG" 2>&1
 		else
-			exec /usr/sbin/dropbear -F -E -R -B -p 0.0.0.0:22 >>"$SSH_LOG" 2>&1
+			exec /usr/sbin/dropbear -F -E -R -s -p 0.0.0.0:22 >>"$SSH_LOG" 2>&1
 		fi
 	) &
 fi
