@@ -165,9 +165,9 @@ void captive_ssid(char *out, size_t n, const char *mac)
 		}
 		if (k == 4 && mac[14] == ':') {
 			tail[4] = '\0';
-			snprintf(out, n, "ZyperOS-%s", tail);
+			snprintf(out, n, "Retronos-%s", tail);
 			return;
 		}
 	}
-	snprintf(out, n, "ZyperOS");
+	snprintf(out, n, "Retronos");
 }

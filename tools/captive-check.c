@@ -162,15 +162,15 @@ static void ssid(void)
 
 	puts("ssid");
 	captive_ssid(s, sizeof s, "50:3e:aa:12:7a:2b");
-	CHECK(!strcmp(s, "ZyperOS-7A2B"), "the adapter's last two bytes, in capitals");
+	CHECK(!strcmp(s, "Retronos-7A2B"), "the adapter's last two bytes, in capitals");
 	captive_ssid(s, sizeof s, "50:3e:aa:12:7a:2b\n");
-	CHECK(!strcmp(s, "ZyperOS-7A2B"), "as sysfs gives it, with its newline");
+	CHECK(!strcmp(s, "Retronos-7A2B"), "as sysfs gives it, with its newline");
 	captive_ssid(s, sizeof s, NULL);
-	CHECK(!strcmp(s, "ZyperOS"), "no address");
+	CHECK(!strcmp(s, "Retronos"), "no address");
 	captive_ssid(s, sizeof s, "50:3e:aa:12:7g:2b");
-	CHECK(!strcmp(s, "ZyperOS"), "not hex");
+	CHECK(!strcmp(s, "Retronos"), "not hex");
 	captive_ssid(s, sizeof s, "50:3e:aa:12:7a");
-	CHECK(!strcmp(s, "ZyperOS"), "too short");
+	CHECK(!strcmp(s, "Retronos"), "too short");
 }
 
 int main(void)

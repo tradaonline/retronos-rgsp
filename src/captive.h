@@ -58,9 +58,9 @@ bool captive_wifi_qr(char *out, size_t n, const char *ssid, const char *pass);
 #define CAPTIVE_PASS_RANDOM 8
 void captive_password(char *out, size_t n, const uint8_t *rnd);
 
-/* The network's name: "ZyperOS-" and the last two bytes of the adapter's
+/* The network's name: "Retronos-" and the last two bytes of the adapter's
  * address `mac` ("aa:bb:cc:dd:ee:ff") in capitals, so one handheld keeps one
- * name and a friend's differs. "ZyperOS" when the address cannot be read. */
+ * name and a friend's differs. "Retronos" when the address cannot be read. */
 void captive_ssid(char *out, size_t n, const char *mac);
 
 #endif
