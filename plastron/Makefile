@@ -202,6 +202,12 @@ rgsp-stage2:
 rgsp-ota:
 	sh ../tools/rgsp-wifi-push.sh "$(HOST)" out/rgsp-ui-rootfs.squashfs out/rgsp-boot.img
 
+# The RG SP's GitHub release files (tools/rgsp-release.sh) from the last
+# rgsp-stage2: the system, the boot image, a card image, SHA256SUMS and the
+# System Update manifests, in out/release. Uploading them is by hand.
+rgsp-release:
+	sh ../tools/rgsp-release.sh
+
 # ZyperOS on the R36S, a test card (ZyperOS's docs/devices/r36s.md): the
 # Pixel 2's system with the R36S's kernel, device trees, card and launcher
 # (FLAVOR=r36s, configs/r36s_defconfig), in output-r36s, out/r36s-sdcard.img.

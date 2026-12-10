@@ -53,6 +53,12 @@ define RETRONOS_RGSP_UI_BUILD_CMDS
 		$$(find $(@D)/src/p2d -maxdepth 1 -name '*.c' | sort) \
 		$(@D)/src/httpd.c $(@D)/src/captive.c \
 		-o $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/p2d -lz
+	$(TARGET_MAKE_ENV) $(TARGET_CC) -O2 -mcpu=cortex-a53 -Wall -Wextra -Werror \
+		-std=gnu11 -D_GNU_SOURCE -I$(STAGING_DIR)/usr/include \
+		-L$(STAGING_DIR)/usr/lib -Wl,-rpath-link,$(STAGING_DIR)/usr/lib \
+		$(@D)/tools/rgsp-update.c \
+		-o $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/zyperos-update \
+		-lcurl -lcrypto
 	$(TARGET_MAKE_ENV) $(MAKE) -C $(@D)/diatom PORT=rgsp CC="$(TARGET_CC) -mcpu=cortex-a53"
 endef
 
@@ -63,6 +69,7 @@ define RETRONOS_RGSP_UI_INSTALL_TARGET_CMDS
 	$(INSTALL) -m 0755 $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/zyperos.elf "$$P/zyperos.elf"; \
 	$(INSTALL) -m 0755 $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/mp4d "$$P/mp4d"; \
 	$(INSTALL) -m 0755 $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/p2d "$$P/p2d"; \
+	$(INSTALL) -m 0755 $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/zyperos-update "$$P/zyperos-update"; \
 	printf '%s\n' "$(RETRONOS_RGSP_VER)" > "$$P/VERSION"; \
 	mkdir -p "$(TARGET_DIR)/etc/zyperos"; \
 	printf 'version %s\nupdate %s\ndevice rgsp\nhas hostapd\n' "$(RETRONOS_RGSP_VER)" "$(RETRONOS_RGSP_VER)" > "$(TARGET_DIR)/etc/zyperos/system"; \
