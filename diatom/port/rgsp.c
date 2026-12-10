@@ -1786,10 +1786,15 @@ bool diatom_port_init(diatom_port_caps *out)
 	if (g_vinfo.transp.length > 0)
 		g_opaque = ((1u << g_vinfo.transp.length) - 1) << g_vinfo.transp.offset;
 
-	clear_pages();
-
-	g_vinfo.yoffset = 0;
-	if (g_pages < 2 || ioctl(g_fb_fd, FBIOPAN_DISPLAY, &g_vinfo) != 0) {
+	/* fb0 is the launcher's until a game presents: its Mali EGL surface is
+	 * these same pages, and this process starts again in the background
+	 * (the resident emulator, restarted on a language change). Pages
+	 * written black and the display panned here, behind the GPU's back, left
+	 * the launcher's screen black wherever its next frames did not change
+	 * (the GPU writes only the tiles that changed): the welcome screen as
+	 * light patches on black. The first present clears the pages itself
+	 * (its rect is new) and the flip thread pans, so nothing is done here. */
+	if (g_pages < 2) {
 		g_pan_broken = true;
 		diatom_port_log(DIATOM_LOG_WARN, "fb0 pan or pages unavailable; single-buffered");
 	} else if (pthread_create(&g_flip_thread, NULL, flip_worker, NULL) != 0) {
