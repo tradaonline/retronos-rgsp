@@ -1,0 +1,5 @@
+# FLAVOR=rgsp-ui (make rgsp-ui): Anbernic RG SP (H700 / Mali-G31 MP2)
+# Stage-2 Plastron UI + Diatom + libretro cores rootfs.
+DEFCONFIG=rgsp_ui_defconfig
+FRAGMENTS=
+OUTPUT=/work/output-rgsp-ui

@@ -95,6 +95,9 @@ typedef struct {
 	bool present_blocks;        /* does present() wait for vblank? */
 	bool gpu;                   /* can draw a core's GPU frames (diatom_port_gpu_begin) */
 	bool rumble;                /* has a motor diatom_port_rumble can run */
+	/* Codec has no dmix/hardware mixing: keep audio closed on PREMAP and
+	 * release it on game exit so the launcher and MP4 can open hw:0,0. */
+	bool audio_on_demand;
 	/* The panel's refresh rate from its mode, Hz; 0 where the port does not
 	 * know it. A core within 1% of it runs at it, one frame a refresh (the
 	 * frame loop's display lock, src/pace.h). */

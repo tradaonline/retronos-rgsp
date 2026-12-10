@@ -385,14 +385,20 @@ static void handle(const qcmd *q)
 		reopen(S.heard);
 		break;
 	case C_SINK: {
-		/* Tried for up to a second before falling back, because a headset
-		 * is handed over rather than shared. bluealsa 3.1 gives an A2DP PCM
-		 * to one client at a time - measured 2026-09-25, a second open fails
-		 * in hw_params - so MP4 can only have it once Diatom has let go,
-		 * and the launcher tells Diatom first but cannot see when it has.
-		 * `default` is dmix and always opens, so it is tried once. */
-		int tries = strcmp(q->dev, "default") ? 10 : 1, i;
+		/* Tried for up to a second before falling back, because a headset or an
+		 * unmixed codec is handed over rather than shared: MP4 can only have it
+		 * once Diatom and the launcher's mix have let go. */
+		int tries = (strcmp(q->dev, "default") || getenv("ZYPEROS_CODEC_UNMIXED")) ? 10 : 1, i;
 		struct timespec t0, t1;
+
+		if (!strcmp(q->dev, "none")) {
+			pcm_close();
+			snprintf(g_dev, sizeof g_dev, "none");
+			snprintf(S.sink, sizeof S.sink, "none");
+			S.ev_sink = 1;
+			wake();
+			break;
+		}
 
 		/* Already there: reported, and nothing reopened. The launcher resends
 		 * a headset that came back under the same name, and a reopen here
@@ -421,9 +427,14 @@ static void handle(const qcmd *q)
 		}
 		clock_gettime(CLOCK_MONOTONIC, &t1);
 		if (i == tries) {
-			say("%s; falling back to default", pcm_error());
-			snprintf(g_dev, sizeof g_dev, "default");
-			pcm_open(g_dev);
+			if (strcmp(g_dev, "default")) {
+				say("%s; falling back to default", pcm_error());
+				snprintf(g_dev, sizeof g_dev, "default");
+				pcm_open(g_dev);
+			} else {
+				say("%s", pcm_error());
+				snprintf(g_dev, sizeof g_dev, "none");
+			}
 		} else {
 			/* Logged every time: it happens only at a handover, and how long
 			 * the other side took to let go is the number worth having. */
@@ -456,7 +467,7 @@ static void *player(void *arg)
 
 	(void)arg;
 	eq_init(&eq, DEC_RATE);
-	if (!pcm_open(g_dev)) say("%s", pcm_error());
+	if (strcmp(g_dev, "none") && !pcm_open(g_dev)) say("%s", pcm_error());
 	pthread_mutex_lock(&S.mu);
 	while (!g_quit) {
 		int n;
@@ -970,6 +981,10 @@ int main(void)
 	fcntl(g_wake[1], F_SETFL, O_NONBLOCK);
 
 	S.speed = 1.0;
+	if (getenv("ZYPEROS_CODEC_UNMIXED")) {
+		snprintf(g_dev, sizeof g_dev, "none");
+		snprintf(S.sink, sizeof S.sink, "none");
+	}
 	if (!vid_init()) say("no video: sound only");
 	if (!snap_init()) say("no video snaps");
 	pthread_create(&th, NULL, player, NULL);

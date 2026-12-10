@@ -2530,9 +2530,10 @@ static bool state_plane_msg(const diatom_msg *m)
 	case DIATOM_MSG_PREMAP:
 		/* The launcher has drawn: the cores it names and the sound device,
 		 * which both waited so as not to compete with its start. Said again
-		 * when its home gains a system: the audio start is a no-op then. */
+		 * when its home gains a system: the audio start is a no-op then, and
+		 * omitted on unmixed codecs that hand hw:0,0 over per session. */
 		premap_ask(m->cores);
-		diatom_port_audio_start();
+		if (!g_caps.audio_on_demand) diatom_port_audio_start();
 		return true;
 	case DIATOM_MSG_SPEED:    speed_emit();      return true;
 	case DIATOM_MSG_DISPLAY:
@@ -2995,6 +2996,12 @@ static int run_session_inner(const diatom_session *sn)
 	diatom_port_planes(NULL, 0);
 	sty_reset(0, 0);
 	diatom_env_pointer(false, 0, 0);
+	if (g_caps.audio_on_demand) {
+		char actual[128];
+
+		diatom_port_audio_set("none", actual, sizeof actual);
+		audio_forget();
+	}
 
 	g_core = diatom_core_resident(sn->core);
 	if (!g_core) {
@@ -4345,6 +4352,12 @@ static int run_session_inner(const diatom_session *sn)
 	diatom_port_planes(NULL, 0);
 	sty_reset(0, 0);
 	diatom_env_pointer(false, 0, 0);
+	if (g_caps.audio_on_demand) {
+		char actual[128];
+
+		diatom_port_audio_set("none", actual, sizeof actual);
+		audio_forget();
+	}
 
 	/* The game ran and stopped, which is EXIT rather than ERROR whatever the
 	 * reason. The launcher may take the display back now.

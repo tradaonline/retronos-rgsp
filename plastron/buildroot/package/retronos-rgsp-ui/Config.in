@@ -1,0 +1,20 @@
+config BR2_PACKAGE_RETRONOS_RGSP_UI
+	bool "retronos-rgsp-ui"
+	depends on BR2_aarch64
+	depends on BR2_TOOLCHAIN_USES_GLIBC
+	select BR2_PACKAGE_SDL2
+	select BR2_PACKAGE_SDL2_OPENGLES
+	select BR2_PACKAGE_SDL2_IMAGE
+	select BR2_PACKAGE_LIBPNG
+	select BR2_PACKAGE_JPEG
+	select BR2_PACKAGE_SDL2_TTF
+	select BR2_PACKAGE_SQLITE
+	select BR2_PACKAGE_ZLIB
+	select BR2_PACKAGE_XZ
+	select BR2_PACKAGE_ALSA_LIB
+	select BR2_PACKAGE_MALI_RGSP
+	help
+	  Cross-compiles the Retronos/ZyperOS launcher UI (zyperos.elf),
+	  Diatom (PORT=rgsp), mp4d, and p2d for Anbernic RG SP (H700) and
+	  stages them with libretro cores and UI assets into
+	  /usr/share/retronos/ZyperOS.

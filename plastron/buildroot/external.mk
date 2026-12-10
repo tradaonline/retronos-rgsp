@@ -44,6 +44,12 @@ ifeq ($(BR2_PACKAGE_PVR_GE8300),y)
 SDL2_CONF_OPTS += --enable-video-pvrfb
 endif
 
+# The RG SP's SDL2 draws through ARM Mali fbdev EGL on the framebuffer, with
+# the video driver board/rgsp/patches/sdl2 adds (off unless asked for)
+ifeq ($(BR2_PACKAGE_MALI_RGSP),y)
+SDL2_CONF_OPTS += --enable-video-malifb
+endif
+
 # The squashfs root with the boot's files first, in the order it reads them,
 # packed together at the image's front so they come off the card in a few
 # large reads. Here, as Buildroot's squashfs options have no sort list (its
@@ -59,6 +65,8 @@ ifeq ($(BR2_PACKAGE_BRICK_ROOTSWITCH),y)
 ROOTFS_SQUASHFS_ARGS += -sort $(BR2_EXTERNAL_PX2_PATH)/board/brick/squashfs-sort.txt
 else ifeq ($(BR2_PACKAGE_RETRONOS_TG5050_UI),y)
 ROOTFS_SQUASHFS_ARGS += -sort $(BR2_EXTERNAL_PX2_PATH)/board/tg5050/squashfs-sort.txt
+else ifeq ($(BR2_PACKAGE_RETRONOS_RGSP_UI),y)
+ROOTFS_SQUASHFS_ARGS += -sort $(BR2_EXTERNAL_PX2_PATH)/board/rgsp/squashfs-sort.txt
 else ifeq ($(BR2_PACKAGE_USBROLE),y)
 PX2_BOOT_SORT = $(FS_DIR)/squashfs-boot-sort.txt
 define PX2_BOOT_SORT_MAKE

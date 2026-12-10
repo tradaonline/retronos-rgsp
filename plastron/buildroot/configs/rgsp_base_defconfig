@@ -1,0 +1,48 @@
+# Anbernic RG SP (Allwinner H700, 4x Cortex-A53, 1 GB LPDDR4, Mali-G31 MP2):
+# Stage-1 Plastron base rootfs for SD bring-up and live hardware audit.
+#
+# Built against Linux 4.9.337 headers to match the RG SP Vendor BSP kernel
+# (4.9.170): glibc refuses to start on a kernel older than the headers it was
+# compiled with. Keeps the vendor boot chain (boot0 + sunxi-package +
+# rgsp-boot.img) untouched for Stage-1 verification.
+
+# CPU and toolchain: aarch64 Cortex-A53 + glibc (matches Stock BSP 4.9.170)
+BR2_aarch64=y
+BR2_cortex_a53=y
+BR2_TOOLCHAIN_BUILDROOT_GLIBC=y
+BR2_TOOLCHAIN_BUILDROOT_CXX=y
+BR2_GCC_VERSION_15_X=y
+BR2_KERNEL_HEADERS_VERSION=y
+BR2_DEFAULT_KERNEL_VERSION="4.9.337"
+BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_4_9=y
+BR2_PACKAGE_HOST_LINUX_HEADERS_LICENSE_FILES="COPYING"
+
+# System: BusyBox init, devtmpfs, minimal bring-up console
+BR2_TARGET_GENERIC_HOSTNAME="retronos-rgsp"
+BR2_TARGET_GENERIC_ISSUE="Retronos RGSP Plastron Base (bring-up)"
+BR2_INIT_BUSYBOX=y
+BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_PX2_PATH)/board/brick/busybox.fragment"
+BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_DEVTMPFS=y
+# BR2_TARGET_GENERIC_GETTY is not set
+BR2_TARGET_TZ_INFO=y
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_PX2_PATH)/board/rgsp/rootfs-overlay"
+BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/rgsp/post-build.sh"
+
+# Bring-up diagnostics: input discovery, audio inspection, storage inspection, SSH
+BR2_PACKAGE_EVTEST=y
+BR2_PACKAGE_ALSA_LIB=y
+BR2_PACKAGE_ALSA_UTILS=y
+BR2_PACKAGE_ALSA_UTILS_AMIXER=y
+BR2_PACKAGE_ALSA_UTILS_APLAY=y
+BR2_PACKAGE_ALSA_UTILS_ALSACTL=y
+BR2_PACKAGE_UTIL_LINUX=y
+BR2_PACKAGE_UTIL_LINUX_BINARIES=y
+BR2_PACKAGE_UTIL_LINUX_PARTX=y
+BR2_PACKAGE_UTIL_LINUX_LSBLK=y
+BR2_PACKAGE_EXFATPROGS=y
+BR2_PACKAGE_DROPBEAR=y
+
+# Read-only SquashFS LZ4 rootfs (matches RGSP 4.9.170 CONFIG_SQUASHFS_LZ4=y)
+BR2_TARGET_ROOTFS_SQUASHFS=y
+BR2_TARGET_ROOTFS_SQUASHFS4_LZ4=y
+# BR2_TARGET_ROOTFS_TAR is not set

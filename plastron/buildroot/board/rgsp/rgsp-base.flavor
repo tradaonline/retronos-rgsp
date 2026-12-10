@@ -1,0 +1,6 @@
+# FLAVOR=rgsp-base (make rgsp-base): Anbernic RG SP (H700 / Mali-G31 MP2)
+# Stage-1 Plastron base rootfs bring-up (no DEVICE= yet until Stage-1
+# hardware audit passes on a real RG SP unit).
+DEFCONFIG=rgsp_base_defconfig
+FRAGMENTS=
+OUTPUT=/work/output-rgsp-base

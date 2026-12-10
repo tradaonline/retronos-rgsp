@@ -1,0 +1,91 @@
+################################################################################
+#
+# retronos-rgsp-ui: Retronos/ZyperOS launcher UI + Diatom + cores for RG SP
+#
+################################################################################
+
+RETRONOS_RGSP_UI_VERSION = local
+RETRONOS_RGSP_UI_SITE = /zyperos
+RETRONOS_RGSP_UI_SITE_METHOD = local
+RETRONOS_RGSP_UI_DEPENDENCIES = sdl2 sdl2_image sdl2_ttf sqlite alsa-lib zlib xz ffmpeg mali-rgsp
+RETRONOS_RGSP_UI_LICENSE = GPL-3.0-only
+RETRONOS_RGSP_UI_REDISTRIBUTE = NO
+RETRONOS_RGSP_UI_OVERRIDE_SRCDIR_RSYNC_EXCLUSIONS = \
+	--filter=:-_.gitignore --exclude=/.claude --exclude=/AUDIOBOOKS --exclude=/plastron
+
+RETRONOS_RGSP_UI_BUILD_DIR = build-rgsp-ui
+RETRONOS_RGSP_VER = $(shell tr -d '[:space:]' < $(@D)/config/rgsp-version 2>/dev/null || echo 1.0.0)
+
+define RETRONOS_RGSP_UI_BUILD_CMDS
+	mkdir -p $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)
+	printf '/* empty dev creds */\n#define SS_DEVID   ""\n#define SS_DEVPASS ""\n' \
+		> $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/ss_creds.h
+	printf '#include "device/profile.h"\nextern const device_profile device_profile_rgsp;\n' \
+		> $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/rgsp_decl.h
+	(cd $(@D) && python3 tools/i18n.py)
+	$(TARGET_MAKE_ENV) $(TARGET_CC) \
+		-DZYPEROS_VERSION='"$(RETRONOS_RGSP_VER)"' \
+		-DZYPEROS_PROFILE=device_profile_rgsp \
+		-DZYPEROS_DEVICE_ID='"rgsp"' \
+		-O2 -mcpu=cortex-a53 -Wall -Wextra -Wno-unused-parameter -std=gnu11 -D_GNU_SOURCE \
+		-I$(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR) -I$(@D)/src -I$(STAGING_DIR)/usr/include/SDL2 \
+		-include $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/rgsp_decl.h \
+		-L$(STAGING_DIR)/usr/lib -Wl,-rpath-link,$(STAGING_DIR)/usr/lib \
+		$(@D)/src/i18n_tables.c \
+		$$(find $(@D)/src -maxdepth 1 -name '*.c' ! -name 'i18n_tables.c' | sort) \
+		$$(find $(@D)/src/ds -maxdepth 1 -name '*.c' | sort) \
+		$(@D)/src/device/rgsp.c \
+		$(@D)/src/device/rgsp_profile.c \
+		$(@D)/src/device/pixel2_coreopts.c \
+		$(@D)/src/device/rgsp_coreopts.c \
+		$(@D)/src/device/td_model.c \
+		-o $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/zyperos.elf \
+		-lSDL2 -lSDL2_image -lSDL2_ttf -lsqlite3 -lz -llzma -lasound -lpthread -lm
+	$(TARGET_MAKE_ENV) $(TARGET_CC) -O2 -mcpu=cortex-a53 -Wall -Wextra -Wno-unused-parameter \
+		-std=gnu11 -D_GNU_SOURCE -I$(STAGING_DIR)/usr/include -I$(@D)/src \
+		-L$(STAGING_DIR)/usr/lib -Wl,-rpath-link,$(STAGING_DIR)/usr/lib \
+		$$(find $(@D)/src/mp4d -maxdepth 1 -name '*.c' | sort) \
+		-o $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/mp4d \
+		-lavformat -lavcodec -lavfilter -lswscale -lswresample -lavutil -lasound -lpthread -lm
+	$(TARGET_MAKE_ENV) $(TARGET_CC) -O2 -mcpu=cortex-a53 -Wall -Wextra -Wno-unused-parameter \
+		-std=gnu11 -D_GNU_SOURCE -I$(STAGING_DIR)/usr/include -I$(@D)/src \
+		-L$(STAGING_DIR)/usr/lib -Wl,-rpath-link,$(STAGING_DIR)/usr/lib \
+		$$(find $(@D)/src/p2d -maxdepth 1 -name '*.c' | sort) \
+		$(@D)/src/httpd.c $(@D)/src/captive.c \
+		-o $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/p2d -lz
+	$(TARGET_MAKE_ENV) $(MAKE) -C $(@D)/diatom PORT=rgsp CC="$(TARGET_CC) -mcpu=cortex-a53"
+endef
+
+define RETRONOS_RGSP_UI_INSTALL_TARGET_CMDS
+	P=$(TARGET_DIR)/usr/share/retronos/ZyperOS; \
+	mkdir -p "$$P/system-icons" "$$P/cores" "$$P/res/loading" "$$P/res/bgm" "$$P/res/tour" "$$P/res/shaderdemo/720x480" "$$P/res/web"; \
+	$(INSTALL) -m 0755 $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/zyperos.elf "$$P/zyperos.elf"; \
+	$(INSTALL) -m 0755 $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/mp4d "$$P/mp4d"; \
+	$(INSTALL) -m 0755 $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/p2d "$$P/p2d"; \
+	printf '%s\n' "$(RETRONOS_RGSP_VER)" > "$$P/VERSION"; \
+	mkdir -p "$(TARGET_DIR)/etc/zyperos"; \
+	printf 'version %s\nupdate %s\ndevice rgsp\nhas hostapd\n' "$(RETRONOS_RGSP_VER)" "$(RETRONOS_RGSP_VER)" > "$(TARGET_DIR)/etc/zyperos/system"; \
+	$(INSTALL) -m 0755 $(@D)/diatom/build/rgsp/diatom "$$P/diatom"; \
+	cp /zyperos-vendor/cores/*_libretro.so "$$P/cores/"; \
+	if [ -d /zyperos-vendor/ppsspp ]; then mkdir -p "$$P/ppsspp" && cp -R /zyperos-vendor/ppsspp/* "$$P/ppsspp/"; fi; \
+	cp $(@D)/config/systems.cfg "$$P/"; \
+	cp $(@D)/config/coreopts-show.cfg "$$P/coreopts-show.cfg"; \
+	cp $(@D)/res/system-icons/*.png "$$P/system-icons/"; \
+	cp $(@D)/res/fonts/menu.ttf $(@D)/res/fonts/title.ttf \
+	   $(@D)/res/fonts/zh-menu.otf $(@D)/res/fonts/zh-title.otf \
+	   $(@D)/res/fonts/ja-menu.otf $(@D)/res/fonts/ja-title.otf \
+	   $(@D)/res/fonts/hand.ttf "$$P/"; \
+	cp $(@D)/res/singles.png $(@D)/res/zyper.png $(@D)/res/ssl/cacert.pem "$$P/"; \
+	for v in $(@D)/res/sounds/*/; do \
+		bn=$$(basename "$$v"); \
+		mkdir -p "$$P/res/sounds/$$bn"; \
+		cp "$$v"*.wav "$$P/res/sounds/$$bn/"; \
+	done; \
+	cp $(@D)/res/loading/zyper-*.png "$$P/res/loading/"; \
+	cp $(@D)/res/bgm/*.mp3 "$$P/res/bgm/"; \
+	cp $(@D)/res/tour/*.png "$$P/res/tour/"; \
+	cp $(@D)/res/shaderdemo/640x480/*.png "$$P/res/shaderdemo/720x480/"; \
+	cp -R $(@D)/res/web/* "$$P/res/web/"
+endef
+
+$(eval $(generic-package))

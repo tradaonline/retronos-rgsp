@@ -351,6 +351,25 @@ static void headset_holder(void)
 		s = st(AOUT_SPEAKER, false, BT);
 		ck(aout_device_mixed(aout_device(&s)), "Speaker refuses the headset: mixed");
 	}
+
+	/* On a kernel without dmix (unmixed codec), "default" / "" is an
+	 * exclusive device shared only inside the launcher via pcm_share, while
+	 * "usb" remains mixed and "none" resolves to the codec for channels/eq. */
+	aout_set_codec_mixed(false);
+	ck(!aout_codec_mixed(), "unmixed codec mode clears mixed flag");
+	ck(!aout_device_mixed("") && !aout_device_mixed("default"),
+	   "unmixed codec default is exclusive");
+	ck(aout_device_mixed(AOUT_USB_DEVICE), "unmixed codec still keeps usb DAC mixed");
+	{
+		aout_state sw = st(AOUT_AUTO, true, NULL);
+		aout_state ss = st(AOUT_AUTO, false, NULL);
+
+		ck(aout_dest_of(&ss, AOUT_NONE_DEVICE) == AOUT_SPK,
+		   "parked 'none' device maps to speaker when no jack");
+		ck(aout_dest_of(&sw, AOUT_NONE_DEVICE) == AOUT_WIRED,
+		   "parked 'none' device maps to wired when jack plugged");
+	}
+	aout_set_codec_mixed(true);
 }
 
 int main(void)

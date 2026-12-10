@@ -70,7 +70,7 @@ const char *uisound_device(const aout_state *s, bool headset_ours)
 	switch (aout_resolve(s)) {
 	case AOUT_BT:  return headset_ours ? s->bt_sink : NULL;
 	case AOUT_USB: return AOUT_USB_DEVICE;
-	default:       return "default";
+	default:       return aout_codec_mixed() || headset_ours ? "default" : NULL;
 	}
 }
 

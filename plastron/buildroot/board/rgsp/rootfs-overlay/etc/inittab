@@ -1,0 +1,20 @@
+# Retronos RGSP Stage-1 bring-up inittab.
+# Minimal mounts + hardware audit (writes PLAST*.LOG to SD FAT1, captures
+# interactive button/lid evtest, and pulses work_led/backlight).
+
+::sysinit:/bin/sh -c 'mountpoint -q /dev || mount -t devtmpfs devtmpfs /dev'
+::sysinit:/bin/mount -t proc proc /proc
+::sysinit:/bin/mount -t sysfs sysfs /sys
+::sysinit:/bin/mkdir -p /dev/pts /dev/shm /run /tmp
+::sysinit:/bin/mount -a
+null::sysinit:/bin/ln -sf /proc/self/fd /dev/fd
+null::sysinit:/bin/ln -sf /proc/self/fd/0 /dev/stdin
+null::sysinit:/bin/ln -sf /proc/self/fd/1 /dev/stdout
+null::sysinit:/bin/ln -sf /proc/self/fd/2 /dev/stderr
+::sysinit:/bin/hostname -F /etc/hostname
+::sysinit:/usr/sbin/rgsp-bringup-audit
+
+# Interactive shell on the kernel console (UART 115200 8N1).
+::respawn:-/bin/sh
+
+::shutdown:/bin/umount -a -r

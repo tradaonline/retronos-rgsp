@@ -67,6 +67,7 @@ bool plat_has_bluetooth(void)        { return active->bluetooth; }
 bool plat_gpu_shaders(void)          { return active->gpu_shaders; }
 bool plat_gpu_frames(void)           { return active->gpu_frames; }
 bool plat_speaker_mono(void)         { return active->speaker_mono; }
+bool plat_codec_unmixed(void)        { return active->codec_unmixed; }
 int plat_boost_vol_cells(void)       { return active->boost_vol_cells; }
 bool plat_has_mute_switch(void)      { return active->mute_switch; }
 bool plat_has_fn_switch(void)        { return active->fn_switch; }

@@ -15,8 +15,10 @@
 #define EVC_KEY_HOMEPAGE       172
 #define EVC_BTN_SOUTH          0x130
 #define EVC_BTN_EAST           0x131
+#define EVC_BTN_C              0x132
 #define EVC_BTN_NORTH          0x133
 #define EVC_BTN_WEST           0x134
+#define EVC_BTN_Z              0x135
 #define EVC_BTN_TL             0x136
 #define EVC_BTN_TR             0x137
 #define EVC_BTN_TL2            0x138

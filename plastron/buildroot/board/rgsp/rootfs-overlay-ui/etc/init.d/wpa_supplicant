@@ -1,0 +1,102 @@
+#!/bin/sh
+# Wi-Fi on and off for Anbernic RG SP (Realtek RTL8821CS SDIO Wi-Fi):
+#   start   load module + wpa_supplicant + watcher + DHCP client
+#   radio   load module + bring wlan0 up without supplicant (for hostapd hotspot/P2/Link)
+#   stop    stop watcher + DHCP + supplicant and bring wlan0 down
+DATA=${USERDATA_PATH:-/mnt/SDCARD/.userdata/rgsp}
+CONF=$DATA/wifi/wpa_supplicant.conf
+LOG=$DATA/logs/wifi.log
+RUN=${WIFI_RUN:-/var/run}
+NET=${WIFI_NET:-/sys/class/net}
+PID=$RUN/wpa_supplicant.pid
+LOCK=$RUN/wpa_supplicant.lock
+WATCH=${WIFI_WATCH:-/usr/lib/zyperos/wifi-watch}
+WATCH_PID=$RUN/wifi-watch.pid
+DHCP=${WIFI_DHCP:-/usr/lib/zyperos/wifi-dhcp}
+
+watch_start() {
+	[ -x "$WATCH" ] || return 0
+	watch_stop
+	WIFI_LOG="$LOG" "$WATCH" < /dev/null > /dev/null 2>&1 8>&- &
+	echo $! > $WATCH_PID
+}
+
+watch_stop() {
+	p=$(cat $WATCH_PID 2> /dev/null)
+	[ -n "$p" ] && kill "$p" 2> /dev/null
+	rm -f $WATCH_PID
+}
+
+radio() {
+	if [ ! -d "$NET/wlan0" ]; then
+		wifi_rf=/sys/class/misc/sunxi-wlan/rf-ctrl
+		if [ -w "$wifi_rf/scan_device" ] && [ -r "$wifi_rf/power_state" ] \
+			&& read -r wifi_power < "$wifi_rf/power_state" && [ "$wifi_power" = 0 ]; then
+			printf '1\n' > "$wifi_rf/scan_device" 2>/dev/null || true
+			sleep 0.2
+		fi
+		if [ -f /lib/modules/4.9.170/8821cs.ko ] && ! grep -q '^8821cs ' /proc/modules; then
+			insmod /lib/modules/4.9.170/8821cs.ko rtw_power_mgnt=0 rtw_ips_mode=0 2>/dev/null || \
+				insmod /lib/modules/4.9.170/8821cs.ko 2>/dev/null || true
+		fi
+		for i in $(seq 1 50); do
+			[ -d "$NET/wlan0" ] && break
+			sleep 0.1
+		done
+	fi
+	ifconfig wlan0 up
+}
+
+supplicant_stop() {
+	p=$(cat $PID 2> /dev/null)
+	if [ -n "$p" ]; then
+		kill "$p" 2> /dev/null
+		for i in $(seq 1 20); do
+			[ -d "/proc/$p" ] || break
+			sleep 0.1
+		done
+		rm -f $PID
+	fi
+}
+
+start() {
+	radio || return 1
+	mkdir -p "${CONF%/*}"
+	[ -f "$CONF" ] ||
+		printf 'ctrl_interface=/var/run/wpa_supplicant\nupdate_config=1\n' > "$CONF"
+	if wpa_cli -i wlan0 ping > /dev/null 2>&1; then
+		[ -s $WATCH_PID ] && [ -d "/proc/$(cat $WATCH_PID)" ] || watch_start
+		return 0
+	fi
+	mkdir -p "${LOG%/*}"
+	size=0
+	[ -f "$LOG" ] && size=$(wc -c < "$LOG" | tr -d ' ')
+	[ "${size:-0}" -gt 262144 ] && mv -f "$LOG" "$LOG.1"
+	wpa_supplicant -B -W -i wlan0 -D nl80211 -c "$CONF" -P $PID -t -f "$LOG" 8>&- || return 1
+	watch_start
+	$DHCP wlan0 start > /dev/null 2>&1 8>&- || {
+		watch_stop
+		supplicant_stop
+		return 1
+	}
+}
+
+stop() {
+	watch_stop
+	$DHCP wlan0 stop
+	supplicant_stop
+	ifconfig wlan0 down 2> /dev/null
+}
+
+lock() {
+	exec 8> "$LOCK"
+	flock 8
+}
+
+case "$1" in
+	start) lock; start ;;
+	radio) lock; radio ;;
+	stop) lock; stop ;;
+	restart) lock; stop; start ;;
+	*) echo "usage: $0 start|radio|stop|restart" >&2; exit 1 ;;
+esac

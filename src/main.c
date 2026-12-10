@@ -2008,6 +2008,8 @@ static void mp4_setup(bool shot, bool route, const char *mode)
 	int k;
 
 	snprintf(bin, sizeof bin, "%s/mp4d", P_ROOT);
+	aout_set_codec_mixed(!plat_codec_unmixed());
+	if (plat_codec_unmixed()) setenv("ZYPEROS_CODEC_UNMIXED", "1", 1);
 	/* A shot starts no daemon: a cover it would ask for is drawn as missing
 	 * instead - see mp4_covers_settle. */
 	mp4c_init(shot ? "" : bin, P_CARD);
@@ -8562,6 +8564,7 @@ int main(int argc, char *argv[])
 		           uisound_setting_id(DS_VOICE_DEFAULT));
 		uisound_set(uisound_setting_parse(v));
 		snprintf(dir, sizeof dir, "%s/res/sounds", P_ROOT);
+		aout_set_codec_mixed(!plat_codec_unmixed());
 		if (!shot_path && !getenv("ZYPEROS_HEADLESS")) uisound_init(dir);
 	}
 	/* Menu music, the same way: settings now, the folder read on its own

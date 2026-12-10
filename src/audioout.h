@@ -82,9 +82,21 @@ typedef enum {
  * a game's launch until the shelf, its in-game menu included */
 aout_holder aout_headset_holder(bool mp4_heard, bool in_game);
 
+/* Sentinel device string telling Diatom and MP4 to close the output rather
+ * than keep the codec's unmixed "default" PCM open while another process owns
+ * it. */
+#define AOUT_NONE_DEVICE "none"
+
+/* Whether the codec's "default" PCM can be opened by multiple clients at once
+ * (dmix or hardware mixing; true by default). Clear at init on profiles whose
+ * codec is unmixed so the launcher shares "default" through pcm_share and
+ * hands it off exclusively to Diatom and MP4. */
+void aout_set_codec_mixed(bool mixed);
+bool aout_codec_mixed(void);
+
 /* Whether the system mixes a device for any number of programs at once: the
- * codec's default ("" or "default", a dmix) and the DAC's AOUT_USB_DEVICE.
- * Anything else is a headset's PCM, one program's at a time. */
+ * codec's default ("" or "default", when aout_codec_mixed() holds) and the
+ * DAC's AOUT_USB_DEVICE. Anything else is one program's at a time. */
 bool aout_device_mixed(const char *dev);
 
 /* For the menu: "Auto" / "Speaker", and what Auto currently resolves to:

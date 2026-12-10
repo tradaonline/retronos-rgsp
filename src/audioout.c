@@ -37,9 +37,15 @@ aout_holder aout_headset_holder(bool mp4_heard, bool in_game)
 	return in_game ? AOUT_HOLDS_DIATOM : AOUT_HOLDS_LAUNCHER;
 }
 
+static bool g_codec_mixed = true;
+
+void aout_set_codec_mixed(bool mixed) { g_codec_mixed = mixed; }
+bool aout_codec_mixed(void)           { return g_codec_mixed; }
+
 bool aout_device_mixed(const char *dev)
 {
-	return !dev || !dev[0] || !strcmp(dev, "default") || !strcmp(dev, AOUT_USB_DEVICE);
+	if (dev && !strcmp(dev, AOUT_USB_DEVICE)) return true;
+	return g_codec_mixed && (!dev || !dev[0] || !strcmp(dev, "default"));
 }
 
 const char *aout_policy_name(aout_policy p)
@@ -61,7 +67,8 @@ const char *aout_dest_label(aout_dest d)
 
 aout_dest aout_dest_of(const aout_state *s, const char *dev)
 {
-	if (!dev || !dev[0]) return s->wired ? AOUT_WIRED : AOUT_SPK;
+	if (!dev || !dev[0] || !strcmp(dev, AOUT_NONE_DEVICE))
+		return s->wired ? AOUT_WIRED : AOUT_SPK;
 	return strcmp(dev, AOUT_USB_DEVICE) ? AOUT_BT : AOUT_USB;
 }
 

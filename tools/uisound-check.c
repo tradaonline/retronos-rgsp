@@ -154,6 +154,21 @@ static void where(void)
 					ck(!d || aout_device_mixed(d) == (aout_resolve(&x) != AOUT_BT),
 					   "the launcher's own mix exactly for the headset");
 				}
+	aout_set_codec_mixed(false);
+	for (p = 0; p < AOUT_POLICY_COUNT; p++)
+		for (w = 0; w < 2; w++)
+			for (u = 0; u < 2; u++)
+				for (o = 0; o < 2; o++) {
+					aout_state x = st((aout_policy)p, w != 0, u != 0, BT);
+					const char *d = uisound_device(&x, o != 0);
+					bool usb = aout_resolve(&x) == AOUT_USB;
+
+					ck((d == NULL) == (!usb && !o),
+					   "unmixed codec: silent when game/MP4 owns non-USB output");
+					ck(!d || aout_device_mixed(d) == usb,
+					   "unmixed codec: launcher mix owns default when held");
+				}
+	aout_set_codec_mixed(true);
 
 	uisound_sides(AOUT_STEREO, AOUT_WIRED, &l, &r);
 	ck(l && r, "stereo: both sides");

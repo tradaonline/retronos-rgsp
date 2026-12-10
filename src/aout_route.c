@@ -223,15 +223,18 @@ aout_dest aout_actual(const aout_state *s)
 	char at[128];
 	const char *mp4 = mp4c_sink_now();
 
-	/* MP4 holding the headset is where the sound is, whatever Diatom says:
-	 * Diatom was moved off it to let MP4 have it. */
-	if (mp4c_heard() && mp4[0] && strcmp(mp4, "default"))
+	/* MP4 holding an exclusive output (Bluetooth or unmixed codec) is where
+	 * the sound is, whatever Diatom says: Diatom was moved off it. */
+	if (mp4c_heard() && mp4[0] && strcmp(mp4, "default") && strcmp(mp4, AOUT_NONE_DEVICE))
 		return strcmp(mp4, AOUT_USB_DEVICE) ? AOUT_BT : AOUT_USB;
 	/* ...and the launcher holding it, on its own screens: Diatom was moved
 	 * off it for the menu music and the interface sounds */
 	if (aout_resolve(s) == AOUT_BT && holder_now() == AOUT_HOLDS_LAUNCHER) return AOUT_BT;
 	if (!plat_resident_audio(at, sizeof at)) return aout_resolve(s);
-	if (at[0]) return strcmp(at, AOUT_USB_DEVICE) ? AOUT_BT : AOUT_USB;
+	if (at[0]) {
+		if (!strcmp(at, AOUT_NONE_DEVICE)) return aout_resolve(s);
+		return strcmp(at, AOUT_USB_DEVICE) ? AOUT_BT : AOUT_USB;
+	}
 	return s->wired ? AOUT_WIRED : AOUT_SPK;
 }
 
@@ -420,25 +423,31 @@ static void bt_volume_follow(const char *out, bool fresh)
  * where nothing else reads what Diatom says (plat_resident_audio_poll). A
  * launcher that never told it a headset, or no Diatom on the line, leaves it
  * on the default it started on. */
-static bool diatom_let_go(const char *out)
+static bool diatom_let_go(const char *held_dev)
 {
 	char at[128];
 
 	if (!g_aout_ever) return true;
 	if (!plat_resident_audio_poll()) return true;
-	if (!strcmp(g_aout_sent, out)) return false;
-	return plat_resident_audio(at, sizeof at) && strcmp(at, out);
+	if (!strcmp(g_aout_sent, held_dev)) return false;
+	return plat_resident_audio(at, sizeof at) && strcmp(at, held_dev);
 }
 
-/* Whether the launcher may play on the headset now: it holds it by the rule,
- * MP4 has answered that it let go, and Diatom has */
-static bool headset_ours(const aout_state *s)
+/* Whether the launcher may play on an exclusive output (Bluetooth headset, or
+ * an unmixed codec's "default"): it holds it by the rule, MP4 has answered
+ * that it let go, and Diatom has */
+static bool exclusive_ours(const aout_state *s)
 {
-	const char *out = aout_device(s);
+	bool bt = aout_resolve(s) == AOUT_BT;
+	const char *diatom_held, *mp4_held;
 
-	if (aout_resolve(s) != AOUT_BT || holder_now() != AOUT_HOLDS_LAUNCHER) return false;
-	if (!mp4c_sink_settled() || !strcmp(mp4c_sink_now(), out)) return false;
-	return diatom_let_go(out);
+	if (!bt && (aout_resolve(s) == AOUT_USB || aout_codec_mixed()))
+		return false;
+	if (holder_now() != AOUT_HOLDS_LAUNCHER) return false;
+	diatom_held = bt ? aout_device(s) : "";
+	mp4_held    = bt ? aout_device(s) : "default";
+	if (!mp4c_sink_settled() || !strcmp(mp4c_sink_now(), mp4_held)) return false;
+	return diatom_let_go(diatom_held);
 }
 
 /* The interface sounds go where the system's sound goes, on the sides
@@ -490,39 +499,48 @@ static void sound_clocks_follow(void)
 void ui_sounds_follow(void)
 {
 	aout_state s = aout_now();
-	bool ours = headset_ours(&s);
+	bool ours = exclusive_ours(&s);
 
 	ui_sounds_route(&s, ours);
 	/* The keys' level to the headset, and its own buttons back, on these
 	 * screens too while the launcher's sound is on it */
-	if (ours) bt_volume_follow(aout_device(&s), false);
+	if (ours && aout_resolve(&s) == AOUT_BT)
+		bt_volume_follow(aout_device(&s), false);
 	sound_clocks_follow();
 }
 
 void aout_apply(bool force)
 {
 	static char  link_seen[32];
-	aout_state  s    = aout_now();
-	const char *out  = aout_device(&s);
-	aout_holder who  = holder_now();
-	bool        mp4  = out[0] && who == AOUT_HOLDS_MP4;
+	aout_state  s         = aout_now();
+	const char *out       = aout_device(&s);
+	bool        bt        = aout_resolve(&s) == AOUT_BT;
+	bool        usb       = aout_resolve(&s) == AOUT_USB;
+	bool        mixed     = aout_codec_mixed();
+	bool        exclusive = !usb && (bt || !mixed);
+	aout_holder who       = holder_now();
+	bool        mp4       = exclusive && who == AOUT_HOLDS_MP4;
 	/* The launcher's by the rule; it plays there once the others let go */
-	bool        ours = out[0] && who == AOUT_HOLDS_LAUNCHER && aout_resolve(&s) == AOUT_BT;
-	const char *diatom_dev = out[0] && who == AOUT_HOLDS_DIATOM ? out : "";
+	bool        ours      = exclusive && who == AOUT_HOLDS_LAUNCHER;
+	const char *hold_diatom = bt ? out : "";
+	const char *hold_mp4    = bt ? out : "default";
+	const char *park_dev    = mixed ? "" : AOUT_NONE_DEVICE;
+	const char *diatom_dev  = exclusive ? (who == AOUT_HOLDS_DIATOM ? hold_diatom : park_dev) : "";
+	const char *mp4_dev     = mp4 ? hold_mp4 : park_dev;
 	/* A new connection under the same name - the headset dropped and came
 	 * back between two looks at it. Nothing else here can see that, and
 	 * whoever fell back to the speaker while it was gone would stay there:
 	 * seen 2026-09-25, a song in MP4. So the holder is told again, once.
 	 * Harmless when it never left: Diatom and MP4 both ignore a device they
 	 * are already on. */
-	bool        fresh = out[0] && g_bt_link[0] && strcmp(g_bt_link, link_seen);
+	bool        fresh = bt && out[0] && g_bt_link[0] && strcmp(g_bt_link, link_seen);
 
 	sound_clocks_follow();
 
 	/* A USB-C DAC is mixed (the system's "usb" device), so it is not handed
 	 * over: Diatom, MP4 and the launcher all have it at once, as all have
 	 * the codec, and the headset's volume has nothing to follow. */
-	if (aout_resolve(&s) == AOUT_USB) {
+	if (usb) {
 		ui_sounds_route(&s, false);
 		link_seen[0] = '\0';
 		aout_tell_diatom(&s, out, force, NULL);
@@ -532,29 +550,29 @@ void aout_apply(bool force)
 		bt_volume_follow("", false);
 		return;
 	}
-	/* The launcher first, when the headset is to be someone else's: what
-	 * plays is let finish, and nobody is told to open it until it is let
-	 * go. Nothing to wait for when the launcher does not have it open. */
-	if (out[0] && !ours) pcm_share_hand_over(AOUT_HAND_OVER_MS);
+	/* The launcher first, when an exclusive output is to be someone else's:
+	 * what plays is let finish, and nobody is told to open it until it is
+	 * let go. Nothing to wait for when the launcher does not have it open. */
+	if (exclusive && !ours) pcm_share_hand_over(AOUT_HAND_OVER_MS);
 	if (!mp4) {
-		mp4c_sink("");
-		if (out[0] && !mp4c_sink_settled()) {    /* MP4 is still letting go */
+		mp4c_sink(park_dev);
+		if (exclusive && !mp4c_sink_settled()) {    /* MP4 is still letting go */
 			ui_sounds_route(&s, false);
 			return;
 		}
 	}
 	if (fresh) {
 		fprintf(stderr, "audio: %s is a new connection (link %s)\n", out, g_bt_link);
-		if (mp4) mp4c_sink_again();
+		mp4c_sink_again();
 	}
-	snprintf(link_seen, sizeof link_seen, "%s", out[0] ? g_bt_link : "");
+	snprintf(link_seen, sizeof link_seen, "%s", bt ? g_bt_link : "");
 	aout_tell_diatom(&s, diatom_dev, force || (fresh && diatom_dev[0]),
-	                 mp4 ? "MP4" : ours ? "the launcher" : NULL);
-	if (mp4) mp4c_sink(out);
-	channels_tell(&s, diatom_dev, mp4 ? out : "");
-	eq_tell(&s, diatom_dev, mp4 ? out : "");
-	bt_volume_follow(out, fresh);
-	ui_sounds_route(&s, ours && diatom_let_go(out));
+	                 bt && mp4 ? "MP4" : bt && ours ? "the launcher" : NULL);
+	if (mp4) mp4c_sink(hold_mp4);
+	channels_tell(&s, diatom_dev, mp4_dev);
+	eq_tell(&s, diatom_dev, mp4_dev);
+	bt_volume_follow(bt ? out : "", fresh);
+	ui_sounds_route(&s, ours && diatom_let_go(hold_diatom));
 }
 
 /* The hook mp4c calls just before a PLAY or RESUME, so the track starts on
@@ -604,7 +622,8 @@ static bool aout_fell_back(void)
 {
 	char at[128];
 
-	if (!g_aout_ever || !g_aout_sent[0]) return false;
+	if (!g_aout_ever || !g_aout_sent[0] || !strcmp(g_aout_sent, AOUT_NONE_DEVICE))
+		return false;
 	if (!plat_resident_audio(at, sizeof at)) return false;
 	return at[0] == '\0';
 }
@@ -628,7 +647,7 @@ void aout_before_launch(void)
 	 * it, with its channels and its equalizer there, before the RUN */
 	g_aout_game = true;
 	aout_apply(false);
-	if (!g_aout_ever || !g_aout_sent[0]) return;
+	if (!g_aout_ever || !g_aout_sent[0] || !strcmp(g_aout_sent, AOUT_NONE_DEVICE)) return;
 	if (aout_fell_back())
 		fprintf(stderr, "audio: trying %s again before the launch\n", g_aout_sent);
 	aout_send(g_aout_sent);

@@ -1,0 +1,28 @@
+# Retronos RG SP SquashFS boot-order sort list.
+# Packs critical early-boot binaries, Mali-G31 driver, SDL2, launcher, and fonts
+# at the front of the LZ4 SquashFS image for fast sequential SD reads.
+bin/busybox 32767
+lib/ld-linux-aarch64.so.1 32766
+lib/libc.so.6 32765
+lib/libm.so.6 32764
+lib/libpthread.so.0 32763
+etc/inittab 32762
+etc/fstab 32761
+etc/hostname 32760
+usr/sbin/rgsp-ui-start 32759
+lib/modules/4.9.170/mali_kbase.ko 32758
+usr/lib/libmali.so.0.20.0 32757
+usr/lib/libEGL.so.1.4.0 32756
+usr/lib/libGLESv2.so.2.1.0 32755
+usr/lib/libSDL2-2.0.so.0 32754
+usr/lib/libSDL2_image-2.0.so.0 32753
+usr/lib/libSDL2_ttf-2.0.so.0 32752
+usr/lib/libsqlite3.so.0 32751
+usr/lib/libasound.so.2 32750
+usr/share/retronos/ZyperOS/zyperos.elf 32749
+usr/share/retronos/ZyperOS/diatom 32748
+usr/share/retronos/ZyperOS/systems.cfg 32747
+usr/share/retronos/ZyperOS/menu.ttf 32746
+usr/share/retronos/ZyperOS/title.ttf 32745
+usr/share/retronos/ZyperOS/zyper.png 32744
+usr/share/retronos/ZyperOS/singles.png 32743

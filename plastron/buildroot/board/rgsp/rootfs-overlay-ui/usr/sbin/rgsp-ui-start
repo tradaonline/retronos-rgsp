@@ -1,0 +1,264 @@
+#!/bin/sh
+# Retronos Anbernic RG SP Stage-2 UI launcher startup.
+# Critical path:
+#   1. Ensure /dev/input mtime > 0 for SDL2 evdev scan, boost CPU clocks for fast boot
+#   2. Load mali_kbase.ko (Mali-G31 MP2 fbdev/EGL)
+#   3. Auto-expand last partition (p6 Roms) to fill the SD card on first boot,
+#      then mount verified removable SD FAT32 (p6, or legacy p1) at /mnt/SDCARD
+#   4. Bind-mount /usr/share/retronos/ZyperOS -> /mnt/SDCARD/ZyperOS
+#   5. Initialize audiocodec mixer, start SSH (dev), Diatom + zyperos.elf
+
+# Avoid SDL2 evdev skipping /dev/input when kernel RTC starts at epoch 0
+touch -c -d @1 /dev/input 2>/dev/null || true
+
+# Boot at full CPU clocks for fast launch; settled to schedutil after first UI frame
+for g in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
+	[ -w "$g" ] && printf 'performance\n' > "$g" 2>/dev/null || true
+done
+[ -w /sys/kernel/rcu_expedited ] && printf '1\n' > /sys/kernel/rcu_expedited 2>/dev/null || true
+
+# Load Mali-G31 MP2 GPU driver (needed by zyperos.elf malifb/EGL)
+[ -f /lib/modules/4.9.170/mali_kbase.ko ] && insmod /lib/modules/4.9.170/mali_kbase.ko 2>/dev/null || true
+
+# Expand last partition (p6 Roms) on first boot to fill the whole card, then
+# mount verified removable SD FAT32 (p6, or legacy p1 start=73728) at /mnt/SDCARD.
+mounted=0
+for blk in /sys/class/block/mmcblk*; do
+	disk=${blk##*/}
+	case "$disk" in *p*) continue ;; esac
+	read -r kind < "$blk/device/type" 2>/dev/null || continue
+	[ "$kind" = SD ] || continue
+
+	p6="$blk/${disk}p6"
+	if [ -r "$p6/partition" ] && [ -r "$blk/size" ] && [ -r "$p6/start" ] && [ -r "$p6/size" ]; then
+		read -r disk_sectors < "$blk/size" 2>/dev/null || disk_sectors=0
+		read -r p6_start < "$p6/start" 2>/dev/null || p6_start=0
+		read -r p6_size < "$p6/size" 2>/dev/null || p6_size=0
+		tail_gap=$((disk_sectors - p6_start - p6_size))
+		if [ "$tail_gap" -gt 16384 ] && command -v sfdisk >/dev/null 2>&1 && command -v mkfs.vfat >/dev/null 2>&1; then
+			printf 'First boot: expanding %sp6 across %s sectors\n' "$disk" "$disk_sectors" >/tmp/expand-storage.log
+			if printf ', +\n' | sfdisk --no-reread -N 6 "/dev/$disk" >>/tmp/expand-storage.log 2>&1; then
+				command -v partx >/dev/null 2>&1 && partx --update --nr 6 "/dev/$disk" >>/tmp/expand-storage.log 2>&1 || true
+				if mkfs.vfat -F 32 -n RETRONOS "/dev/${disk}p6" >>/tmp/expand-storage.log 2>&1 &&
+				   mount -t vfat -o rw,noatime "/dev/${disk}p6" /mnt/SDCARD 2>>/tmp/expand-storage.log; then
+					printf 'RETRONOS-RGSP-PLASTRON-BASE-1\n' > /mnt/SDCARD/RETROLOG.ID
+					sync
+					mounted=1
+					break
+				fi
+			fi
+		fi
+		if mount -t vfat -o ro,nosuid,nodev,noexec,noatime "/dev/${disk}p6" /mnt/SDCARD 2>/dev/null; then
+			marker=""
+			read -r marker < /mnt/SDCARD/RETROLOG.ID 2>/dev/null || true
+			if { [ "$marker" = "RETRONOS-RGSP-PLASTRON-BASE-1" ] || [ "$marker" = "RETRONOS-RGSP" ]; } &&
+			   mount -o remount,rw,noatime /mnt/SDCARD 2>/dev/null; then
+				mounted=1
+				break
+			fi
+			umount /mnt/SDCARD 2>/dev/null || true
+		fi
+	fi
+
+	p1="$blk/${disk}p1"
+	if [ -r "$p1/partition" ]; then
+		read -r start < "$p1/start" 2>/dev/null || continue
+		[ "$start" = 73728 ] || continue
+		if mount -t vfat -o ro,nosuid,nodev,noexec,noatime "/dev/${disk}p1" /mnt/SDCARD 2>/dev/null; then
+			marker=""
+			read -r marker < /mnt/SDCARD/RETROLOG.ID 2>/dev/null || true
+			if { [ "$marker" = "RETRONOS-RGSP-PLASTRON-BASE-1" ] || [ "$marker" = "RETRONOS-RGSP" ]; } &&
+			   mount -o remount,rw,noatime /mnt/SDCARD 2>/dev/null; then
+				mounted=1
+				break
+			fi
+			umount /mnt/SDCARD 2>/dev/null || true
+		fi
+	fi
+done
+
+[ "$mounted" = 1 ] || exit 1
+
+mkdir -p /mnt/SDCARD/ZyperOS /mnt/SDCARD/.userdata/rgsp /mnt/SDCARD/.userdata/rgsp/logs \
+         /mnt/SDCARD/.userdata/rgsp/wifi /mnt/SDCARD/.userdata/shared \
+         /mnt/SDCARD/Roms /mnt/SDCARD/Bios /mnt/SDCARD/Saves \
+         /mnt/SDCARD/Music /mnt/SDCARD/Audiobooks "/mnt/SDCARD/Menu Music"
+
+mount --bind /usr/share/retronos/ZyperOS /mnt/SDCARD/ZyperOS
+export USERDATA_PATH=/mnt/SDCARD/.userdata/rgsp
+[ -f "$USERDATA_PATH/.asoundrc" ] || : > "$USERDATA_PATH/.asoundrc"
+export ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$USERDATA_PATH/.asoundrc
+
+# Enable H700 audiocodec playback path synchronously before UI/Diatom open ALSA
+if command -v amixer >/dev/null 2>&1; then
+	{
+		amixer -q -c 0 sset 'digital volume' 63 || true
+		amixer -q -c 0 sset 'lineout volume' 24 || true
+		amixer -q -c 0 sset 'OutputL Mixer DACL' on || true
+		amixer -q -c 0 sset 'OutputR Mixer DACR' on || true
+		amixer -q -c 0 sset 'LINEOUT' on || true
+		amixer -q -c 0 sset 'SPK' on || true
+		amixer -c 0 contents
+	} >/tmp/audio-init.log 2>&1 || true
+fi
+
+# Bring up loopback and SSH (dev builds) asynchronously so crng entropy does
+# not delay UI launch, persisting the ed25519 host key under USERDATA_PATH.
+ifconfig lo 127.0.0.1 up 2>/dev/null || true
+DEV_SSH=0
+if [ -e /etc/init.d/S50dropbear ]; then
+	DEV_SSH=1
+	if [ -r "$USERDATA_PATH/developer" ] && [ "$(cat "$USERDATA_PATH/developer" 2>/dev/null)" = "0" ]; then
+		DEV_SSH=0
+	fi
+fi
+if [ "$DEV_SSH" = "1" ] && [ -x /usr/sbin/dropbear ]; then
+	(
+		mkdir -p /var/run /var/run/dropbear "$USERDATA_PATH/logs"
+		SSH_LOG=/tmp/dropbear.log
+		: > "$SSH_LOG"
+		KEY=/etc/dropbear/dropbear_ed25519_host_key
+		if [ ! -f "$KEY" ]; then
+			SAVED_KEY="$USERDATA_PATH/dropbear_ed25519_host_key"
+			KEY=/tmp/dropbear_ed25519_host_key
+			if [ -s "$SAVED_KEY" ]; then
+				cp "$SAVED_KEY" "$KEY" 2>/dev/null || true
+			fi
+			if [ ! -s "$KEY" ]; then
+				/usr/bin/dropbearkey -t ed25519 -f "$KEY" >>"$SSH_LOG" 2>&1 && \
+					cp "$KEY" "$SAVED_KEY" 2>/dev/null || true
+			fi
+			[ -f "$KEY" ] && chmod 600 "$KEY" 2>/dev/null || true
+		fi
+		cp "$SSH_LOG" "$USERDATA_PATH/logs/dropbear.log" 2>/dev/null || true
+		if [ -s "$KEY" ]; then
+			exec /usr/sbin/dropbear -F -E -B -r "$KEY" -p 0.0.0.0:22 >>"$SSH_LOG" 2>&1
+		else
+			exec /usr/sbin/dropbear -F -E -R -B -p 0.0.0.0:22 >>"$SSH_LOG" 2>&1
+		fi
+	) &
+fi
+
+# Set CPU governor back to schedutil once zyperos.elf draws its first frame
+rm -f /tmp/zyperos_ready
+mkfifo /tmp/zyperos_ready
+(
+	read -r _ < /tmp/zyperos_ready 2>/dev/null || true
+	rm -f /tmp/zyperos_ready
+	for g in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
+		[ -w "$g" ] && printf 'schedutil\n' > "$g" 2>/dev/null || true
+	done
+) &
+
+# Non-blocking background housekeeping (zRAM, standby policy, PPSSPP assets, Wi-Fi restore, LED)
+(
+	os_sleep=/sys/class/power_supply/axp2202-battery/os_sleep
+	[ -w "$os_sleep" ] && printf '16\n' > "$os_sleep" 2>/dev/null || true
+
+	[ -w /proc/sys/vm/vfs_cache_pressure ] && printf '50\n' > /proc/sys/vm/vfs_cache_pressure 2>/dev/null || true
+	[ -w /proc/sys/vm/dirty_writeback_centisecs ] && printf '1500\n' > /proc/sys/vm/dirty_writeback_centisecs 2>/dev/null || true
+	[ -w /proc/sys/vm/dirty_expire_centisecs ] && printf '3000\n' > /proc/sys/vm/dirty_expire_centisecs 2>/dev/null || true
+	[ -w /proc/sys/vm/swappiness ] && printf '20\n' > /proc/sys/vm/swappiness 2>/dev/null || true
+	if [ -w /sys/block/zram0/disksize ] && [ -b /dev/zram0 ]; then
+		[ -w /sys/block/zram0/comp_algorithm ] && printf 'lz4\n' > /sys/block/zram0/comp_algorithm 2>/dev/null || true
+		printf '268435456\n' > /sys/block/zram0/disksize 2>/dev/null && \
+			mkswap /dev/zram0 >/dev/null 2>&1 && swapon -p 100 /dev/zram0 2>/dev/null || true
+	fi
+
+	if [ -d /mnt/SDCARD/ZyperOS/ppsspp ] && [ ! -f /mnt/SDCARD/Bios/PPSSPP/compat.ini ]; then
+		mkdir -p /mnt/SDCARD/Bios/PPSSPP
+		cp -R /mnt/SDCARD/ZyperOS/ppsspp/* /mnt/SDCARD/Bios/PPSSPP/ 2>/dev/null || true
+	fi
+
+	if [ -r "$USERDATA_PATH/boot.env" ] && grep -q "^WIFI='1'" "$USERDATA_PATH/boot.env" 2>/dev/null; then
+		if [ -x /etc/init.d/wpa_supplicant ] && [ -f "$USERDATA_PATH/wifi/wpa_supplicant.conf" ]; then
+			/etc/init.d/wpa_supplicant start >/tmp/wifi-boot.log 2>&1 &
+		fi
+	fi
+
+	[ -w /sys/class/power_supply/axp2202-battery/work_led ] && \
+		printf '1\n' > /sys/class/power_supply/axp2202-battery/work_led 2>/dev/null || true
+	[ -w /sys/class/power_supply/axp2202-battery/lowpwr_led ] && \
+		printf '0\n' > /sys/class/power_supply/axp2202-battery/lowpwr_led 2>/dev/null || true
+
+	sleep 5
+	{
+		echo "=== uname / uptime ==="
+		uname -a; cat /proc/uptime
+		echo "=== expand-storage.log ==="
+		cat /tmp/expand-storage.log 2>/dev/null || true
+		echo "=== audio-init.log ==="
+		cat /tmp/audio-init.log 2>/dev/null || true
+		echo "=== aplay -l / extcon0 ==="
+		aplay -l 2>&1 || true
+		cat /sys/class/switch/extcon0/state 2>/dev/null || true
+		echo "=== dropbear.log ==="
+		cat /tmp/dropbear.log 2>/dev/null || true
+		echo "=== ps / tcp / ifconfig ==="
+		ps; cat /proc/net/tcp 2>/dev/null || true; ifconfig -a 2>/dev/null || true
+		echo "=== UI.LOG (first 80) ==="
+		head -n 80 /tmp/UI.LOG 2>/dev/null || true
+	} > /mnt/SDCARD/RGSP-DIAG.LOG 2>&1 || true
+	sync
+) &
+
+# Run Retronos/ZyperOS UI + Diatom
+(
+	LOG=/tmp/UI.LOG
+	printf '=== Retronos RGSP UI start ===\n' > "$LOG" 2>&1
+	export SDL_VIDEODRIVER=malifb
+	export SDL_RENDER_DRIVER=opengles2
+	export HOME=/mnt/SDCARD/.userdata/rgsp
+	export ZYPEROS_DIATOM_SOCKET=/tmp/zyperos-diatom.sock
+	cd /usr/share/retronos/ZyperOS
+	start_diatom() {
+		if [ -x /usr/share/retronos/ZyperOS/diatom ]; then
+			rm -f "$ZYPEROS_DIATOM_SOCKET"
+			/usr/share/retronos/ZyperOS/diatom --socket "$ZYPEROS_DIATOM_SOCKET" \
+				--cores /mnt/SDCARD/ZyperOS/cores \
+				--save /mnt/SDCARD/Saves --system /mnt/SDCARD/Bios >> "$LOG" 2>&1 &
+			echo $! > /tmp/diatom.pid
+		fi
+	}
+	start_diatom
+	clean_halt() {
+		cmd=$1
+		[ -x /etc/init.d/wpa_supplicant ] && /etc/init.d/wpa_supplicant stop 2>/dev/null || true
+		kill "$(cat /tmp/diatom.pid 2>/dev/null)" 2>/dev/null || true
+		killall wpa_supplicant hostapd udhcpd dropbear 2>/dev/null || true
+		sleep 0.3
+		killall -9 diatom wpa_supplicant hostapd udhcpd dropbear 2>/dev/null || true
+		ifconfig wlan0 down 2>/dev/null || true
+		rmmod 8821cs 2>/dev/null || true
+		[ -w /sys/class/power_supply/axp2202-battery/work_led ] && \
+			printf '0\n' > /sys/class/power_supply/axp2202-battery/work_led 2>/dev/null || true
+		sync
+		umount -l /mnt/SDCARD/ZyperOS /mnt/SDCARD 2>/dev/null || true
+		sync
+		"$cmd" -f
+	}
+	while true; do
+		rm -f /tmp/zyperos_poweroff /tmp/zyperos_reboot /tmp/zyperos_restart
+		/usr/share/retronos/ZyperOS/zyperos.elf >> "$LOG" 2>&1
+		rc=$?
+		[ -p /tmp/zyperos_ready ] && : > /tmp/zyperos_ready &
+		printf '=== zyperos.elf exited rc=%s ===\n' "$rc" >> "$LOG"
+		sync
+		if [ -f /tmp/zyperos_reboot ]; then
+			clean_halt reboot
+			break
+		elif [ -f /tmp/zyperos_poweroff ]; then
+			clean_halt poweroff
+			break
+		elif [ -f /tmp/zyperos_restart ]; then
+			start_diatom
+			continue
+		fi
+		if [ "$rc" = 0 ]; then
+			clean_halt poweroff
+			break
+		fi
+		sleep 1
+		start_diatom
+	done
+) &

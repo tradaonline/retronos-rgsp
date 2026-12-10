@@ -1,0 +1,148 @@
+#!/bin/sh
+# Retronos RGSP Stage-1 Plastron bring-up audit.
+# Safely locates the removable SD boot FAT partition (p1) by sector geometry
+# and RETROLOG.ID marker, writes full hardware proof (PLAST*.LOG), captures a
+# 10s interactive button + lid (hallkey) window via evtest, and blinks work_led.
+
+LOGDIR=/boot
+MARKER_FILE=RETROLOG.ID
+MARKER_EXPECTED=RETRONOS-RGSP-PLASTRON-BASE-1
+WORK_LED=/sys/class/power_supply/axp2202-battery/work_led
+HALLKEY=/sys/class/power_supply/axp2202-battery/hallkey
+
+set_led() {
+	[ -w "$WORK_LED" ] && printf '%s\n' "$1" >| "$WORK_LED" 2>/dev/null || true
+}
+
+save_plastron_log() {
+	for part in /sys/class/block/mmcblk*p1; do
+		[ -r "$part/partition" ] || continue
+		name=${part##*/}
+		read -r start < "$part/start" 2>/dev/null || continue
+		[ "$start" = 73728 ] || continue
+		device=/dev/$name
+		mount -t vfat -o ro,nosuid,nodev,noexec "$device" "$LOGDIR" 2>/dev/null || continue
+		marker=""
+		read -r marker < "$LOGDIR/$MARKER_FILE" 2>/dev/null || true
+		umount "$LOGDIR" 2>/dev/null || continue
+		if [ "$marker" = "$MARKER_EXPECTED" ] &&
+		   mount -t vfat -o rw,sync,nosuid,nodev,noexec "$device" "$LOGDIR" 2>/dev/null; then
+			for attempt in 1 2 3 4 5 6 7 8 9; do
+				log="$LOGDIR/PLAST$attempt.LOG"
+				[ ! -e "$log" ] || continue
+				(
+					set -C
+					{
+						printf 'RETRONOS_RGSP_PLASTRON_BASE_REACHED\n'
+						printf 'SD_FAT_DEVICE=%s\n' "$device"
+						printf 'HOSTNAME=%s\n' "$(hostname 2>/dev/null || echo unknown)"
+						uname -a
+						printf '\n=== glibc ===\n'
+						/lib/libc.so.6 2>&1 | head -n 2 || true
+						printf '\n=== busybox ===\n'
+						busybox 2>&1 | head -n 1 || true
+						printf '\n=== tools ===\n'
+						for bin in evtest aplay amixer sfdisk lsblk mkfs.exfat dropbear; do
+							command -v "$bin" 2>/dev/null || printf 'missing: %s\n' "$bin"
+						done
+						for p in /proc/cmdline /proc/mounts /proc/partitions /proc/modules \
+						         /proc/fb /proc/bus/input/devices /proc/asound/cards \
+						         /sys/power/state /sys/power/mem_sleep; do
+							[ -r "$p" ] || continue
+							printf '\n=== %s ===\n' "$p"
+							cat "$p"
+						done
+						printf '\n=== mmc_devices ===\n'
+						for d in /sys/class/block/mmcblk[0-9]; do
+							[ -d "$d" ] || continue
+							printf '%s: type=%s name=%s size=%s\n' "${d##*/}" \
+								"$(cat "$d/device/type" 2>/dev/null || echo '?')" \
+								"$(cat "$d/device/name" 2>/dev/null || echo '?')" \
+								"$(cat "$d/size" 2>/dev/null || echo '?')"
+						done
+						printf '\n=== aplay -l ===\n'
+						aplay -l 2>&1 || true
+						printf '\n=== amixer -c audiocodec scontrols ===\n'
+						amixer -c audiocodec scontrols 2>&1 || amixer scontrols 2>&1 || true
+						printf '\n=== amixer -c audiocodec contents ===\n'
+						amixer -c audiocodec contents 2>&1 || true
+						for class in backlight graphics leds thermal hwmon pwm power_supply switch net rtc; do
+							printf '\n=== /sys/class/%s ===\n' "$class"
+							ls -l "/sys/class/$class" 2>&1 || true
+						done
+						printf '\n=== axp2202-battery attrs ===\n'
+						for p in /sys/class/power_supply/axp2202-battery/*; do
+							[ -f "$p" ] && [ -r "$p" ] || continue
+							printf '%s: ' "$p"
+							cat "$p" 2>/dev/null || printf '(unreadable)\n'
+						done
+						printf '\n=== sysfs_values ===\n'
+						for p in /sys/class/backlight/*/brightness /sys/class/backlight/*/max_brightness \
+						         /sys/class/graphics/fb*/name /sys/class/graphics/fb*/virtual_size \
+						         /sys/class/graphics/fb*/bits_per_pixel /sys/class/graphics/fb*/stride \
+						         /sys/class/graphics/fb*/modes \
+						         /sys/class/thermal/thermal_zone*/type /sys/class/thermal/thermal_zone*/temp \
+						         /sys/class/switch/*/state \
+						         /sys/module/snd_soc_sunxi_component_jack/parameters/jack_state \
+						         /sys/class/leds/*/brightness /sys/class/leds/*/max_brightness \
+						         /sys/devices/system/cpu/cpu0/cpufreq/scaling_available_frequencies \
+						         /sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors; do
+							[ -r "$p" ] || continue
+							printf '%s: ' "$p"
+							cat "$p" 2>/dev/null || printf '(unreadable)\n'
+						done
+
+						# 10s interactive button + lid capture window
+						printf '\n=== interactive_evtest_10s ===\n'
+						evpids=""
+						for ev in /dev/input/event*; do
+							[ -c "$ev" ] || continue
+							base=${ev##*/}
+							timeout 10 evtest "$ev" > "/tmp/$base.log" 2>&1 &
+							evpids="$evpids $!"
+						done
+						i=0
+						while [ "$i" -lt 20 ]; do
+							set_led $((i % 2))
+							if [ -r "$HALLKEY" ]; then
+								read -r hv < "$HALLKEY" 2>/dev/null || hv="?"
+								printf 't=%ds hallkey=%s\n' "$((i / 2))" "$hv"
+							fi
+							usleep 500000 2>/dev/null || sleep 1
+							i=$((i + 1))
+						done
+						for pid in $evpids; do
+							wait "$pid" 2>/dev/null || true
+						done
+						for evlog in /tmp/event*.log; do
+							[ -f "$evlog" ] || continue
+							printf '\n--- %s ---\n' "${evlog##*/}"
+							cat "$evlog"
+							rm -f "$evlog"
+						done
+
+						printf '\n=== dmesg ===\n'
+						dmesg 2>&1 || true
+						printf '\nRETRONOS_RGSP_PLASTRON_LOG_COMPLETE\n'
+					} > "$log" 2>&1
+				) && sync && umount "$LOGDIR" && return 0
+				umount "$LOGDIR" 2>/dev/null || true
+				return 1
+			done
+			umount "$LOGDIR" 2>/dev/null || true
+			return 1
+		fi
+		umount "$LOGDIR" 2>/dev/null || true
+	done
+	return 1
+}
+
+if save_plastron_log; then
+	for n in 1 2 3 4; do
+		set_led 1
+		usleep 150000 2>/dev/null || sleep 1
+		set_led 0
+		usleep 150000 2>/dev/null || sleep 1
+	done
+	set_led 1
+fi

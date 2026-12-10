@@ -1,0 +1,41 @@
+--- a/src/render/SDL_render.c
++++ b/src/render/SDL_render.c
+@@ -2672,7 +2672,37 @@
+ {
+     int retval;
+     CHECK_RENDERER_MAGIC(renderer, -1);
+-    retval = QueueCmdClear(renderer);
++    if (renderer->target && !renderer->QueueFillRects) {
++        /* Mali Bifrost FBO glClear() leaves untouched 16x16 tiles un-written in
++         * external DRAM, and elides a follow-up solid fill of the same color.
++         * Replace glClear() on FBO targets with an unblended full-target
++         * geometry quad so every tile writes cleanly through the fragment shader. */
++        SDL_DRect saved_viewport = renderer->viewport;
++        SDL_bool saved_clipping = renderer->clipping_enabled;
++        SDL_BlendMode saved_blend = renderer->blendMode;
++        SDL_FRect full_rect;
++
++        full_rect.x = 0.0f;
++        full_rect.y = 0.0f;
++        full_rect.w = (float)renderer->target->w;
++        full_rect.h = (float)renderer->target->h;
++        renderer->viewport.x = 0.0;
++        renderer->viewport.y = 0.0;
++        renderer->viewport.w = (double)renderer->target->w;
++        renderer->viewport.h = (double)renderer->target->h;
++        renderer->clipping_enabled = SDL_FALSE;
++        renderer->blendMode = SDL_BLENDMODE_NONE;
++        renderer->viewport_queued = SDL_FALSE;
++        renderer->cliprect_queued = SDL_FALSE;
++        retval = QueueCmdFillRects(renderer, &full_rect, 1);
++        renderer->viewport = saved_viewport;
++        renderer->clipping_enabled = saved_clipping;
++        renderer->blendMode = saved_blend;
++        renderer->viewport_queued = SDL_FALSE;
++        renderer->cliprect_queued = SDL_FALSE;
++    } else {
++        retval = QueueCmdClear(renderer);
++    }
+     return retval < 0 ? retval : FlushRenderCommandsIfNotBatching(renderer);
+ }
+ 

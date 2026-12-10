@@ -50,7 +50,7 @@ STAMP += -e PLASTRON_CLEAN=$(CLEAN) -e PLASTRON_DEV=$(filter 0 1,$(DEV))
 # on, and the build goes on with nothing waiting for it
 DOCKER_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel tg5050-base tg5050-ui tg5050-image tg5050-ota brick-bootloader smartpro-bootloader brick-probe r36s r36s-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-qemu third-party
+.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel tg5050-base tg5050-ui tg5050-image tg5050-ota rgsp-base rgsp-stage1 rgsp-ui rgsp-stage2 brick-bootloader smartpro-bootloader brick-probe r36s r36s-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-qemu third-party
 
 all: image
 
@@ -164,6 +164,37 @@ tg5050-image:
 HOST ?= zyperos.local
 tg5050-ota:
 	sh ../tools/tg5050-wifi-push.sh "$(HOST)" out/tg5050-ui-rootfs.squashfs
+
+# Anbernic RG SP (Allwinner H700 + Mali-G31 MP2) Stage-1 Plastron base rootfs
+# (configs/rgsp_base_defconfig) in output-rgsp-base, plus Stage-1 SD image.
+RGSP_REF ?= $(abspath $(CURDIR)/../../reference)
+RGSP_BLOBS ?= $(abspath $(CURDIR)/../../rgsp-blobs)
+rgsp-base: builder volume
+	$(DOCKER_RUN) env FLAVOR=rgsp-base sh /src/scripts/build.sh $(RGSP_TARGET)
+	$(if $(RGSP_TARGET),,mkdir -p out && docker run --rm -v $(VOLUME):/work -v $(CURDIR)/out:/out --user root $(IMAGE) \
+		sh -c 'cp /work/output-rgsp-base/images/rootfs.squashfs /out/rgsp-base-rootfs.squashfs && \
+		chown $(shell id -u):$(shell id -g) /out/rgsp-base-rootfs.squashfs' && ls -lh out/rgsp-base-rootfs.squashfs)
+
+rgsp-stage1:
+	rm -f out/retronos-rgsp-stage1.img out/rgsp-bootlogo.bmp
+	python3 ../tools/make-rgsp-bootlogo.py out/rgsp-bootlogo.bmp
+	python3 ../tools/build-rgsp-plastron-image.py "$(RGSP_REF)" out/rgsp-base-rootfs.squashfs out/retronos-rgsp-stage1.img --bootlogo out/rgsp-bootlogo.bmp
+
+RGSP_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(RGSP_BLOBS):/rgsp-blobs:ro -v $(VOLUME):/work $(IMAGE)
+rgsp-ui: builder volume
+	@[ -f "$(RGSP_BLOBS)/lib/libmali.so.0.20.0" ] || { echo "missing RGSP blobs in $(RGSP_BLOBS)" >&2; exit 1; }
+	@[ -d "$(ZYPEROS_VENDOR)/cores" ] || { echo "missing libretro cores in $(ZYPEROS_VENDOR)/cores" >&2; exit 1; }
+	$(RGSP_RUN) env FLAVOR=rgsp-ui sh /src/scripts/build.sh $(RGSP_TARGET)
+	$(if $(RGSP_TARGET),,mkdir -p out && docker run --rm -v $(VOLUME):/work -v $(CURDIR)/out:/out --user root $(IMAGE) \
+		sh -c 'cp /work/output-rgsp-ui/images/rootfs.squashfs /out/rgsp-ui-rootfs.squashfs && \
+		chown $(shell id -u):$(shell id -g) /out/rgsp-ui-rootfs.squashfs' && ls -lh out/rgsp-ui-rootfs.squashfs)
+
+RGSP_DATA_MIB ?= 64
+rgsp-stage2:
+	rm -f out/retronos-rgsp-ui.img out/retronos-rgsp-ui.img.xz out/rgsp-bootlogo.bmp
+	python3 ../tools/make-rgsp-bootlogo.py out/rgsp-bootlogo.bmp
+	python3 ../tools/build-rgsp-plastron-image.py "$(RGSP_REF)" out/rgsp-ui-rootfs.squashfs out/retronos-rgsp-ui.img --data-mib $(RGSP_DATA_MIB) --bootlogo out/rgsp-bootlogo.bmp
+	ls -lh out/retronos-rgsp-ui.img out/rgsp-ui-rootfs.squashfs
 
 # ZyperOS on the R36S, a test card (ZyperOS's docs/devices/r36s.md): the
 # Pixel 2's system with the R36S's kernel, device trees, card and launcher

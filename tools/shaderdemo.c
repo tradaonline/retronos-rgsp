@@ -791,6 +791,8 @@ int main(int argc, char **argv)
 		                                                    * and the host's shots (the old screens) */
 		{ "1280x720",  960, 720, 285, 213, true, true },   /* the Smart Pro: its 16:9 panel, the 4:3
 		                                                    * picture inside it, its CPU's as the Brick's */
+		{ "720x480",   640, 480, 190, 142, true, true },   /* the RG SP: its 3:2 panel, the 4:3
+		                                                    * picture inside it */
 	};
 	int bad = 0;
 
