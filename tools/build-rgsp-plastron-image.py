@@ -72,21 +72,50 @@ while [ ! -b "$ROOT_DEV" ] && [ "$i" -lt 50 ]; do
 \ti=$((i + 1))
 done
 
-# Optional OTA update from FAT data partition (p6, or legacy p1) before mounting p5
+# Optional OTA update from FAT data partition (p6, or legacy p1) before mounting p5.
+# tools/rgsp-wifi-push.sh stages .dev/root-update.squashfs with its SHA-256 in
+# .dev/root-update.squashfs.sha256. Written to p5 only when the file is a
+# SquashFS that fits p5 and matches its SHA-256; p5 is read back and checked
+# after the write. A file that fails the first check is set aside (.bad) and
+# p5 is not touched; a write that fails the read-back keeps the file, so the
+# next boot writes it again. Each outcome is a line in .dev/root-update.log.
+ota_log() {
+\techo "$1" >> /mnt/p1/.dev/root-update.log
+\tsync
+}
 for data_dev in /dev/mmcblk0p6 /dev/mmcblk0p1; do
 \t[ -b "$data_dev" ] || continue
 \tif mount -t vfat -o ro "$data_dev" /mnt/p1 2>/dev/null; then
-\t\tif [ -f /mnt/p1/.dev/root-update.squashfs ] && [ -f /mnt/p1/RETROLOG.ID ]; then
+\t\tUPD=/mnt/p1/.dev/root-update.squashfs
+\t\tif [ -f "$UPD" ] && [ -f /mnt/p1/RETROLOG.ID ]; then
 \t\t\tread -r id < /mnt/p1/RETROLOG.ID 2>/dev/null || id=""
 \t\t\tif [ "$id" = "RETRONOS-RGSP-PLASTRON-BASE-1" ] || [ "$id" = "RETRONOS-RGSP" ]; then
-\t\t\t\tif dd if=/mnt/p1/.dev/root-update.squashfs of="$ROOT_DEV" bs=1M 2>/dev/null; then
-\t\t\t\t\tsync
-\t\t\t\t\tumount /mnt/p1
-\t\t\t\t\tif mount -t vfat -o rw,sync "$data_dev" /mnt/p1 2>/dev/null; then
-\t\t\t\t\t\trm -f /mnt/p1/.dev/root-update.squashfs
-\t\t\t\t\t\tsync
-\t\t\t\t\t\tumount /mnt/p1
-\t\t\t\t\tfi
+\t\t\t\twant=""
+\t\t\t\t[ -f "$UPD.sha256" ] && read -r want _ < "$UPD.sha256"
+\t\t\t\tsize=$(wc -c < "$UPD")
+\t\t\t\tp5_bytes=$(( $(cat /sys/class/block/mmcblk0p5/size) * 512 ))
+\t\t\t\twhy=""
+\t\t\t\tif [ -z "$want" ]; then
+\t\t\t\t\twhy="no SHA-256 beside it"
+\t\t\t\telif [ "$(head -c 4 "$UPD")" != "hsqs" ]; then
+\t\t\t\t\twhy="not a SquashFS"
+\t\t\t\telif [ "$size" -gt "$p5_bytes" ]; then
+\t\t\t\t\twhy="$size bytes, larger than p5 ($p5_bytes)"
+\t\t\t\telif [ "$(sha256sum "$UPD" | cut -d' ' -f1)" != "$want" ]; then
+\t\t\t\t\twhy="SHA-256 is not $want"
+\t\t\t\tfi
+\t\t\t\tumount /mnt/p1
+\t\t\t\tmount -t vfat -o rw,sync "$data_dev" /mnt/p1
+\t\t\t\tif [ -n "$why" ]; then
+\t\t\t\t\tmv -f "$UPD" "$UPD.bad"
+\t\t\t\t\tota_log "refused: $why; p5 untouched, file kept as root-update.squashfs.bad"
+\t\t\t\telif ! dd if="$UPD" of="$ROOT_DEV" bs=1M conv=fsync 2>/dev/null; then
+\t\t\t\t\tota_log "write to p5 failed; the file is kept and written again next boot"
+\t\t\t\telif [ "$(head -c "$size" "$ROOT_DEV" | sha256sum | cut -d' ' -f1)" != "$want" ]; then
+\t\t\t\t\tota_log "p5 read-back does not match $want; the file is kept and written again next boot"
+\t\t\t\telse
+\t\t\t\t\trm -f "$UPD" "$UPD.sha256"
+\t\t\t\t\tota_log "p5 updated: $want ($size bytes)"
 \t\t\t\tfi
 \t\t\tfi
 \t\tfi
@@ -191,6 +220,7 @@ def build_initrd_cpio_gz(rootfs: Path, work: Path) -> bytes:
     for app in (
         'sh', 'ash', 'mount', 'umount', 'mountpoint', 'mkdir', 'mknod', 'rm',
         'dd', 'sync', 'cat', 'echo', 'ls', 'sleep', 'usleep', 'true', 'test', '[',
+        'mv', 'wc', 'head', 'cut', 'sha256sum',
     ):
         add(f'bin/{app}', 0o120777, b'busybox')
     add('sbin/switch_root', 0o120777, b'../bin/busybox')
