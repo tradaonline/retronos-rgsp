@@ -93,6 +93,18 @@ lock() {
 	flock 8
 }
 
+# Who asked, in the supplicant's log: its own lines say only that it was
+# stopped (reason=3 locally_generated=1), never which part of the system did
+asked() {
+	[ -d "${LOG%/*}" ] || return 0
+	by=$(tr '\0' ' ' < /proc/$PPID/cmdline 2> /dev/null)
+	printf '%s.000000: zyperos: %s asked by %s\n' "$(date +%s)" "$1" "${by:-pid $PPID}" >> "$LOG"
+}
+
+case "$1" in
+	start | radio | stop | restart) asked "$1" ;;
+esac
+
 case "$1" in
 	start) lock; start ;;
 	radio) lock; radio ;;

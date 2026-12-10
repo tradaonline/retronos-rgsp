@@ -1,0 +1,20 @@
+#!/bin/sh
+# Every DHCP event on the card, in Wi-Fi's own log (logs/wifi.log, the
+# supplicant's time format with "zyperos:" in front, as wifi-watch writes):
+# the address, the server that gave it and the lease, so a log says which
+# address the handheld had and when it changed. A lease ended or lost also
+# keeps the kernel's last Wi-Fi driver lines, which /tmp does not survive.
+LOG=/mnt/SDCARD/.userdata/rgsp/logs/wifi.log
+[ -d "${LOG%/*}" ] || exit 0
+note() { printf '%s.000000: zyperos: %s\n' "$(date +%s)" "$*" >> "$LOG"; }
+case $1 in
+bound | renew)
+	note "dhcp $1: $interface ${ip:-?}/${mask:-?} from ${serverid:-?}, lease ${lease:-?} s"
+	;;
+deconfig | leasefail | nak)
+	note "dhcp $1: $interface ${message:-}"
+	dmesg 2> /dev/null | grep -i -E '8821|rtw_|wlan|cfg80211' | tail -n 20 |
+		while IFS= read -r l; do note "kernel: $l"; done
+	;;
+esac
+exit 0

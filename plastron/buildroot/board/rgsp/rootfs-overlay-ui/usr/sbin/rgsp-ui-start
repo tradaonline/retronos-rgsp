@@ -145,11 +145,16 @@ if [ "$DEV_SSH" = "1" ] && [ -x /usr/sbin/dropbear ]; then
 			[ -f "$KEY" ] && chmod 600 "$KEY" 2>/dev/null || true
 		fi
 		cp "$SSH_LOG" "$USERDATA_PATH/logs/dropbear.log" 2>/dev/null || true
+		# Its log and how it ended, kept on the card: /tmp is gone after a
+		# reboot, and a dropbear that is not there says nothing on its own
 		if [ -s "$KEY" ]; then
-			exec /usr/sbin/dropbear -F -E -s -r "$KEY" -p 0.0.0.0:22 >>"$SSH_LOG" 2>&1
+			/usr/sbin/dropbear -F -E -s -r "$KEY" -p 0.0.0.0:22 >>"$SSH_LOG" 2>&1
 		else
-			exec /usr/sbin/dropbear -F -E -R -s -p 0.0.0.0:22 >>"$SSH_LOG" 2>&1
+			/usr/sbin/dropbear -F -E -R -s -p 0.0.0.0:22 >>"$SSH_LOG" 2>&1
 		fi
+		rc=$?
+		echo "dropbear exited rc=$rc at uptime $(cut -d' ' -f1 /proc/uptime)" >>"$SSH_LOG"
+		cp "$SSH_LOG" "$USERDATA_PATH/logs/dropbear.log" 2>/dev/null || true
 	) &
 fi
 
@@ -218,8 +223,12 @@ mkfifo /tmp/zyperos_ready
 
 # Run Retronos/ZyperOS UI + Diatom
 (
-	LOG=/tmp/UI.LOG
-	printf '=== Retronos RGSP UI start ===\n' > "$LOG" 2>&1
+	# On the card, the last boot's kept as ui.log.1: /tmp is gone after a
+	# reboot, and what the launcher did before a drop or a hang is in here
+	LOG=$USERDATA_PATH/logs/ui.log
+	[ -f "$LOG" ] && mv -f "$LOG" "$LOG.1"
+	printf '=== Retronos RGSP UI start ===\n' > "$LOG" 2>&1 || LOG=/tmp/UI.LOG
+	[ "$LOG" = /tmp/UI.LOG ] || ln -sf "$LOG" /tmp/UI.LOG
 	export SDL_VIDEODRIVER=malifb
 	export SDL_RENDER_DRIVER=opengles2
 	export HOME=/mnt/SDCARD/.userdata/rgsp

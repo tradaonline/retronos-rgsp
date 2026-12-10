@@ -96,6 +96,7 @@ bool wifi_up(void)
 	{
 		char *argv[] = { (char *)"/etc/init.d/wpa_supplicant",
 		                 (char *)"start", NULL };
+		fprintf(stderr, "wifi: on\n");
 		spawn_capture(argv, NULL, 0, 0);
 	}
 	/* The stock start_service retries `ifconfig wlan0 up` five times with
@@ -113,6 +114,7 @@ void wifi_down(void)
 {
 	char *argv[] = { (char *)"/etc/init.d/wpa_supplicant",
 	                 (char *)"stop", NULL };
+	fprintf(stderr, "wifi: off\n");
 	spawn_capture(argv, NULL, 0, 0);
 }
 
@@ -120,6 +122,7 @@ long wifi_down_begin(void)
 {
 	char *argv[] = { (char *)"/etc/init.d/wpa_supplicant",
 	                 (char *)"stop", NULL };
+	fprintf(stderr, "wifi: off, for the hotspot\n");
 	return spawn_child(argv);
 }
 
