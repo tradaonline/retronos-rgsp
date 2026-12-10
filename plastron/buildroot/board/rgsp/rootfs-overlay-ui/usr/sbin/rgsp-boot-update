@@ -1,0 +1,121 @@
+#!/bin/sh
+# The RG SP's boot image (p4: kernel, initramfs, device tree) over Wi-Fi.
+#
+# tools/rgsp-wifi-push.sh stages .dev/boot-update.img with its SHA-256 in
+# .dev/boot-update.img.sha256, beside the system's p5 file. The initramfs
+# writes p5; this writes p4, from the running system, early in
+# rgsp-ui-start: p4 is not mounted and the kernel and initramfs it holds
+# are already in memory, so it is free to write, and the new p4 is used from
+# the next boot. Run from the system and not the initramfs so the first
+# update reaches cards whose initramfs has no p4 writer (an OTA brings this
+# script in p5, and the boot after that writes p4), and every later one the
+# same way. As BaseOS does it (overlay/usr/sbin/baseos-boot-migrate): the
+# new system writes the boot image, with no A/B for it, only with external
+# power or at least 50% battery.
+#
+# Written only when, in order:
+#   - p4 is the layout's (partition "boot", 131072 sectors);
+#   - the file is an Android v2 boot image (ANDROID!, page 2048, version 2)
+#     whose parts fit in the file, and the file fits in p4;
+#   - its SHA-256 is the one beside it (else it is set aside as .bad);
+#   - the charger is in or the battery is at 50% or more (else it waits for
+#     a later boot, the file kept);
+#   - p4 does not already hold it (else the file is removed, nothing written).
+# Then written, synced, read back from the card (page cache dropped) and
+# checked against the same SHA-256. The file is removed only once the
+# read-back matches, so a write cut short (power, a reset) is written again
+# at the next boot; until then the card boots the half-written p4, which
+# is the one risk (Jack's call, 2026-12-10: a card that does not boot is
+# flashed again). Nothing else is ever written: not boot0, the sunxi
+# package, env (p3) or the partition table. Each outcome is a line in
+# .dev/boot-update.log.
+#
+# For tools/boot-update-check.sh: CARD, BOOT_DEV and SYS move it off the
+# device.
+CARD=${CARD:-/mnt/SDCARD}
+BOOT_DEV=${BOOT_DEV:-/dev/mmcblk0p4}
+SYS=${SYS:-/sys}
+P4_SECTORS=131072
+UPD=$CARD/.dev/boot-update.img
+LOG=$CARD/.dev/boot-update.log
+
+[ -f "$UPD" ] || exit 0
+
+say() {
+	echo "$(date +%s 2>/dev/null) $1" >> "$LOG"
+	sync
+}
+
+u32() {  # u32 FILE OFFSET: a little-endian 32-bit field
+	od -An -tu4 -j "$2" -N 4 "$1" 2>/dev/null | tr -d ' '
+}
+
+align() {  # align N: up to the 2048-byte page
+	echo $(( ($1 + 2047) / 2048 * 2048 ))
+}
+
+set_aside() {
+	mv -f "$UPD" "$UPD.bad"
+	rm -f "$UPD.sha256"
+	say "refused: $1; p4 untouched, file kept as boot-update.img.bad"
+	exit 0
+}
+
+blk=$SYS/class/block/${BOOT_DEV##*/}
+read -r sectors < "$blk/size" 2>/dev/null || sectors=0
+name=$(sed -n 's/^PARTNAME=//p' "$blk/uevent" 2>/dev/null)
+if [ "$sectors" != "$P4_SECTORS" ] || [ "$name" != boot ]; then
+	say "skipped: $BOOT_DEV is not the layout's boot partition ($name, $sectors sectors); file kept"
+	exit 0
+fi
+
+size=$(wc -c < "$UPD" | tr -d ' ')
+[ "$(head -c 8 "$UPD")" = "ANDROID!" ] || set_aside "not an Android boot image"
+[ "$(u32 "$UPD" 36)" = 2048 ] || set_aside "page size is not 2048"
+[ "$(u32 "$UPD" 40)" = 2 ] || set_aside "not a version 2 header"
+need=2048
+for at in 8 16 24 1632 1648; do
+	part=$(u32 "$UPD" "$at")
+	case "$part" in ''|*[!0-9]*) set_aside "unreadable header" ;; esac
+	need=$(( need + $(align "$part") ))
+done
+[ "$need" -le "$size" ] || set_aside "header says $need bytes, the file has $size"
+[ "$size" -le $(( P4_SECTORS * 512 )) ] || set_aside "$size bytes, larger than p4"
+want=""
+[ -f "$UPD.sha256" ] && read -r want _ < "$UPD.sha256"
+[ -n "$want" ] || set_aside "no SHA-256 beside it"
+[ "$(sha256sum "$UPD" | cut -d' ' -f1)" = "$want" ] || set_aside "SHA-256 is not $want"
+
+powered=0
+capacity=0
+for supply in "$SYS"/class/power_supply/*; do
+	[ -r "$supply/online" ] && { read -r on < "$supply/online"; [ "$on" = 1 ] && powered=1; }
+	[ -r "$supply/capacity" ] && read -r capacity < "$supply/capacity"
+done
+case "$capacity" in ''|*[!0-9]*) capacity=0 ;; esac
+if [ "$powered" != 1 ] && [ "$capacity" -lt 50 ]; then
+	say "waiting: battery $capacity% and no charger; written at a boot with 50% or the charger"
+	exit 0
+fi
+
+drop() { sync; { echo 3 > /proc/sys/vm/drop_caches; } 2>/dev/null; }
+on_card() { drop; head -c "$size" "$BOOT_DEV" | sha256sum | cut -d' ' -f1; }
+
+if [ "$(on_card)" = "$want" ]; then
+	rm -f "$UPD" "$UPD.sha256"
+	say "p4 already holds $want; nothing written"
+	exit 0
+fi
+
+say "writing p4: $want ($size bytes, battery $capacity%, charger $powered)"
+if ! dd if="$UPD" of="$BOOT_DEV" bs=1M conv=fsync,notrunc 2>/dev/null; then
+	say "write to p4 failed; the file is kept and written again next boot"
+	exit 1
+fi
+got=$(on_card)
+if [ "$got" != "$want" ]; then
+	say "p4 read-back is $got, not $want; the file is kept and written again next boot"
+	exit 1
+fi
+rm -f "$UPD" "$UPD.sha256"
+say "p4 updated: $want ($size bytes), used from the next boot"

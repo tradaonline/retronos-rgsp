@@ -191,16 +191,16 @@ rgsp-ui: builder volume
 
 RGSP_DATA_MIB ?= 64
 rgsp-stage2:
-	rm -f out/retronos-rgsp-ui.img out/retronos-rgsp-ui.img.xz out/rgsp-bootlogo.bmp
+	rm -f out/retronos-rgsp-ui.img out/retronos-rgsp-ui.img.xz out/rgsp-bootlogo.bmp out/rgsp-boot.img
 	python3 ../tools/make-rgsp-bootlogo.py out/rgsp-bootlogo.bmp
-	python3 ../tools/build-rgsp-plastron-image.py "$(RGSP_REF)" out/rgsp-ui-rootfs.squashfs out/retronos-rgsp-ui.img --data-mib $(RGSP_DATA_MIB) --bootlogo out/rgsp-bootlogo.bmp
+	python3 ../tools/build-rgsp-plastron-image.py "$(RGSP_REF)" out/rgsp-ui-rootfs.squashfs out/retronos-rgsp-ui.img --data-mib $(RGSP_DATA_MIB) --bootlogo out/rgsp-bootlogo.bmp --boot-out out/rgsp-boot.img
 	ls -lh out/retronos-rgsp-ui.img out/rgsp-ui-rootfs.squashfs
 
 # The RG SP's system (p5) over Wi-Fi: tools/rgsp-wifi-push.sh stages
 # out/rgsp-ui-rootfs.squashfs and its SHA-256 on the card, checked on both
 # ends, and reboots; the initramfs checks it again and writes p5.
 rgsp-ota:
-	sh ../tools/rgsp-wifi-push.sh "$(HOST)" out/rgsp-ui-rootfs.squashfs
+	sh ../tools/rgsp-wifi-push.sh "$(HOST)" out/rgsp-ui-rootfs.squashfs out/rgsp-boot.img
 
 # ZyperOS on the R36S, a test card (ZyperOS's docs/devices/r36s.md): the
 # Pixel 2's system with the R36S's kernel, device trees, card and launcher

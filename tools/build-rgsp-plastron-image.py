@@ -320,6 +320,8 @@ def main():
     ap.add_argument('--data-mib', type=int, default=64, help='Initial size of trailing FAT32 p6 Roms (MiB)')
     ap.add_argument('--p1-mib', type=int, default=None, help=argparse.SUPPRESS)
     ap.add_argument('--bootlogo', type=Path, default=None, help='Optional bootlogo.bmp for p2')
+    ap.add_argument('--boot-out', type=Path, default=None,
+                    help='Also write the p4 boot image here, for the OTA (tools/rgsp-wifi-push.sh)')
     args = ap.parse_args()
 
     ref_dir = args.ref_dir.resolve(strict=True)
@@ -376,6 +378,8 @@ unit: sectors
         work_dir = Path(work)
         initrd_gz = build_initrd_cpio_gz(rootfs, work_dir)
         patched_boot = repack_boot_img(orig_boot_img, initrd_gz)
+        if args.boot_out:
+            args.boot_out.write_bytes(patched_boot)
 
         stage = work_dir / 'stage.img'
         with stage.open('xb') as f:
