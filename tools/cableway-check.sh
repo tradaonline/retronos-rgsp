@@ -3,7 +3,7 @@
 # Brick's system). A tester's logs (1.1.1-rc.9 on a Brick, a computer on the
 # cable) had File Transfer opened 3 s after "a computer is on the cable", as
 # Wi-Fi File Transfer: its page named Wi-Fi's, no box art (the cable's
-# alone), zyperos.local on Wi-Fi, and no word about the cable. Two causes,
+# alone), retronosflip.local on Wi-Fi, and no word about the cable. Two causes,
 # each checked here:
 #  1. the way was the link: xs_open, MENU's row (xfer_link_up) and the empty
 #     home's USB tile asked plat_cable_link, which on the Brick is usb0's

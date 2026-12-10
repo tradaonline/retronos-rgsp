@@ -292,7 +292,7 @@ it = Un iPhone non può aprire i file della console con un cavo da USB-C a USB-C
 vi = iPhone không mở được tệp của máy qua cáp USB-C sang USB-C. Hãy dùng Truyền tệp qua Wi-Fi, hoặc gắn đầu chuyển USB-C sang USB-A vào iPhone cùng cáp USB-A sang USB-C.
 
 [xfer.phone_where]
-note = USB File Transfer on a phone's USB tethering: under the address the phone gave the handheld (shown large, where the cable shows http://zyperos.local), where to type it. Lower case, no full stop: it reads on from the address. One line at the menu's size in the panel's inner width (784 units).
+note = USB File Transfer on a phone's USB tethering: under the address the phone gave the handheld (shown large, where the cable shows http://retronosflip.local), where to type it. Lower case, no full stop: it reads on from the address. One line at the menu's size in the panel's inner width (784 units).
 en = in the phone's browser
 zh-Hans = 在手机上用网页打开
 es = en el navegador del celular

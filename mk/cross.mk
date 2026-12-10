@@ -181,7 +181,7 @@ $(BUILD)/p2d: $(P2D_SRC) $(wildcard src/p2d/*.h) src/httpd.h src/captive.h src/p
 # (tools/pkfeel.c, the launcher's settings; tools/pkshutter.c, the interface
 # sounds' WAV and mix, src/uisound.c, played through src/pcm_out.c's alsa-lib
 # output on a thread of its own). Developer SSH for the port's length
-# (tools/pkssh.c), on the launcher's own sshlink, its run folder's clean and zyperos.local (src/sshlink.c,
+# (tools/pkssh.c), on the launcher's own sshlink, its run folder's clean and retronosflip.local (src/sshlink.c,
 # src/rmtree.c, src/mdns.c). The bar's colors are src/design.h's,
 # which osdbar.h, theme.h and themefile.h include, so it is listed beside
 # them: a token changed there rebuilds this. The string tables (src/i18n.h)

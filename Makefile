@@ -1593,7 +1593,7 @@ build-native/captive-check: tools/captive-check.c src/captive.c src/captive.h FO
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/captive-check.c src/captive.c
 
-# zyperos.local (src/mdns.h): the queries a Mac sent, read off the wire, each
+# retronosflip.local (src/mdns.h): the queries a Mac sent, read off the wire, each
 # answered as RFC 6762 says (QU, the group, a one-shot resolver, the NSEC
 # beside the A, known answers kept back); every piece of them and random
 # bytes, under the address sanitizer where the compiler has it; and

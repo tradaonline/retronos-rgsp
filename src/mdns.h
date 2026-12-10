@@ -1,14 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* zyperos.local: a small multicast DNS responder (RFC 6762) for File
- * Transfer's link, so a browser can open http://zyperos.local rather than an
+/* retronosflip.local: a small multicast DNS responder (RFC 6762) for File
+ * Transfer's link, so a browser can open http://retronosflip.local rather than an
  * address typed by hand.
  *
- * It answers one name, zyperos.local, with one IPv4 address, on one
+ * It answers one name, retronosflip.local, with one IPv4 address, on one
  * interface: the USB cable's (usb0) while USB File Transfer or Developer
  * Mode's SSH is on, and Wi-Fi's (wlan0) while Wi-Fi File Transfer is open.
  * On the cable it answers the handheld's own name beside it (mdns_use_own:
  * "pixel2-4f2a.local", cableid.h): with two handhelds on one computer each
- * answers zyperos.local on its own cable, and the computer asks one of
+ * answers retronosflip.local on its own cable, and the computer asks one of
  * them; the own name is the one that reaches a given handheld, and the
  * screen shows it. Never on Wi-Fi: the own name is the same on every
  * network, so on a shared one it would let others follow the handheld
@@ -31,7 +31,7 @@
  *     suppression).
  *   - On Wi-Fi, where another ZyperOS may be on the same network, it first
  *     probes for the name three times, 250 ms apart. If something answers for
- *     it with another address, it takes the next name, zyperos-2.local, then
+ *     it with another address, it takes the next name, retronosflip-2.local, then
  *     -3, and so on; two handhelds probing at once settle it by comparing
  *     addresses (8.2), and the loser probes again a second later. Then it
  *     announces the name twice, a second apart. A handheld that already has
@@ -67,8 +67,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define MDNS_BASE      "retronos"
-#define MDNS_HOST_MAX  32       /* "retronos-99" and room to spare */
+#define MDNS_BASE      "retronosflip"
+#define MDNS_HOST_MAX  32       /* "retronosflip-99" and room to spare */
 #define MDNS_PORT      5353
 #define MDNS_TTL       120      /* seconds, RFC 6762's for an A record */
 #define MDNS_LEGACY_TTL 10      /* to a one-shot resolver (6.7) */
@@ -96,7 +96,7 @@ void mdns_use_own(const char *host);
 
 /* The name the screen shows: on the cable the own one
  * ("pixel2-4f2a.local"), else the one it answers to or is probing for:
- * "zyperos.local", "zyperos-2.local". NULL while off, and once it gave the
+ * "retronosflip.local", "retronosflip-2.local". NULL while off, and once it gave the
  * name up. */
 const char *mdns_name(void);
 
@@ -106,7 +106,7 @@ bool mdns_ready(void);
 /* ---- the parts a host check can reach (tools/mdns-check.c) ------------ */
 
 typedef struct {
-	char     host[MDNS_HOST_MAX];    /* "zyperos", "zyperos-2": no ".local" */
+	char     host[MDNS_HOST_MAX];    /* "retronosflip", "retronosflip-2": no ".local" */
 	uint8_t  addr[4];                /* 10.42.37.1 as 10, 42, 37, 1 */
 	char     own[MDNS_HOST_MAX];     /* "pixel2-4f2a", the cable's alone; "" for none */
 } mdns_self;
@@ -139,7 +139,7 @@ size_t mdns_announce_packet(const mdns_self *me, uint8_t *out, size_t on, bool g
 enum { MDNS_NO_CLASH, MDNS_CLASH, MDNS_TIE_LOST };
 int mdns_clash(const mdns_self *me, const uint8_t *p, size_t n);
 
-/* The name after a clash: "zyperos" -> "zyperos-2" -> "zyperos-3". */
+/* The name after a clash: "retronosflip" -> "retronosflip-2" -> "retronosflip-3". */
 void mdns_next_host(char *host, size_t n);
 
 /* Where a packet came from, as the socket tells it (IP_PKTINFO or
@@ -184,7 +184,7 @@ bool mdns_engine_ready(const mdns_engine *e);
 void mdns_engine_own(mdns_engine *e, const char *own);
 
 /* A name from a packet at `*off`, compression followed, as dotted lowercase
- * text into `out` ("zyperos.local"), and `*off` moved past it. False when it
+ * text into `out` ("retronosflip.local"), and `*off` moved past it. False when it
  * is malformed (a pointer loop, a label past the end, longer than 255). */
 bool mdns_read_name(const uint8_t *p, size_t n, size_t *off, char *out, size_t on);
 

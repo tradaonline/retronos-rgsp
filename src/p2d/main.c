@@ -475,11 +475,11 @@ static bool name_ok(const char *s)
 	return true;
 }
 
-/* The handheld's name for itself, --addr or zyperos.local (mDNS), with or
+/* The handheld's name for itself, --addr or retronosflip.local (mDNS), with or
  * without the port */
 static bool host_ours(const char *host)
 {
-	return captive_host_is(host, g_addr) || captive_host_is(host, "retronos.local");
+	return captive_host_is(host, g_addr) || captive_host_is(host, "retronosflip.local");
 }
 
 static void redirect(httpd_req *r, const char *to)
@@ -520,10 +520,10 @@ static void upgrade(httpd_req *r)
 	}
 	/* The play page's own origin only. A browser lets any page open a
 	 * WebSocket anywhere, and on the cable the laptop has the internet, so
-	 * a site in another tab could open ws://zyperos.local/p2ws and take
+	 * a site in another tab could open ws://retronosflip.local/p2ws and take
 	 * player 2 or watch the game. Every browser sends Origin, so none is
 	 * not a browser on the page either. (Plan 2's HTTPS origin joins these.) */
-	if (!origin || !(origin_is(origin, g_addr) || origin_is(origin, "retronos.local"))) {
+	if (!origin || !(origin_is(origin, g_addr) || origin_is(origin, "retronosflip.local"))) {
 		httpd_reply_status(r, 403, "only the play page may open this");
 		return;
 	}

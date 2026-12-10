@@ -126,7 +126,7 @@ typedef struct {
 	 * up, as USB File Transfer's SSH waits for it (xs_tick). Asked at every
 	 * tick until it says yes. */
 	bool (*cable_ready)(void);
-	/* zyperos.local on the cable (src/mdns.h): false when it could not start */
+	/* retronosflip.local on the cable (src/mdns.h): false when it could not start */
 	bool (*mdns_start)(void);
 	void (*mdns_poll)(unsigned now_ms);
 	void (*mdns_stop)(void);
@@ -181,7 +181,7 @@ void p2_use(const p2_ops *ops);
  * system's buttons and players, taken or refused by Diatom's answer; the
  * theme file; then on the hotspot its start (p2d follows in p2_tick once it
  * is up: p2d's DNS binds the hotspot's address once, at its start), on the
- * cable the link and zyperos.local, and p2d once the cable's address is there
+ * cable the link and retronosflip.local, and p2d once the cable's address is there
  * (cable_ready): at once when it is already, else from p2_tick, as the
  * link's network comes up a moment after its bind, a computer on the cable
  * or not (p2d binds the address once, at its start, there too); the page
@@ -193,7 +193,7 @@ void p2_use(const p2_ops *ops);
  * takes is its own. Takes as long as the hotspot's start takes, up to two
  * seconds. On the network: the game's PIN (p2_pin, made at its first start
  * in a game, and again once p2d's count of wrong ones for it reached
- * P2_WRONG_MAX, the old count taken away with each new one), zyperos.local
+ * P2_WRONG_MAX, the old count taken away with each new one), retronosflip.local
  * probed for there, and p2d with the PIN and that count's file on the
  * network's address, at once when the handheld has one, else from p2_tick
  * once it has (p2_joining: the Wi-Fi joining again after the handheld's own,
@@ -204,7 +204,7 @@ bool p2_start(const char *core, p2_link l);
  * pause: the hotspot coming up and p2d after it, the cable's address and p2d
  * after it (a look at the cable each tick until then), the guests coming and going
  * (a notice for each; a guest gone for less than 5 s, a link that dropped
- * and came back, was never gone), zyperos.local, and p2d or the hotspot
+ * and came back, was never gone), retronosflip.local, and p2d or the hotspot
  * going away, which is P2_FAILED and a notice that it stopped. The share gone, or p2d
  * ending by itself with 0 (which it does when the share goes), is the game
  * ending, which says nothing. Bounded: never waits, and a failure stops only
@@ -225,7 +225,7 @@ void p2_game_over(void);
  * is over (so p2d tells its guests the game ended, not that Player 2 was
  * turned off), p2d (SIGTERM, SIGKILL after a second), SETPLAYER2 on=0, then
  * the hotspot (which brings the Wi-Fi back, a second or two) or
- * zyperos.local and the cable's link; on the network zyperos.local, the
+ * retronosflip.local and the cable's link; on the network retronosflip.local, the
  * Wi-Fi left as it is. At every end of a game and from the page; nothing at
  * all when nothing is on. */
 void p2_stop(void);
@@ -252,7 +252,7 @@ unsigned p2_guests(void);
 /* How many play at once, the handheld's player too: 2 on the NES; 0 off */
 int      p2_players(void);
 /* The page's address on the link it is on, the same for every player:
- * http://10.42.1.1/play/ on the hotspot, http://zyperos.local/play/ on the
+ * http://10.42.1.1/play/ on the hotspot, http://retronosflip.local/play/ on the
  * cable, http://<its address>/play/ on the network; "" while off and while
  * the network joins */
 const char *p2_join_url(void);

@@ -149,8 +149,8 @@ lock_for() {
 }
 check "the Pixel 2 on the cable takes /tmp/px2-lock ($(lock_for 10.42.99.45 22))" \
 	'[ "$(lock_for 10.42.99.45 22)" = /tmp/px2-lock ]'
-check "and over Wi-Fi, by address or name ($(lock_for 192.168.1.23 22), $(lock_for zyperos.local 22))" \
-	'[ "$(lock_for 192.168.1.23 22)" = /tmp/px2-lock ] && [ "$(lock_for zyperos.local 22)" = /tmp/px2-lock ]'
+check "and over Wi-Fi, by address or name ($(lock_for 192.168.1.23 22), $(lock_for retronosflip.local 22))" \
+	'[ "$(lock_for 192.168.1.23 22)" = /tmp/px2-lock ] && [ "$(lock_for retronosflip.local 22)" = /tmp/px2-lock ]'
 check "a VM takes its own ($(lock_for 127.0.0.1 2222))" \
 	'[ "$(lock_for 127.0.0.1 2222)" = /tmp/px2-lock-127.0.0.1-2222 ] &&
 	 [ "$(lock_for 127.0.0.1 22)" = /tmp/px2-lock-127.0.0.1-22 ] &&
@@ -523,7 +523,7 @@ check "restore --from-system: this system's own launcher, and the folder gone" \
 FAKE_CARD=249737216 dep deploy "$P" > /dev/null 2>&1; rc=$?
 check "deploy holds the card to the test card like the rest" '[ $rc -eq 1 ]'
 
-# find: zyperos.local, or a sweep for dropbear's greeting and the key's two
+# find: retronosflip.local, or a sweep for dropbear's greeting and the key's two
 # reads, here on this computer's loopback with stand-ins for the Pixel's
 # dropbear and for ssh
 cat > "$D/find-ssh" <<'EOF'

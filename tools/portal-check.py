@@ -208,7 +208,7 @@ class Server:
 
 
 class Relay:
-    """One address for the page across servers, as http://zyperos.local is
+    """One address for the page across servers, as http://retronosflip.local is
     the page's address over either link: the handheld closes one File
     Transfer and opens the next, a new server with a new PIN, at the same
     address. Each connection goes on to the server of the moment (to)."""

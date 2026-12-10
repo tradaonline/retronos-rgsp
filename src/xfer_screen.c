@@ -82,11 +82,11 @@
  *
  * Everything else is status and belongs below the rule. */
 /* With the handheld's name (mdns.h: over the cable its own,
- * pixel2-4f2a.local, which zyperos.local reaches too but only for one of
- * two handhelds on one computer; over Wi-Fi zyperos.local): the address
+ * pixel2-4f2a.local, which retronosflip.local reaches too but only for one of
+ * two handhelds on one computer; over Wi-Fi retronosflip.local): the address
  * first, over the cable as over Wi-Fi, and the name beside the PIN. Over
  * the cable the name went first until 2026-11-23, but Windows does not resolve it there
- * (Discord: Edge, Chrome and Firefox could not open http://zyperos.local
+ * (Discord: Edge, Chrome and Firefox could not open http://retronosflip.local
  * over the cable, the address could), and the address works on every
  * computer. The name is written bare here, as Wi-Fi's is: with http:// it
  * no longer fit beside the PIN in a heading's line, and slid; the way in,
@@ -1520,9 +1520,9 @@ static void xs_cable_services(const char *ip)
 	snprintf(keys, sizeof keys, "%s/ssh", P_USERDATA);
 	snprintf(g_xs.login, sizeof g_xs.login, "root@%s", ip);
 	if (!sshlink_repin(ip, g_xs.pin)) sshlink_start(ip, g_xs.pin, keys);
-	/* zyperos.local and the own name on the cable: only the computer is on
+	/* retronosflip.local and the own name on the cable: only the computer is on
 	 * this link, so the names are ours at once, with no probing (mdns.h) */
-	if (!mdns_start("usb0", ip, false)) fprintf(stderr, "xfer: no zyperos.local on the cable\n");
+	if (!mdns_start("usb0", ip, false)) fprintf(stderr, "xfer: no retronosflip.local on the cable\n");
 	g_xs.services = true;
 	fprintf(stderr, "xfer: the cable's SSH and name in %u ms\n", plat_now_ms() - t0);
 }
@@ -1637,7 +1637,7 @@ static bool xs_open(app *a, int way)
 		if (hare_port() == 80) snprintf(self, sizeof self, "%s", hotspot_addr());
 		else snprintf(self, sizeof self, "%s:%d", hotspot_addr(), hare_port());
 		hare_set_captive(self);
-		/* zyperos.local there too once it is up (xs_tick) */
+		/* retronosflip.local there too once it is up (xs_tick) */
 	}
 	snprintf(g_xs.pin, sizeof g_xs.pin, "%s", hare_pin());
 	/* SSH over the same cable, behind the same PIN (sshlink.h), and its
@@ -1736,7 +1736,7 @@ void xs_tick(app *a)
 	if (g_xs.hot) {
 		g_xs.hs = hotspot_poll();
 		if (g_xs.hs == HOTSPOT_FAILED) g_xs.hot_failed = true;
-		/* Up: zyperos.local there too, for a phone that asks by mDNS
+		/* Up: retronosflip.local there too, for a phone that asks by mDNS
 		 * rather than the hotspot's DNS (which answers every name with
 		 * itself), once its address is on wlan0 */
 		if (g_xs.hs == HOTSPOT_UP && !g_xs.hot_up) {

@@ -445,7 +445,7 @@ int main(void)
 	}
 
 	printf("  a development image's name over Wi-Fi (sshlink_dev_image_name):\n");
-	CHECK(sshlink_dev_image_name(true, false, "192.168.1.23"), "a development image with a Wi-Fi address has no zyperos.local");
+	CHECK(sshlink_dev_image_name(true, false, "192.168.1.23"), "a development image with a Wi-Fi address has no retronosflip.local");
 	CHECK(!sshlink_dev_image_name(false, false, "192.168.1.23"), "a release image answers the name with Developer Mode's SSH off");
 	CHECK(!sshlink_dev_image_name(true, true, "192.168.1.23"), "the name taken from File Transfer while it has it");
 	CHECK(!sshlink_dev_image_name(true, false, "") && !sshlink_dev_image_name(true, false, NULL),
@@ -469,7 +469,7 @@ int main(void)
 	       "run folder goes whole, whatever a session left in ~, the card's keys untouched; "
 	       "the password never with a radio, SSH over Wi-Fi only with the choice on and keys "
 	       "alone (-s, every address), a lockout held until a replug; over a port portkeys' SSH, keys "
-	       "only on every link, and none in the in-game menu; a development image's zyperos.local over "
+	       "only on every link, and none in the in-game menu; a development image's retronosflip.local over "
 	       "Wi-Fi while it has an address and File Transfer does not have the name\n");
 	return 0;
 }

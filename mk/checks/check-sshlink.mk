@@ -5,5 +5,5 @@ CHECKS += check-sshlink
 #| choice and a spent plug (the password never with a radio), dropbear's words for each (`-s` and
 #| every address over Wi-Fi, the cable's address alone on the cable), and what counts as a key;
 #| over a port, portkeys' SSH keys only on every link and none in the in-game menu; a development
-#| image's `zyperos.local` over Wi-Fi only with an address and only while File Transfer does not
+#| image's `retronosflip.local` over Wi-Fi only with an address and only while File Transfer does not
 #| have the name

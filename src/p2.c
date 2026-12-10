@@ -130,7 +130,7 @@ bool p2_answer(const char *line, bool *on, unsigned *buttons, int *players)
  * a second (a leave after LEAVE_GRACE_MS), and a game's tick is ten a
  * second anyway */
 #define GUESTS_MS 100
-/* zyperos.local asked again while it would not start: the cable's link comes
+/* retronosflip.local asked again while it would not start: the cable's link comes
  * up a moment after it is bound */
 #define MDNS_RETRY_MS 1000
 /* p2d's time to go on SIGTERM, then SIGKILL, and as long again for that */
@@ -169,7 +169,7 @@ static struct {
 	bool     hot;         /* hotspot_start was asked: hotspot_stop is owed */
 	bool     cable;       /* the cable's link was bound for this */
 	bool     cable_wait;  /* p2d owed once the cable's address is there */
-	bool     mdns;        /* zyperos.local is up */
+	bool     mdns;        /* retronosflip.local is up */
 	bool     starting;    /* the hotspot is coming up; p2d after it */
 	bool     net;         /* on the network the handheld has joined */
 	bool     joining;     /* ...which has no address yet; p2d after it */
@@ -299,7 +299,7 @@ static void fail_now(const char *why, bool tell)
 	g.st = P2_FAILED;
 }
 
-/* The network's address is there: zyperos.local on it, probed for first
+/* The network's address is there: retronosflip.local on it, probed for first
  * (another ZyperOS may be on the network), and p2d on it, which binds it
  * once, at its start */
 static bool net_on(const char *addr, bool tell)
@@ -308,7 +308,7 @@ static bool net_on(const char *addr, bool tell)
 	g.joining = false;
 	g.net_at = g_ops->now();
 	g.mdns = g_ops->net_mdns_start(g.addr);
-	if (!g.mdns) fprintf(stderr, "player 2: no zyperos.local on the network\n");
+	if (!g.mdns) fprintf(stderr, "player 2: no retronosflip.local on the network\n");
 	if (!spawn_p2d(g.addr, false)) {
 		fail_now("p2d did not start on the network", tell);
 		return false;
@@ -462,7 +462,7 @@ static void game_ended(const char *why)
 }
 
 /* On the network: its address while it joins, then p2d on it; once on, the
- * address once a second, and zyperos.local. An address gone, or another
+ * address once a second, and retronosflip.local. An address gone, or another
  * one, ends it: p2d is bound to the old one, and a friend's page cannot
  * follow it to a new one. False when it failed. A name that would not start
  * is not asked again: wlan0 had its address, so nothing later would mend
@@ -623,7 +623,7 @@ const char *p2_join_url(void)
 
 	switch (p2_link_on()) {
 	case P2_HOTSPOT: return "http://" P2_HOTSPOT_ADDR "/play/";
-	case P2_CABLE:   return "http://retronos.local/play/";
+	case P2_CABLE:   return "http://retronosflip.local/play/";
 	case P2_NETWORK:
 		if (g.joining || !g.addr[0]) return "";
 		snprintf(url, sizeof url, "http://%s/play/", g.addr);

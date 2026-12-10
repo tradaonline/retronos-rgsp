@@ -101,7 +101,7 @@ static bool read_rr(const uint8_t *p, size_t n, size_t *off, rr *r)
 	return true;
 }
 
-/* The name a packet would say, lowercase: "zyperos.local"; "" for none */
+/* The name a packet would say, lowercase: "retronosflip.local"; "" for none */
 static void fqdn(const char *host, char *out, size_t n)
 {
 	size_t i;

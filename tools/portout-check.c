@@ -173,7 +173,7 @@ static void reader_checks(void)
 	SHOWS(&R, "Downloading weston\n\r    4%  1.2 MB", "4% 1.2 MB");
 	SHOWS(&R, "ssh: [379] Pubkey auth succeeded for 'root'", "4% 1.2 MB");
 	SHOWS(&R, " from 10.42.0.2:56201\n", "4% 1.2 MB");
-	SHOWS(&R, "\r   18%  5.6 MBmdns: zyperos.local is 10.42.0.1 on usb0\n", "18% 5.6 MB");
+	SHOWS(&R, "\r   18%  5.6 MBmdns: retronosflip.local is 10.42.0.1 on usb0\n", "18% 5.6 MB");
 	SHOWS(&R, "ssh: [401] Exit (root)\nmdns: let go\n", "18% 5.6 MB");
 	SHOWS(&R, "\r  100%portkeys: volume 9 -> 10 (VOL+)\n", "100%");
 	/* port: and kernel: only at a line's start, as a port may say them */

@@ -5,7 +5,7 @@
     tools/px2 find                      (or tools/px2-find.py)
     tools/px2-find.py --net 192.168.1.0/24 [--port 22]
 
-Over Wi-Fi the Pixel answers to zyperos.local while SSH listens there
+Over Wi-Fi the Pixel answers to retronosflip.local while SSH listens there
 (src/mdns.h): Developer Mode's SSH over Wi-Fi on a release image, and a
 development image's own SSH whenever its Wi-Fi has an address. That name is
 tried first. Where it does not resolve (a network that drops multicast, or
@@ -31,7 +31,7 @@ import subprocess
 import sys
 import threading
 
-NAME = 'zyperos.local'
+NAME = 'retronosflip.local'
 OPTS = ['-o', 'ConnectTimeout=8', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=no',
         '-o', 'UserKnownHostsFile=/dev/null', '-o', 'LogLevel=ERROR']
 # The card's size, then ZyperOS's version: what tools/px2 reads to know it
@@ -40,7 +40,7 @@ CARDS = {'62333952': 'the 32 GB test card', '249737216': "my own 128 GB card"}
 
 
 def by_name(seconds=4.0):
-    """zyperos.local's IPv4 address, or None: the system's resolver (mDNS on
+    """retronosflip.local's IPv4 address, or None: the system's resolver (mDNS on
     a Mac), in a thread, as getaddrinfo has no timeout of its own"""
     got = []
 
@@ -138,7 +138,7 @@ def main():
     ap = argparse.ArgumentParser(description='The Pixel 2 on this computer\'s networks, for PX2_HOST.')
     ap.add_argument('--net', action='append', help='a network to look in (CIDR), in place of this computer\'s own')
     ap.add_argument('--port', type=int, default=int(os.environ.get('PX2_PORT', '22')))
-    ap.add_argument('--no-name', action='store_true', help='skip zyperos.local')
+    ap.add_argument('--no-name', action='store_true', help='skip retronosflip.local')
     a = ap.parse_args()
     key = os.environ.get('PX2_KEY', os.path.expanduser('~/.ssh/zyperos_pixel2'))
     ssh = os.environ.get('PX2_SSH', 'ssh')

@@ -5,7 +5,7 @@
  * port; portkeys runs for the whole port, so it keeps SSH up meanwhile, by
  * the same rules but keys only on every link (sshlink_want_port): the cable's
  * address while its link is up, every address over Wi-Fi with SSH over
- * Wi-Fi on, nothing with Developer Mode off. zyperos.local answers as under
+ * Wi-Fi on, nothing with Developer Mode off. retronosflip.local answers as under
  * the launcher. Auto Off does not run over a port (portkeys' battery rule),
  * so nothing here holds it. */
 #ifndef PKSSH_H

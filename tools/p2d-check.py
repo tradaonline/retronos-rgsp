@@ -528,7 +528,7 @@ def captive_redirect(tmp):
             s, h, _ = r.get(path, host='captive.apple.com')
             check(s == 302 and h.get('location') == f'http://127.0.0.1:{r.port}/play/',
                   f'GET {path} for captive.apple.com was {s} to {h.get("location")}')
-        for host in ('127.0.0.1', f'127.0.0.1:{r.port}', 'retronos.local', f'retronos.local:{r.port}'):
+        for host in ('127.0.0.1', f'127.0.0.1:{r.port}', 'retronosflip.local', f'retronosflip.local:{r.port}'):
             s, _, _ = r.get('/play/', host=host)
             check(s == 200, f'GET /play/ for {host} was {s}, wanted the page')
 
@@ -564,15 +564,15 @@ def origin_checked(tmp):
         for origin in (None, 'null', 'http://evil.example', f'http://evil.example:{p}',
                        'http://127.0.0.1', f'http://127.0.0.1:{p + 1}', f'https://127.0.0.1:{p}',
                        f'http://127.0.0.1:{p}.evil.example', f'http://127.0.0.10:{p}',
-                       f'http://127.0.0.1:{p}/', 'http://retronos.local',
-                       f'http://retronos.local.evil.example:{p}'):
+                       f'http://127.0.0.1:{p}/', 'http://retronosflip.local',
+                       f'http://retronosflip.local.evil.example:{p}'):
             h = dict(ws)
             if origin is not None:
                 h['Origin'] = origin
             s, _, _ = r.get('/p2ws', headers=h)
             check(s == 403, f'/p2ws with Origin {origin} was {s}, wanted 403')
         check(sh.guests == 0, 'a refused origin became player 2')
-        for origin in (f'http://127.0.0.1:{p}', f'http://retronos.local:{p}', f'HTTP://Retronos.Local:{p}'):
+        for origin in (f'http://127.0.0.1:{p}', f'http://retronosflip.local:{p}', f'HTTP://RetronosFlip.Local:{p}'):
             a = WS(p, origin=origin)
             check(a.status() == PLAYER2, f'Origin {origin} was not player 2')
             a.close()

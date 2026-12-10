@@ -321,7 +321,7 @@ CORNER_OWN={'charging':'no corner drawn, though --status gave it something to sh
 # MENU > System Update as a card with two system slots sees an update (83 MB,
 # the size of the Pixel 2's two-slot test download, tarikbc/ZyperOS#59)
 UPDATE_NOTES=[
-    'http://zyperos.local: USB File Transfer now has a name you can type, next to its address. The page opens from any browser on the computer, and the address now wins over any other network that uses the same numbers, which fixes File Transfer on some Windows 11 computers.',
+    'http://retronosflip.local: USB File Transfer now has a name you can type, next to its address. The page opens from any browser on the computer, and the address now wins over any other network that uses the same numbers, which fixes File Transfer on some Windows 11 computers.',
     'The connection, step by step: File Transfer shows Cable, Address and Browser as they connect, and if one stalls, a short hint says what to do. It counts browsers, not connections, so one browser shows as one.',
     '"What did you plug in?": when something on the USB port wants power, the Pixel 2 asks: a USB accessory (headphones, a Wi-Fi adapter, a keyboard) or a computer. It never powers a computer by itself. If a computer doesn\'t connect, the Pixel 2 tells you to plug the cable in again. Answered by mistake? The USB mark at the top, or MENU > USB Device, asks again.',
     'MENU > USB Accessories: keep it on Ask, or set Automatic to power accessories right away with no question.',

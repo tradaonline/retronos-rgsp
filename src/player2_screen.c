@@ -115,7 +115,7 @@ static int p2_rows(const p2_view *v, menu_row *rows, p2_bufs *b)
 	else if (v->joining) snprintf(b->how, sizeof b->how, T(S_PLAYER2_JOINING), v->net ? v->net : "");
 	else if (v->st == P2_FAILED) snprintf(b->how, sizeof b->how, "%s", T(S_PLAYER2_FAILED));
 	else if (code) snprintf(b->how, sizeof b->how, "%s", T(S_PLAYER2_SCAN));
-	/* The name, which is what a person types: zyperos.local/play */
+	/* The name, which is what a person types: retronosflip.local/play */
 	else if (on && v->link == P2_CABLE) snprintf(b->how, sizeof b->how, T(S_PLAYER2_CABLE), v->url);
 	else if (v->link == P2_HOTSPOT) snprintf(b->how, sizeof b->how, "%s", T(S_PLAYER2_INTRO_WIFI));
 	else if (net) snprintf(b->how, sizeof b->how, T(S_PLAYER2_INTRO_NETWORK), v->net ? v->net : "");
@@ -579,7 +579,7 @@ static bool p2op_net_addr(char *addr, unsigned n)
 	return true;
 }
 
-/* zyperos.local on the network, probed for first as Wi-Fi File Transfer's
+/* retronosflip.local on the network, probed for first as Wi-Fi File Transfer's
  * is (another ZyperOS may be on it); Developer Mode's SSH over Wi-Fi has the
  * same name on the same address, which goes on as it is (mdns.h), and keeps
  * it after (p2op_mdns_stop) */

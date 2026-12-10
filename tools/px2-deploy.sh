@@ -91,7 +91,7 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/.." && pwd)
 HOST=${PX2_HOST:-$("$HERE/cable-host" | head -n 1)}
-HOST=${HOST:-zyperos.local}
+HOST=${HOST:-retronosflip.local}
 PORT=${PX2_PORT:-22}
 KEY=${PX2_KEY:-$HOME/.ssh/zyperos_pixel2}
 SSH_BIN=${PX2_SSH:-ssh}

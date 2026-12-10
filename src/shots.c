@@ -2226,7 +2226,7 @@ static void shot_compose_once(app *a)
 			menu_draw(a, T(S_XFER_DEV_HEADING), rows, n, DEV_ROW_WIFI, menu_std_width(a), MENU_ZYPEROS);
 		} else if (shot_dev == 4) {
 			/* over Wi-Fi, one key, somebody signed in */
-			n = dev_rows(rows, lines, true, true, true, "192.168.110.68", "zyperos.local", "",
+			n = dev_rows(rows, lines, true, true, true, "192.168.110.68", "retronosflip.local", "",
 			             1, said);
 			menu_draw(a, T(S_XFER_DEV_HEADING), rows, n, DEV_ROW_WIFI, menu_std_width(a), MENU_ZYPEROS);
 		} else if (shot_dev == 5) {
@@ -2308,7 +2308,7 @@ static void shot_compose_once(app *a)
 		/* Off Wi-Fi the heading says so, with no name, as the screen does;
 		 * on the cable the name is the unit's own (mdns_name) */
 		snprintf(own, sizeof own, "%s.local", plat_cable_id()->name);
-		const char *name = shot_steps_noname || phone ? "" : cable ? own : "zyperos.local";
+		const char *name = shot_steps_noname || phone ? "" : cable ? own : "retronosflip.local";
 
 		/* the steps' heading, in a menu's panel */
 		if (!cable && st.step == LS_LINK) hare_head(head, sizeof head, 0, NULL, T(S_XFER_WIFI_GONE), "4071");
@@ -2397,7 +2397,7 @@ static void shot_compose_once(app *a)
 			char own[48];
 
 			snprintf(own, sizeof own, "%s.local", plat_cable_id()->name);
-			hare_preview(a, gone ? "" : cable ? own : "zyperos.local",
+			hare_preview(a, gone ? "" : cable ? own : "retronosflip.local",
 			             gone ? T(S_XFER_WIFI_GONE) : cable ? plat_cable_addr() : shot_hare_addr,
 			             "4071", shot_hare_who, cable ? "1 signed in" : NULL, now,
 			             m == 4 ? S_KEYHINT_HIDE

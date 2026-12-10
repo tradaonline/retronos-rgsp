@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* retronos.local's responder (src/mdns.h), fed real queries.
+/* retronosflip.local's responder (src/mdns.h), fed real queries.
  *
  * The queries below are what a Mac sent on 2026-11-10, read off the wire as
  * it looked the name up (dns-sd -G v4 and -G v4v6, and dig's one-shot query
@@ -42,17 +42,17 @@ static size_t unhex(const char *h, uint8_t *out, size_t on)
 }
 
 /* Read off a Mac's Wi-Fi, 2026-11-10 */
-static const char *MAC_QU_A   = "00000000000100000000000008726574726f6e6f73056c6f63616c0000018001";
-static const char *MAC_QM_A   = "00000000000100000000000008726574726f6e6f73056c6f63616c0000010001";
+static const char *MAC_QU_A   = "0000000000010000000000000c726574726f6e6f73666c6970056c6f63616c0000018001";
+static const char *MAC_QM_A   = "0000000000010000000000000c726574726f6e6f73666c6970056c6f63616c0000010001";
 static const char *MAC_QU_AAAA_A =
-	"00000000000200000000000008726574726f6e6f73056c6f63616c00001c8001c00c00018001";
+	"0000000000020000000000000c726574726f6e6f73666c6970056c6f63616c00001c8001c00c00018001";
 static const char *MAC_QM_AAAA_A =
-	"00000000000200000000000008726574726f6e6f73056c6f63616c00001c0001c00c00010001";
+	"0000000000020000000000000c726574726f6e6f73666c6970056c6f63616c00001c0001c00c00010001";
 static const char *DIG_LEGACY =
-	"3ed20120000100000000000108726574726f6e6f73056c6f63616c00000100010000291000000000000000";
+	"3ed2012000010000000000010c726574726f6e6f73666c6970056c6f63616c00000100010000291000000000000000";
 
 /* A handheld on its cable, at its own address (src/cableid.h's test serial) */
-static const mdns_self ME = { "retronos", { 10, 42, 99, 45 }, "" };
+static const mdns_self ME = { "retronosflip", { 10, 42, 99, 45 }, "" };
 
 static unsigned u16(const uint8_t *p) { return (unsigned)p[0] << 8 | p[1]; }
 static unsigned long u32(const uint8_t *p)
@@ -97,7 +97,7 @@ static int parse(const uint8_t *p, size_t n, parsed *o)
 
 static void check_a(const parsed *o, unsigned i, unsigned cls, unsigned long ttl, const char *what)
 {
-	CHECK(!strcmp(o->rr[i].name, "retronos.local"), "%s: record %u's name is %s", what, i, o->rr[i].name);
+	CHECK(!strcmp(o->rr[i].name, "retronosflip.local"), "%s: record %u's name is %s", what, i, o->rr[i].name);
 	CHECK(o->rr[i].type == 1, "%s: record %u is type %u, not A", what, i, o->rr[i].type);
 	CHECK(o->rr[i].cls == cls, "%s: record %u's class is %#x, not %#x", what, i, o->rr[i].cls, cls);
 	CHECK(o->rr[i].ttl == ttl, "%s: record %u's TTL is %lu, not %lu", what, i, o->rr[i].ttl, ttl);
@@ -106,15 +106,15 @@ static void check_a(const parsed *o, unsigned i, unsigned cls, unsigned long ttl
 
 static void check_nsec(const parsed *o, unsigned i, unsigned cls, unsigned long ttl, const char *what)
 {
-	/* The next name in full (15 bytes), then window 0, one byte, A's bit */
-	static const uint8_t want[] = { 8, 'r', 'e', 't', 'r', 'o', 'n', 'o', 's', 5, 'l', 'o', 'c', 'a', 'l', 0, 0, 1, 0x40 };
+	/* The next name in full (19 bytes), then window 0, one byte, A's bit */
+	static const uint8_t want[] = { 12, 'r', 'e', 't', 'r', 'o', 'n', 'o', 's', 'f', 'l', 'i', 'p', 5, 'l', 'o', 'c', 'a', 'l', 0, 0, 1, 0x40 };
 
-	CHECK(!strcmp(o->rr[i].name, "retronos.local"), "%s: NSEC's name is %s", what, o->rr[i].name);
+	CHECK(!strcmp(o->rr[i].name, "retronosflip.local"), "%s: NSEC's name is %s", what, o->rr[i].name);
 	CHECK(o->rr[i].type == 47, "%s: record %u is type %u, not NSEC", what, i, o->rr[i].type);
 	CHECK(o->rr[i].cls == cls, "%s: NSEC's class is %#x", what, o->rr[i].cls);
 	CHECK(o->rr[i].ttl == ttl, "%s: NSEC's TTL is %lu", what, o->rr[i].ttl);
 	CHECK(o->rr[i].dlen == sizeof want && !memcmp(o->rr[i].data, want, sizeof want),
-	      "%s: NSEC's data is not 'retronos.local, A only'", what);
+	      "%s: NSEC's data is not 'retronosflip.local, A only'", what);
 }
 
 static mdns_reply answer(const char *hex, uint16_t port, uint8_t *out, size_t on, parsed *o)
@@ -160,7 +160,7 @@ static void real_queries(void)
 	 * carried is not repeated */
 	r = answer(DIG_LEGACY, 49511, out, sizeof out, &o);
 	CHECK(r.len && r.unicast, "dig's legacy query: no unicast answer");
-	CHECK(o.id == 0x3ed2 && o.qd == 1 && !strcmp(o.qname, "retronos.local") && o.an == 1 && o.ar == 1,
+	CHECK(o.id == 0x3ed2 && o.qd == 1 && !strcmp(o.qname, "retronosflip.local") && o.an == 1 && o.ar == 1,
 	      "legacy: id %#x qd %u q %s an %u ar %u", o.id, o.qd, o.qname, o.an, o.ar);
 	check_a(&o, 0, 0x0001, 10, "legacy");
 	check_nsec(&o, 1, 0x0001, 10, "legacy");
@@ -182,10 +182,10 @@ static void real_queries(void)
 		uint8_t q[64];
 		size_t n = unhex(MAC_QM_A, q, sizeof q);
 
-		memcpy(q + 13, "ReTrOnOs", 8);
-		memcpy(q + 22, "LOCAL", 5);
+		memcpy(q + 13, "ReTrOnOsFlIp", 12);
+		memcpy(q + 26, "LOCAL", 5);
 		r = mdns_respond(&ME, q, n, 5353, out, sizeof out);
-		CHECK(r.len, "ReTrOnOs.LOCAL is not answered");
+		CHECK(r.len, "ReTrOnOsFlIp.LOCAL is not answered");
 	}
 
 	/* Another name, a response, an update: nothing */
@@ -267,7 +267,7 @@ static void hostile(void)
 		                                  14, 'r', 'e', 't', 'r', 'o', 'n', 'o', 's', '.', 'l', 'o', 'c', 'a', 'l', 0, 0, 1, 0, 1 };
 
 		CHECK(!mdns_respond(&ME, dotted, sizeof dotted, 5353, out, sizeof out).len,
-		      "the one label 'retronos.local' was answered");
+		      "the one label 'retronosflip.local' was answered");
 	}
 	for (i = 0; i < 200000; i++) {
 		size_t n = 12 + (seed = seed * 1103515245u + 12345u) % 80;
@@ -275,7 +275,7 @@ static void hostile(void)
 		for (k = 0; k < n; k++) q[k] = (uint8_t)((seed = seed * 1103515245u + 12345u) >> 16);
 		/* Often a query with a question or two, so the parse goes deep */
 		if (i & 1) { q[2] = 0; q[3] = 0; q[4] = 0; q[5] = (uint8_t)(1 + i % 3); }
-		if (i % 7 == 0) memcpy(q + 12, "\x08retronos\x05local\x00", n - 12 < 16 ? n - 12 : 16);
+		if (i % 7 == 0) memcpy(q + 12, "\x0cretronosflip\x05local\x00", n - 12 < 20 ? n - 12 : 20);
 		(void)mdns_respond(&ME, q, n, (uint16_t)(i % 3 ? 5353 : 1234), out, sizeof out);
 		(void)mdns_clash(&ME, q, n);
 	}
@@ -283,15 +283,15 @@ static void hostile(void)
 
 static void names(void)
 {
-	char h[MDNS_HOST_MAX] = "retronos";
+	char h[MDNS_HOST_MAX] = "retronosflip";
 
 	mdns_next_host(h, sizeof h);
-	CHECK(!strcmp(h, "retronos-2"), "after retronos: %s", h);
+	CHECK(!strcmp(h, "retronosflip-2"), "after retronosflip: %s", h);
 	mdns_next_host(h, sizeof h);
-	CHECK(!strcmp(h, "retronos-3"), "after retronos-2: %s", h);
-	snprintf(h, sizeof h, "retronos-9");
+	CHECK(!strcmp(h, "retronosflip-3"), "after retronosflip-2: %s", h);
+	snprintf(h, sizeof h, "retronosflip-9");
 	mdns_next_host(h, sizeof h);
-	CHECK(!strcmp(h, "retronos-10"), "after retronos-9: %s", h);
+	CHECK(!strcmp(h, "retronosflip-10"), "after retronosflip-9: %s", h);
 	snprintf(h, sizeof h, "my-pixel");
 	mdns_next_host(h, sizeof h);
 	CHECK(!strcmp(h, "my-pixel-2"), "after my-pixel: %s", h);
@@ -374,8 +374,8 @@ static int who_answers(const char *host, uint8_t addr[4])
 	int i, found = -1;
 
 	/* Same length names only: rewritten in place */
-	if (strlen(host) != 8) {
-		/* retronos-2: the name built by hand */
+	if (strlen(host) != 12) {
+		/* retronosflip-2: the name built by hand */
 		size_t at = 12, hl = strlen(host);
 
 		q[at++] = (uint8_t)hl;
@@ -413,28 +413,28 @@ static void two_on_wifi(void)
 	net_run(0, 4000);
 	CHECK(mdns_engine_ready(&net.e[0]) && mdns_engine_ready(&net.e[1]), "two at once: not both settled");
 	CHECK(strcmp(net.e[0].me.host, net.e[1].me.host), "two at once: both are %s", net.e[0].me.host);
-	CHECK((!strcmp(net.e[0].me.host, "retronos") && !strcmp(net.e[1].me.host, "retronos-2")) ||
-	      (!strcmp(net.e[1].me.host, "retronos") && !strcmp(net.e[0].me.host, "retronos-2")),
+	CHECK((!strcmp(net.e[0].me.host, "retronosflip") && !strcmp(net.e[1].me.host, "retronosflip-2")) ||
+	      (!strcmp(net.e[1].me.host, "retronosflip") && !strcmp(net.e[0].me.host, "retronosflip-2")),
 	      "two at once: %s and %s", net.e[0].me.host, net.e[1].me.host);
-	CHECK(who_answers("retronos", got) >= 0, "two at once: nobody answers retronos.local");
-	CHECK(who_answers("retronos-2", got) >= 0, "two at once: nobody answers retronos-2.local");
+	CHECK(who_answers("retronosflip", got) >= 0, "two at once: nobody answers retronosflip.local");
+	CHECK(who_answers("retronosflip-2", got) >= 0, "two at once: nobody answers retronosflip-2.local");
 
-	/* A third, later: retronos and retronos-2 answer its probes, so -3 */
+	/* A third, later: retronosflip and retronosflip-2 answer its probes, so -3 */
 	add_host(c, true);
 	net_run(4010, 8000);
-	CHECK(mdns_engine_ready(&net.e[2]) && !strcmp(net.e[2].me.host, "retronos-3"),
+	CHECK(mdns_engine_ready(&net.e[2]) && !strcmp(net.e[2].me.host, "retronosflip-3"),
 	      "the third: %s", net.e[2].me.host);
-	CHECK(who_answers("retronos-3", got) == 2 && !memcmp(got, c, 4), "retronos-3.local is not the third");
+	CHECK(who_answers("retronosflip-3", got) == 2 && !memcmp(got, c, 4), "retronosflip-3.local is not the third");
 
-	/* One after the other: the first keeps retronos, the second takes -2 */
+	/* One after the other: the first keeps retronosflip, the second takes -2 */
 	memset(&net, 0, sizeof net);
 	add_host(b, true);
 	net_run(0, 3000);
 	add_host(a, true);
 	net_run(3010, 6000);
-	CHECK(!strcmp(net.e[0].me.host, "retronos") && !strcmp(net.e[1].me.host, "retronos-2"),
+	CHECK(!strcmp(net.e[0].me.host, "retronosflip") && !strcmp(net.e[1].me.host, "retronosflip-2"),
 	      "one after the other: %s and %s", net.e[0].me.host, net.e[1].me.host);
-	CHECK(who_answers("retronos", got) == 0 && !memcmp(got, b, 4), "retronos.local is not the first");
+	CHECK(who_answers("retronosflip", got) == 0 && !memcmp(got, b, 4), "retronosflip.local is not the first");
 
 	/* The first lets go (its goodbye says TTL 0): that is no clash, and
 	 * the second keeps its name until it starts again */
@@ -456,22 +456,22 @@ static void the_cable(void)
 	memset(&net, 0, sizeof net);
 	add_host(px, false);
 	net_run(0, 0);
-	CHECK(mdns_engine_ready(&net.e[0]) && !strcmp(net.e[0].me.host, "retronos"),
+	CHECK(mdns_engine_ready(&net.e[0]) && !strcmp(net.e[0].me.host, "retronosflip"),
 	      "the cable: not ready at once");
-	CHECK(who_answers("retronos", got) == 0 && !memcmp(got, px, 4), "the cable: retronos.local is not 10.42.99.45");
+	CHECK(who_answers("retronosflip", got) == 0 && !memcmp(got, px, 4), "the cable: retronosflip.local is not 10.42.99.45");
 }
 
 static void probes(void)
 {
-	static const mdns_self b = { "retronos", { 192, 168, 1, 60 }, "" };
-	static const mdns_self c = { "retronos", { 192, 168, 1, 70 }, "" };
+	static const mdns_self b = { "retronosflip", { 192, 168, 1, 60 }, "" };
+	static const mdns_self c = { "retronosflip", { 192, 168, 1, 70 }, "" };
 	uint8_t p[256], out[512];
 	size_t n = mdns_probe_packet(&b, p, sizeof p);
 	parsed o;
 	mdns_reply r;
 
 	CHECK(n && parse(p, n, &o), "a probe that does not parse");
-	CHECK(o.flags == 0 && o.qd == 1 && o.ns == 1 && !strcmp(o.qname, "retronos.local") &&
+	CHECK(o.flags == 0 && o.qd == 1 && o.ns == 1 && !strcmp(o.qname, "retronosflip.local") &&
 	      o.rr[0].type == 1 && o.rr[0].cls == 1 && !memcmp(o.rr[0].data, b.addr, 4),
 	      "the probe is not a QU ANY query with its A in authority");
 	/* Its own probe back is no clash; c's, with a later address, wins */
@@ -592,7 +592,7 @@ static void squatter(void)
 	mdns_engine e;
 	unsigned t;
 	int renames = 0;
-	char last[MDNS_HOST_MAX] = "retronos";
+	char last[MDNS_HOST_MAX] = "retronosflip";
 
 	mdns_engine_init(&e, mine, mask, true, count_send, NULL);
 	for (t = 0; t < 30000 && !e.gave_up; t += 10) {
@@ -608,7 +608,7 @@ static void squatter(void)
 			snprintf(them.host, sizeof them.host, "%s", e.me.host);
 			n = mdns_announce_packet(&them, a, sizeof a, false);
 			mdns_engine_packet(&e, a, n, &f, t);
-			/* (given up, retronos's name is none: no rename) */
+			/* (given up, retronosflip's name is none: no rename) */
 			if (e.me.host[0] && strcmp(last, e.me.host)) {
 				renames++;
 				snprintf(last, sizeof last, "%s", e.me.host);
@@ -679,15 +679,15 @@ static bool a_of(const parsed *o, unsigned i, const char *fq, const uint8_t addr
 	return o->rr[i].type == 1 && !strcmp(o->rr[i].name, fq) && o->rr[i].dlen == 4 && !memcmp(o->rr[i].data, addr, 4);
 }
 
-/* The handheld's own name beside retronos (mdns_use_own, src/cableid.h):
- * answered alone or with retronos in one packet, any case, its AAAA with the
+/* The handheld's own name beside retronosflip (mdns_use_own, src/cableid.h):
+ * answered alone or with retronosflip in one packet, any case, its AAAA with the
  * NSEC; never probed for, so another's answer for it is no clash; announced
- * and said goodbye with retronos. On the cable alone: the engine that probes
+ * and said goodbye with retronosflip. On the cable alone: the engine that probes
  * (Wi-Fi) never answers it, and the cable's answers both names */
 static void own_name(void)
 {
 	static const char *const own_fq = "pixel2-4f2a.local";
-	static const char *const one[] = { "pixel2-4f2a.local" }, *const both[] = { "retronos.local", "pixel2-4f2a.local" },
+	static const char *const one[] = { "pixel2-4f2a.local" }, *const both[] = { "retronosflip.local", "pixel2-4f2a.local" },
 	                         *const upper[] = { "PIXEL2-4F2A.local" }, *const other[] = { "pixel2-0000.local" };
 	static const unsigned a1[] = { 1 }, aaaa1[] = { 28 }, a2[] = { 1, 1 };
 	mdns_self me = ME;
@@ -710,8 +710,8 @@ static void own_name(void)
 	      a_of(&o, 1, own_fq, ME.addr), "the own name's AAAA: no NSEC with the A beside it");
 	n = query(q, sizeof q, both, a2, 2, true);
 	r = mdns_respond(&me, q, n, 5353, out, sizeof out);
-	CHECK(r.len && parse(out, r.len, &o) && o.an == 2 && o.ar == 2 && a_of(&o, 0, "retronos.local", ME.addr) &&
-	      a_of(&o, 1, own_fq, ME.addr) && nsec_of(&o, 2, "retronos.local") && nsec_of(&o, 3, own_fq),
+	CHECK(r.len && parse(out, r.len, &o) && o.an == 2 && o.ar == 2 && a_of(&o, 0, "retronosflip.local", ME.addr) &&
+	      a_of(&o, 1, own_fq, ME.addr) && nsec_of(&o, 2, "retronosflip.local") && nsec_of(&o, 3, own_fq),
 	      "both names in one query: not both answered (an %u ar %u)", o.an, o.ar);
 	n = query(q, sizeof q, other, a1, 1, true);
 	CHECK(mdns_respond(&me, q, n, 5353, out, sizeof out).len == 0, "another unit's name answered");
@@ -725,21 +725,21 @@ static void own_name(void)
 		CHECK(mdns_respond(&me, q, n + sizeof known, 5353, out, sizeof out).len == 0,
 		      "the own name's known answer was said again");
 	}
-	/* Without it, retronos alone, as before */
+	/* Without it, retronosflip alone, as before */
 	n = query(q, sizeof q, one, a1, 1, true);
 	CHECK(mdns_respond(&ME, q, n, 5353, out, sizeof out).len == 0, "the own name answered with none set");
 
-	/* Announced and said goodbye with retronos; the probe is retronos's alone */
+	/* Announced and said goodbye with retronosflip; the probe is retronosflip's alone */
 	n = mdns_announce_packet(&me, out, sizeof out, false);
-	CHECK(n && parse(out, n, &o) && o.an == 2 && o.ar == 2 && a_of(&o, 0, "retronos.local", ME.addr) &&
-	      a_of(&o, 1, own_fq, ME.addr) && nsec_of(&o, 2, "retronos.local") && nsec_of(&o, 3, own_fq) &&
+	CHECK(n && parse(out, n, &o) && o.an == 2 && o.ar == 2 && a_of(&o, 0, "retronosflip.local", ME.addr) &&
+	      a_of(&o, 1, own_fq, ME.addr) && nsec_of(&o, 2, "retronosflip.local") && nsec_of(&o, 3, own_fq) &&
 	      o.rr[1].ttl == 120, "the announcement does not carry both names");
 	n = mdns_announce_packet(&me, out, sizeof out, true);
 	CHECK(n && parse(out, n, &o) && o.an == 2 && o.rr[0].ttl == 0 && o.rr[1].ttl == 0 && o.rr[3].ttl == 0,
 	      "the goodbye does not let both names go");
 	n = mdns_probe_packet(&me, out, sizeof out);
-	CHECK(n && parse(out, n, &o) && o.qd == 1 && !strcmp(o.qname, "retronos.local") && o.ns == 1,
-	      "the probe asks for more than retronos");
+	CHECK(n && parse(out, n, &o) && o.qd == 1 && !strcmp(o.qname, "retronosflip.local") && o.ns == 1,
+	      "the probe asks for more than retronosflip");
 	/* Somebody's answer for the own name with another address: no clash */
 	{
 		mdns_self them = { "", { 10, 42, 9, 1 }, "pixel2-4f2a" };
@@ -748,12 +748,12 @@ static void own_name(void)
 		CHECK(n && mdns_clash(&me, out, n) == MDNS_NO_CLASH, "an answer for the own name read as a clash");
 	}
 	/* On Wi-Fi: no own name at all. The engine that probes keeps none, so a
-	 * query for it is never answered, while retronos is probed for nor once
-	 * it is ready, and the announcement says retronos alone */
+	 * query for it is never answered, while retronosflip is probed for nor once
+	 * it is ready, and the announcement says retronosflip alone */
 	{
 		static const uint8_t mask[4] = { 255, 255, 255, 0 };
 		static const uint8_t mine[4] = { 192, 168, 1, 50 };
-		static const char *const zy[] = { "retronos.local" };
+		static const char *const zy[] = { "retronosflip.local" };
 		mdns_from f = { .src = { 192, 168, 1, 9 }, .dst = { 224, 0, 0, 251 }, .port = 5353, .ttl = 255,
 		                .to_group = true };
 		mdns_engine e;
@@ -770,22 +770,22 @@ static void own_name(void)
 		CHECK(!g_last_len, "Wi-Fi: the own name answered while probing");
 		n = query(q, sizeof q, zy, a1, 1, true);
 		mdns_engine_packet(&e, q, n, &f, 20);
-		CHECK(!g_last_len, "Wi-Fi: retronos answered while it was still probed for");
+		CHECK(!g_last_len, "Wi-Fi: retronosflip answered while it was still probed for");
 		for (t = 10; t < 4000; t += 10) mdns_engine_tick(&e, t);
 		CHECK(mdns_engine_ready(&e) && g_last_len && parse(g_last, g_last_len, &o) && o.an == 1 &&
-		      a_of(&o, 0, "retronos.local", mine), "Wi-Fi: the announcement is not retronos alone");
+		      a_of(&o, 0, "retronosflip.local", mine), "Wi-Fi: the announcement is not retronosflip alone");
 		g_last_len = 0;
 		n = query(q, sizeof q, one, a1, 1, false);
 		mdns_engine_packet(&e, q, n, &f, t);
 		CHECK(!g_last_len, "Wi-Fi: the own name answered once ready");
 		n = query(q, sizeof q, both, a2, 2, false);
 		mdns_engine_packet(&e, q, n, &f, t + 1000);
-		CHECK(g_last_len && parse(g_last, g_last_len, &o) && o.an == 1 && a_of(&o, 0, "retronos.local", mine),
-		      "Wi-Fi: asked both names, not retronos alone in the answer");
+		CHECK(g_last_len && parse(g_last, g_last_len, &o) && o.an == 1 && a_of(&o, 0, "retronosflip.local", mine),
+		      "Wi-Fi: asked both names, not retronosflip alone in the answer");
 		n = query(q, sizeof q, zy, a1, 1, false);
 		g_last_len = 0;
 		mdns_engine_packet(&e, q, n, &f, t + 2000);
-		CHECK(g_last_len, "Wi-Fi: retronos not answered");
+		CHECK(g_last_len, "Wi-Fi: retronosflip not answered");
 		mdns_engine_own(&e, NULL);
 		CHECK(!e.me.own[0], "no own name set: still one");
 	}
@@ -793,7 +793,7 @@ static void own_name(void)
 	 * answered, each alone and both in one query */
 	{
 		static const uint8_t cable[4] = { 255, 255, 255, 252 };
-		static const char *const zy[] = { "retronos.local" };
+		static const char *const zy[] = { "retronosflip.local" };
 		mdns_from f = { .src = { 10, 42, 99, 46 }, .dst = { 224, 0, 0, 251 }, .port = 5353, .ttl = 255,
 		                .to_group = true };
 		mdns_engine e;
@@ -803,7 +803,7 @@ static void own_name(void)
 		mdns_engine_own(&e, "pixel2-4f2a");
 		mdns_engine_tick(&e, 0);
 		CHECK(mdns_engine_ready(&e) && g_last_len && parse(g_last, g_last_len, &o) && o.an == 2 &&
-		      a_of(&o, 0, "retronos.local", ME.addr) && a_of(&o, 1, own_fq, ME.addr),
+		      a_of(&o, 0, "retronosflip.local", ME.addr) && a_of(&o, 1, own_fq, ME.addr),
 		      "the cable: both names not announced at once");
 		g_last_len = 0;
 		n = query(q, sizeof q, one, a1, 1, false);
@@ -813,18 +813,18 @@ static void own_name(void)
 		g_last_len = 0;
 		n = query(q, sizeof q, zy, a1, 1, false);
 		mdns_engine_packet(&e, q, n, &f, 2500);
-		CHECK(g_last_len && parse(g_last, g_last_len, &o) && o.an == 1 && a_of(&o, 0, "retronos.local", ME.addr),
-		      "the cable: retronos not answered beside the own name");
+		CHECK(g_last_len && parse(g_last, g_last_len, &o) && o.an == 1 && a_of(&o, 0, "retronosflip.local", ME.addr),
+		      "the cable: retronosflip not answered beside the own name");
 		g_last_len = 0;
 		n = query(q, sizeof q, both, a2, 2, false);
 		mdns_engine_packet(&e, q, n, &f, 3500);
-		CHECK(g_last_len && parse(g_last, g_last_len, &o) && o.an == 2 && a_of(&o, 0, "retronos.local", ME.addr) &&
+		CHECK(g_last_len && parse(g_last, g_last_len, &o) && o.an == 2 && a_of(&o, 0, "retronosflip.local", ME.addr) &&
 		      a_of(&o, 1, own_fq, ME.addr), "the cable: both names asked, not both answered");
 	}
 }
 
 /* A Wi-Fi handheld at 192.168.1.50 through its probes and announcements,
- * with nothing else on the network: ready, as retronos */
+ * with nothing else on the network: ready, as retronosflip */
 static const uint8_t WIFI_MASK[4] = { 255, 255, 255, 0 };
 static const uint8_t WIFI_ME[4] = { 192, 168, 1, 50 };
 
@@ -836,17 +836,17 @@ static void wifi_ready(mdns_engine *e)
 	for (t = 0; t <= 3000; t += 10) mdns_engine_tick(e, t);
 }
 
-/* What would take its name: retronos.local is 192.168.1.66, and a probe
- * for retronos from 192.168.1.200, a later address, which wins the
+/* What would take its name: retronosflip.local is 192.168.1.66, and a probe
+ * for retronosflip from 192.168.1.200, a later address, which wins the
  * tie-break against 192.168.1.50 */
 static uint8_t taker_ans[256], taker_prb[256];
 static size_t taker_an, taker_pn;
 
 static void takers(void)
 {
-	static const mdns_self them = { "retronos", { 192, 168, 1, 66 }, "" };
-	static const mdns_self later = { "retronos", { 192, 168, 1, 200 }, "" };
-	static const mdns_self mine = { "retronos", { 192, 168, 1, 50 }, "" };
+	static const mdns_self them = { "retronosflip", { 192, 168, 1, 66 }, "" };
+	static const mdns_self later = { "retronosflip", { 192, 168, 1, 200 }, "" };
+	static const mdns_self mine = { "retronosflip", { 192, 168, 1, 50 }, "" };
 
 	taker_an = mdns_announce_packet(&them, taker_ans, sizeof taker_ans, false);
 	taker_pn = mdns_probe_packet(&later, taker_prb, sizeof taker_prb);
@@ -896,7 +896,7 @@ static void off_link(void)
 
 	for (pass = 0; pass < 2; pass++) {
 		probe_among(&e, pass, &grp, &uni, ttls, (size_t)nttl);
-		CHECK(mdns_engine_ready(&e) && !strcmp(e.me.host, "retronos") && e.clashes == 0,
+		CHECK(mdns_engine_ready(&e) && !strcmp(e.me.host, "retronosflip") && e.clashes == 0,
 		      "off the link, %s while probing: %s, %d clashes, %s",
 		      pass ? "a winning probe" : "an answer", e.me.host, e.clashes,
 		      mdns_engine_ready(&e) ? "ready" : "not ready");
@@ -916,7 +916,7 @@ static void off_link(void)
 	CHECK(!mdns_engine_ready(&e), "an answer for the name with TTL 255 was no clash");
 	grp.ttl = 255;
 	mdns_engine_packet(&e, taker_ans, taker_an, &grp, 5010);
-	CHECK(!strcmp(e.me.host, "retronos-2"), "an answer with TTL 255 while probing: %s", e.me.host);
+	CHECK(!strcmp(e.me.host, "retronosflip-2"), "an answer with TTL 255 while probing: %s", e.me.host);
 }
 
 /* From a port other than 5353 (RFC 6762 6): an answer is ignored, and a
@@ -937,7 +937,7 @@ static void other_port(void)
 
 	for (pass = 0; pass < 2; pass++) {
 		probe_among(&e, pass, &grp, &uni, ttl255, 1);
-		CHECK(mdns_engine_ready(&e) && !strcmp(e.me.host, "retronos") && e.clashes == 0,
+		CHECK(mdns_engine_ready(&e) && !strcmp(e.me.host, "retronosflip") && e.clashes == 0,
 		      "port 49152, %s while probing: %s, %d clashes, %s",
 		      pass ? "a winning probe" : "an answer", e.me.host, e.clashes,
 		      mdns_engine_ready(&e) ? "ready" : "not ready");
@@ -945,7 +945,7 @@ static void other_port(void)
 	wifi_ready(&e);
 	mdns_engine_packet(&e, taker_ans, taker_an, &grp, 4000);
 	mdns_engine_packet(&e, taker_ans, taker_an, &uni, 4000);
-	CHECK(mdns_engine_ready(&e) && !strcmp(e.me.host, "retronos"),
+	CHECK(mdns_engine_ready(&e) && !strcmp(e.me.host, "retronosflip"),
 	      "port 49152: probing again for an answer");
 	/* A one-shot query from that port: answered, by unicast */
 	memset(&sent, 0, sizeof sent);

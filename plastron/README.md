@@ -253,7 +253,7 @@ A /30 is narrower than any other network the computer is on, so the
 handheld's address is always routed down the cable, even when the computer's
 Wi-Fi or a VPN also uses `10.42.0.0/16`. While ZyperOS's USB File Transfer
 (or Developer Mode's SSH) has the link, the launcher answers multicast DNS on
-`usb0` for `zyperos.local` and for the handheld's own name
+`usb0` for `retronosflip.local` and for the handheld's own name
 (`pixel2-4f2a.local`).
 
 On the Pixel 2 the USB port charges only until asked. A development build
@@ -265,7 +265,7 @@ on the card as `.userdata/pixel2/developer` ("1" or "0"), which `S40usbgadget`
 reads at boot; a release build never binds at boot and ignores the file.
 
 In a release build, choose File Transfer (or open USB File Transfer on the
-handheld) and `ssh root@zyperos.local`, or the address on the File Transfer
+handheld) and `ssh root@retronosflip.local`, or the address on the File Transfer
 page, with the PIN it shows; `ssh-copy-id` saves a
 key on the card for later. SSH stops when the screen closes.
 

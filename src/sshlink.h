@@ -222,7 +222,7 @@ sshlink_mode sshlink_want_port(const sshlink_facts *f, bool devmode);
  * built with (plastron's local/authorized_keys) and no password (root has
  * none, and dropbear turns an empty one down): SSH over Wi-Fi, keys only,
  * from the first boot, with nothing of Developer Mode's in it. What it
- * lacked was the name: zyperos.local on the Wi-Fi address, as Developer
+ * lacked was the name: retronosflip.local on the Wi-Fi address, as Developer
  * Mode's SSH over Wi-Fi answers it on a release image (src/mdns.h), so a
  * computer on the same network reaches a test build without the cable.
  * Whether to answer it now: on a development image, with an address on the

@@ -3309,7 +3309,7 @@ two switches, **SSH over Wi-Fi** (Off as it ships) and **Developer Mode**
 (On), each turned over by A, Left or Right; a rule; then up to three
 full-width **text-dim** lines, left-aligned: what to type (`ssh root@<address>`,
 the address first as Wi-Fi File Transfer has it, then over Wi-Fi
-`ssh root@zyperos.local`, or on the cable "Password: x7k4mq2d"), the keys
+`ssh root@retronosflip.local`, or on the cable "Password: x7k4mq2d"), the keys
 SSH takes, the Developer folder's and ssh-copy-id's alike ("1 key on the
 card"; with none, where one goes: "No key in the Developer folder"), and,
 only while nothing listens, why ("SSH not with Wi-Fi", "SSH needs a key",
@@ -4808,12 +4808,12 @@ The transfer panel (11.3) of USB and Wi-Fi File Transfer, 2026-11-10. Its
 heading, in **label** **text-soft**, has the handheld's name on the network
 beside its address and the PIN. The address comes first, over the cable as
 over Wi-Fi, and the name beside the PIN: "192.168.1.42" over "PIN 4071 ·
-zyperos.local", or on the cable "10.42.99.45" over "PIN 4071 ·
+retronosflip.local", or on the cable "10.42.99.45" over "PIN 4071 ·
 pixel2-4f2a.local". Over Wi-Fi anyone on the network could
 answer for a name, and what a person types should come from the handheld's
 own screen. Over the cable the name came first until 2026-11-23, but
 Windows does not resolve it there (Discord: Edge, Chrome and Firefox could
-not open http://zyperos.local over the cable, and the address could), and
+not open http://retronosflip.local over the cable, and the address could), and
 the address works on every computer (`make check-xferway`). With a port
 other than 80 both carry it. Where the PIN and the name do not fit one line
 of the steps' heading (Chinese, with the cable's own name), the PIN moves up
@@ -4824,11 +4824,11 @@ chip's serial, so the serial cannot be read back from them: a /30 in
 10.42.2.0 to 10.42.255.255, the handheld first and the computer second, and
 the device's id with four hex digits of the hash ("pixel2-4f2a.local"). Two
 handhelds on one computer have two addresses and two names. Every handheld
-answers zyperos.local on the cable too, but with two on one computer that
+answers retronosflip.local on the cable too, but with two on one computer that
 name reaches only one of them, so the screen shows the handheld's own. The
 own name is the cable's alone: on Wi-Fi a name that is the same on every
 network would let others on a shared one follow the handheld, so there the
-name is zyperos.local, probed for and given up after three taken, as
+name is retronosflip.local, probed for and given up after three taken, as
 before. With no name (multicast DNS did not start, or gave the
 name up) or no link (the heading then says "Cable unplugged" or "Wi-Fi went
 away"), the heading is the address over the PIN.
@@ -5813,7 +5813,7 @@ Wi-Fi's QR code at the left at 9 units a module (333 units with its quiet
 zone, 4.1 cm on the Pixel 2), and beside it the network and its password as
 11.16's entries, with "Or open 10.42.1.1/play" under them in **meta**
 **text-dim** for a phone whose sign-in sheet does not open by itself. On the
-cable the line says "Open zyperos.local/play on the computer."; with
+cable the line says "Open retronosflip.local/play on the computer."; with
 neither plugged in, "Plug in a Wi-Fi adapter or a computer." and only B. A
 notice over the game (11.7), **Multiplayer** over "Player 2 joined" or
 "Player 2 left", says when a browser comes and goes, and "Player 2 stopped"
@@ -5940,7 +5940,7 @@ handheld's language, and the page wears the handheld's theme (below).
   through `p2_ops` so tools/p2-check.c drives it on fakes): the row and the
   page, the start in order (any PLAYER2 answer still waiting read away
   first, then SETPLAYER2, the theme file, then the hotspot without its own
-  DNS and p2d once it is up; or the cable's link, zyperos.local, and p2d
+  DNS and p2d once it is up; or the cable's link, retronosflip.local, and p2d
   once the cable's address is there, which comes up a moment after the
   link's bind and which p2d binds once, at its start),
   the notices, and the stop in the reverse order at every end of the game.
@@ -5952,7 +5952,7 @@ handheld's language, and the page wears the handheld's theme (below).
   On the network the start is the PIN (before Diatom is asked: with no
   randomness nothing starts; a PIN whose count of wrong ones reached 10
   gets a new one, and every new PIN takes the old count away first, or
-  nothing starts), zyperos.local probed for on `wlan0`, as File
+  nothing starts), retronosflip.local probed for on `wlan0`, as File
   Transfer's (another ZyperOS may have the name), and p2d with `--pin` and
   `--wrong /tmp/zyperos-p2-wrong` on the network's address, at once or once
   the Wi-Fi has joined again; its stop leaves the Wi-Fi as it is.
@@ -6010,7 +6010,7 @@ handheld's language, and the page wears the handheld's theme (below).
 - A guest has the system's buttons and nothing else: Diatom and p2d each
   mask the pad with them, never Diatom's hotkeys or MENU.
 - Only the page's own origin may open the WebSocket (`http://` the
-  handheld's address or `zyperos.local`, on p2d's port): on the cable the
+  handheld's address or `retronosflip.local`, on p2d's port): on the cable the
   computer has the internet, and a site in another tab could otherwise take
   player 2 or watch the game.
 - On the network anyone on it could open the page, so p2d asks a browser
@@ -9467,7 +9467,7 @@ never every address, and the joiner's its own address on the host's network,
 on the same port 56399, where the host answers its hello (an ephemeral port,
 as the first build had it, never heard the welcome); Gambatte's server listens on every address, as the
 core has it. While the link holds the radio (`link_holds_radio`: hosting,
-joined, or scanning), Developer Mode's SSH over Wi-Fi and its zyperos.local
+joined, or scanning), Developer Mode's SSH over Wi-Fi and its retronosflip.local
 stop and come back after (`sshlink_facts.link`, `check-sshlink`); a
 development image's own name there stops too. File Transfer's server is
 started by its screen alone, which no game opens, and Player 2's p2d by an

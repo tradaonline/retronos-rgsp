@@ -28,7 +28,7 @@
  * codes offline in seconds. So the link's network carries nothing else of
  * the launcher's: the beat binds the link's own address alone, and while
  * the link holds the radio (link_holds_radio) Developer Mode's SSH over
- * Wi-Fi and its zyperos.local stop (src/sshlink.h's `link` fact). File
+ * Wi-Fi and its retronosflip.local stop (src/sshlink.h's `link` fact). File
  * Transfer's server and Player 2's p2d never run with it (no File Transfer
  * in a game, no Player 2 on a Game Boy), and the kernel has no netfilter
  * for a firewall (plastron's linux.config: CONFIG_NETFILTER is not set).
@@ -421,7 +421,7 @@ const char  *link_host_name(int i);
 bool         link_scanned(void);
 /* The link has the radio: hosting, joined, or scanning for a host. While
  * it does, nothing else of the launcher's listens on Wi-Fi (Developer
- * Mode's SSH and zyperos.local stop: src/devmode_screen.c) */
+ * Mode's SSH and retronosflip.local stop: src/devmode_screen.c) */
 bool         link_holds_radio(void);
 /* What the link is on, LINK_NONE while off */
 link_medium  link_medium_now(void);

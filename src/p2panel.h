@@ -17,7 +17,7 @@
  * and beside it the network's name, the PIN at title size as the hot
  * panel's, and the address to type with it. Otherwise one column:
  * the line that
- * says what to do (open zyperos.local/play on the computer, what A will
+ * says what to do (open retronosflip.local/play on the computer, what A will
  * start, what to plug in). Under either, a line for each player a friend can
  * be, and the key legend at the foot. src/main.c builds what it says, opens
  * and closes it as every panel; this draws it. */

@@ -13,9 +13,9 @@
  * on the same two fixed MAC addresses, every Brick and Smart Pro 10.55.0.2.
  * Two handhelds of one kind on one computer were two interfaces with one
  * subnet, one local address and one peer MAC: the computer routed the
- * handheld's address down one of them only, and both answered zyperos.local.
+ * handheld's address down one of them only, and both answered retronosflip.local.
  * Now each one is a network of its own, and has a name of its own beside
- * zyperos.local (mdns.h), which every handheld keeps answering.
+ * retronosflip.local (mdns.h), which every handheld keeps answering.
  *
  * The address: a /30 inside 10.42.0.0/16, the handheld at its first address
  * (.1 of the block) and the computer at its second (.2, udhcpd's one lease).

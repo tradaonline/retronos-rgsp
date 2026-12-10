@@ -52,7 +52,7 @@
  * With SSH over Wi-Fi on (devmode_wifi), a radio brings the other SSH
  * instead: every address, keys only, no password made at all
  * (sshlink_start_net), for as long as the radio is there, with
- * zyperos.local on the radio's network. sshlink_want decides between them
+ * retronosflip.local on the radio's network. sshlink_want decides between them
  * at every look, five a second; a change of answer ends the one running
  * (and its sessions) and starts the other. Wi-Fi File Transfer leaves it
  * running: it runs no SSH of its own off the cable. A signed-in session holds
@@ -131,7 +131,7 @@ static void dev_image_name(unsigned now)
 		/* File Transfer's now, or no address: ours stops, and File
 		 * Transfer's stays its own */
 		if (g_dimg.run && !g_xs.on) mdns_stop();
-		if (g_dimg.ip[0] && !g_xs.on) fprintf(stderr, "devmode: development image: Wi-Fi's address gone, no zyperos.local\n");
+		if (g_dimg.ip[0] && !g_xs.on) fprintf(stderr, "devmode: development image: Wi-Fi's address gone, no retronosflip.local\n");
 		memset(&g_dimg, 0, sizeof g_dimg);
 		g_dimg.at = now ? now : 1;
 		return;
@@ -139,7 +139,7 @@ static void dev_image_name(unsigned now)
 	if (g_dimg.run && !strcmp(wip, g_dimg.ip) &&
 	    (mdns_name() || now - g_dimg.started < 60000u)) return;
 	if (strcmp(wip, g_dimg.ip))
-		fprintf(stderr, "devmode: development image: SSH over Wi-Fi at %s, keys only (the image's dropbear and key), zyperos.local on %s\n",
+		fprintf(stderr, "devmode: development image: SSH over Wi-Fi at %s, keys only (the image's dropbear and key), retronosflip.local on %s\n",
 		        wip, ifn);
 	snprintf(g_dimg.ip, sizeof g_dimg.ip, "%s", wip);
 	g_dimg.run = mdns_start(ifn, wip, true);
@@ -263,7 +263,7 @@ void dev_ssh_tick(void)
 		g_dv.run = true;
 		g_dv.mode = want;
 		g_dv.addr_at = now ? now : 1;
-		/* ssh root@zyperos.local: on the cable as File Transfer's cable
+		/* ssh root@retronosflip.local: on the cable as File Transfer's cable
 		 * has it, the name ours at once; on Wi-Fi probed for first */
 		if (want == SSHLINK_CABLE) mdns_start("usb0", g_dv.ip, false);
 		else if (wip[0]) mdns_start(ifn, wip, true);

@@ -103,7 +103,7 @@ it = Inquadra con la fotocamera del telefono: il gioco si apre.
 vi = Quét bằng camera điện thoại để mở game.
 
 [player2.cable]
-note = On the Player 2 page with a computer on the USB cable: %s is the address to type in its browser, zyperos.local/play. Wrapped onto two lines at most.
+note = On the Player 2 page with a computer on the USB cable: %s is the address to type in its browser, retronosflip.local/play. Wrapped onto two lines at most.
 en = Open %s on the computer.
 zh-Hans = 在电脑上打开 %s。
 es = Abre %s en la computadora.

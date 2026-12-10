@@ -360,7 +360,7 @@ static void join_urls(void)
 	p2_stop();
 	CHECK(!strcmp(p2_join_url(), ""));
 	CHECK(p2_start("fceumm", P2_CABLE));
-	CHECK(!strcmp(p2_join_url(), "http://retronos.local/play/") && p2_link_on() == P2_CABLE);
+	CHECK(!strcmp(p2_join_url(), "http://retronosflip.local/play/") && p2_link_on() == P2_CABLE);
 	p2_stop();
 	CHECK(!strcmp(p2_join_url(), "") && p2_players() == 0);
 }
@@ -409,7 +409,7 @@ static void start_order_hotspot(void)
 	CHECK(p2_start("fceumm", P2_HOTSPOT) && g_nlog == 5);
 }
 
-/* On the cable: Diatom, the theme, the link, retronos.local and p2d at once
+/* On the cable: Diatom, the theme, the link, retronosflip.local and p2d at once
  * when the cable's address is there already, with it and no DNS */
 static void start_order_cable(void)
 {
@@ -442,7 +442,7 @@ static void start_order_cable(void)
 		p2_stop();
 		p2_use(&FAKE);
 	}
-	/* retronos.local that did not start yet (the link not up) is asked again
+	/* retronosflip.local that did not start yet (the link not up) is asked again
 	 * a second later, and not every tick */
 	fresh();
 	g_mdns_ok = false;
@@ -475,7 +475,7 @@ static void cable_waits_for_its_address(void)
 	CHECK(p2_start("fceumm", P2_CABLE));
 	CHECK(log_is(0, want));
 	CHECK(p2_state_now() == P2_WAITING && p2_link_on() == P2_CABLE && !p2_starting());
-	CHECK(!strcmp(p2_join_url(), "http://retronos.local/play/"));
+	CHECK(!strcmp(p2_join_url(), "http://retronosflip.local/play/"));
 	/* Not there for half a second: no p2d, and the cable looked at in
 	 * every tick, so the link's work goes on during the game too */
 	asks = g_ready_asks;

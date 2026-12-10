@@ -5,7 +5,7 @@
 #        TG5050_P4=/path/to/tg5050-p4.ext4      (synced only if SHA-256 differs)
 set -eu
 
-HOST=${1:-retronos.local}
+HOST=${1:-retronosflip.local}
 ROOTFS=${2:-plastron/out/tg5050-ui-rootfs.squashfs}
 P2=${TG5050_P2:-}
 P4=${TG5050_P4:-}

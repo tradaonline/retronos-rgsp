@@ -33,7 +33,7 @@
 set -eu
 
 HOST=${PX2_HOST:-$("$(dirname "$0")/../../tools/cable-host" | head -n 1)}
-HOST=${HOST:-zyperos.local}
+HOST=${HOST:-retronosflip.local}
 KEY=${PX2_KEY:-$HOME/.ssh/zyperos_pixel2}
 USAGE="usage: px2-push.sh rootfs.squashfs Image DTB"
 ROOTFS=${1:?$USAGE}
