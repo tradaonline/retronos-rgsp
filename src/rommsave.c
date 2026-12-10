@@ -410,7 +410,6 @@ static void synced(const char *tag, const char *file)
 
 	wait_key(tag, file, k, sizeof k);
 	db_del(db_dev(), k);
-	db_set_str(db_dev(), K_LAST, "");   /* the row, so the int below lands */
 	db_set_int(db_dev(), K_LAST, (int)time(NULL));
 }
 
@@ -447,9 +446,11 @@ rommsave_result rommsave_pull(const char *tag, const char *core, const char *fil
 	} else {
 		r = sync_one(&g, saves_dir, ROMMSAVE_PULL_S);
 	}
-	/* Out of reach: it plays on the card's save, which goes up later */
-	if (r == ROMMSAVE_OFFLINE || r == ROMMSAVE_FAILED) mark_waiting(tag, core, file, saves_dir);
-	else if (r != ROMMSAVE_CONFLICT) synced(tag, file);
+	/* Out of reach: it plays on the card's save, which goes up later. A
+	 * refusal is not waited on (it would be refused again), and a conflict
+	 * is asked about before the game starts. */
+	if (r == ROMMSAVE_OFFLINE) mark_waiting(tag, core, file, saves_dir);
+	else if (r != ROMMSAVE_CONFLICT && r != ROMMSAVE_FAILED) synced(tag, file);
 	return r;
 }
 
@@ -477,6 +478,7 @@ rommsave_result rommsave_resolve(const char *tag, const char *core, const char *
 static pthread_t  g_push_th;
 static bool       g_push_on;
 static atomic_int g_push_res;      /* -1 running, else a rommsave_result */
+static bool       g_push_joined;   /* rommsave_push_wait joined it already */
 static game       g_push;
 static char       g_push_dir[512], g_push_file[ROMM_FILE_MAX];
 
@@ -492,8 +494,7 @@ bool rommsave_push_start(const char *tag, const char *core, const char *file,
 {
 	if (g_push_on) {
 		if (atomic_load(&g_push_res) < 0) return false;
-		pthread_join(g_push_th, NULL);
-		g_push_on = false;
+		rommsave_push_poll();   /* the last one settled first */
 	}
 	if (!game_of(&g_push, tag, core, file, saves_dir) || !g_push.have) return false;
 	if (!net_online()) {
@@ -518,19 +519,39 @@ rommsave_result rommsave_push_poll(void)
 	if (!g_push_on) return ROMMSAVE_NONE;
 	r = atomic_load(&g_push_res);
 	if (r < 0) return ROMMSAVE_NONE;
-	pthread_join(g_push_th, NULL);
+	if (!g_push_joined) pthread_join(g_push_th, NULL);
+	g_push_joined = false;
 	g_push_on = false;
 	/* Settled here, on the screens' thread: sent (or nothing to send), or
-	 * kept to send again; a conflict waits for the next start's question */
-	if (r == ROMMSAVE_OFFLINE || r == ROMMSAVE_FAILED || r == ROMMSAVE_CONFLICT)
+	 * kept to send when RomM answers again. A refusal would be refused
+	 * again, and a conflict is asked about as the game next starts: neither
+	 * waits to be sent. */
+	if (r == ROMMSAVE_OFFLINE) {
 		mark_waiting(g_push.tag, g_push.core, g_push_file, g_push_dir);
-	else
+	} else if (r == ROMMSAVE_FAILED || r == ROMMSAVE_CONFLICT) {
+		char k[16 + 8 + ROMM_FILE_MAX];
+
+		wait_key(g_push.tag, g_push_file, k, sizeof k);
+		db_del(db_dev(), k);
+		fprintf(stderr, "romm: %s's save not sent: %s\n", g_push_file,
+		        r == ROMMSAVE_CONFLICT ? "it changed on RomM too, asked at its next start" : "refused");
+	} else {
 		synced(g_push.tag, g_push_file);
+	}
 	return (rommsave_result)r;
 }
 
 bool rommsave_pushing(void) { return g_push_on; }
 
+void rommsave_push_wait(void)
+{
+	if (!g_push_on) return;
+	/* The thread's end, waited for: each of its requests has its own
+	 * ROMMSAVE_PUSH_S. Then settled as any other end. */
+	pthread_join(g_push_th, NULL);
+	g_push_joined = true;
+	rommsave_push_poll();
+}
 /* The first waiting save, started; false with none, or one already going */
 typedef struct { char key[16 + 8 + ROMM_FILE_MAX], val[600]; bool got; } first_wait;
 

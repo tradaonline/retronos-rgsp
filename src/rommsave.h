@@ -54,6 +54,9 @@ bool rommsave_push_start(const char *tag, const char *core, const char *file,
 /* The last push's end, once: ROMMSAVE_NONE while one runs or none ran */
 rommsave_result rommsave_push_poll(void);
 bool rommsave_pushing(void);
+/* A send going on behind the shelf, waited for and settled: before a game
+ * starts, so its save is not fetched while it is being sent */
+void rommsave_push_wait(void);
 
 /* Saves waiting to go to RomM (played with RomM out of reach, or not sent
  * after), how many; the first of them sent now (false with none, a send

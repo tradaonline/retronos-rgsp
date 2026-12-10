@@ -30,6 +30,7 @@ static rommcat_rom  *g_rom;
 static int           g_nrom;
 static char         *g_text;
 static time_t        g_when;
+static unsigned      g_gen;
 
 /* ---- the file -------------------------------------------------------------- */
 
@@ -81,6 +82,7 @@ void rommcat_write_rom(FILE *f, const romm_rom *r)
 
 static void forget_mem(void)
 {
+	g_gen++;
 	free(g_rom);
 	free(g_text);
 	g_rom = NULL;
@@ -150,6 +152,7 @@ bool rommcat_parse(char *text, size_t len, const char *server)
 		}
 		p = nl + 1;
 	}
+	g_gen++;
 	g_text = text;
 	g_rom = roms;
 	g_nrom = nr;
@@ -189,6 +192,7 @@ bool rommcat_load(void)
 }
 
 time_t rommcat_when(void) { return g_when; }
+unsigned rommcat_gen(void) { return g_gen; }
 
 const romm_platform *rommcat_platforms(int *n)
 {

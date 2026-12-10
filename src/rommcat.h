@@ -39,6 +39,9 @@ typedef struct {
 bool rommcat_load(void);
 /* When the catalog in memory was fetched, 0 for none */
 time_t rommcat_when(void);
+/* Goes up each time the catalog in memory is replaced: a page holding
+ * places in it finds them again when it changed */
+unsigned rommcat_gen(void);
 const romm_platform *rommcat_platforms(int *n);
 const rommcat_rom   *rommcat_roms(int *n);
 /* A platform by its RomM id, NULL for one not in the catalog */

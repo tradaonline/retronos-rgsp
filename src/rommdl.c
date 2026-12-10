@@ -9,6 +9,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
+#include <unistd.h>
 
 /* How long one file may take, whole: a ceiling, so a server that stops
  * sending frees the lane rather than holding it for ever. curl needs one
@@ -208,6 +209,16 @@ static int lane_step(unsigned now_ms)
 			g_cur = -1;
 			return 0;
 		} else {
+			/* RomM answered, and not with the file: what the .part holds
+			 * is not gone on from (a server that would not give a Range
+			 * answers whole, which curl refuses), so Try Again starts it
+			 * over */
+			char dest[800], part[810];
+
+			if (dest_of(it, dest, sizeof dest)) {
+				snprintf(part, sizeof part, "%s.part", dest);
+				unlink(part);
+			}
 			fail(it, net_async_http(), net_async_http() == 401 ? "the pairing was taken back"
 			                           : "the download failed");
 		}
