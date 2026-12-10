@@ -3010,6 +3010,9 @@ const int AUTO_OFF[] = { 0, 30, 60, 120, 300, 600 };
 static int auto_off_load(void)
 {
 	int v = db_get_int(db_dev(), "autooff", -1);
+	/* Said, the setting and what was read, so a power-off by Auto Off can
+	 * be told from one that is not (a lock that powered off, 2026-12-10) */
+	fprintf(stderr, "idle: Auto Off %d s%s\n", v >= 0 ? v : 120, v >= 0 ? "" : " (none read: the default)");
 	return v >= 0 ? v : 120;                  /* the default: two minutes */
 }
 

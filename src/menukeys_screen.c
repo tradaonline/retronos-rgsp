@@ -462,6 +462,8 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 		/* Auto Off as on MP4's lock: no button, so the lock is not in its
 		 * way. The light first, so the power-off animation is seen. */
 		if (idle_due(a)) {
+			/* Which of idle_due's two: the battery's says its own line */
+			fprintf(stderr, "power: off from the lock, Auto Off %d s or an empty battery\n", a->auto_off);
 			plat_backlight_dim(false);
 			plat_backlight(true, "lock auto off");
 			idle = true;

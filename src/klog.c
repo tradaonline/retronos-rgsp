@@ -15,6 +15,9 @@
 
 static const char *const KEPT[] = {
 	"usb: ", "wire: ", "xfer: ", "mdns: ", "crash: ", "power: ", "watchdog: ",
+	/* The lid, the lock and Auto Off: with the kernel's time on them, so
+	 * how long a lock lasted before a power-off can be read (2026-12-10) */
+	"lid: ", "lock: ", "idle: ",
 };
 
 bool klog_kept(const char *line, size_t n)

@@ -17,8 +17,9 @@
  *
  * So the lines of the risky parts - the USB cable's (usb:, wire:), File
  * Transfer's (xfer:), the name on the network (mdns:), a crash's record
- * (crash:), the power button's and the power-off's (power:) and the
- * watchdog's own (watchdog:) - go to the kernel's log too, /dev/kmsg, as
+ * (crash:), the power button's and the power-off's (power:), the
+ * watchdog's own (watchdog:), and the lid's, the lock's and Auto Off's
+ * (lid:, lock:, idle:) - go to the kernel's log too, /dev/kmsg, as
  * "zyperos: <the line>". pstore's console keeps the kernel's log in RAM
  * across a warm reset, and plastron's crashlog puts its end in the report at
  * the next start (its console-ramoops). And the log file is fdatasync'ed
