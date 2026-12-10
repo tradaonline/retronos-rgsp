@@ -50,7 +50,7 @@ STAMP += -e PLASTRON_CLEAN=$(CLEAN) -e PLASTRON_DEV=$(filter 0 1,$(DEV))
 # on, and the build goes on with nothing waiting for it
 DOCKER_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel tg5050-base tg5050-ui tg5050-image tg5050-ota rgsp-base rgsp-stage1 rgsp-ui rgsp-stage2 brick-bootloader smartpro-bootloader brick-probe r36s r36s-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-qemu third-party
+.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel tg5050-base tg5050-ui tg5050-image tg5050-ota rgsp-base rgsp-stage1 rgsp-ui rgsp-stage2 rgsp-ota rgsp-release brick-bootloader smartpro-bootloader brick-probe r36s r36s-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-qemu third-party
 
 all: image
 
@@ -202,10 +202,34 @@ rgsp-stage2:
 rgsp-ota:
 	sh ../tools/rgsp-wifi-push.sh "$(HOST)" out/rgsp-ui-rootfs.squashfs out/rgsp-boot.img
 
-# The RG SP's GitHub release files (tools/rgsp-release.sh) from the last
-# rgsp-stage2: the system, the boot image, a card image, SHA256SUMS and the
-# System Update manifests, in out/release. Uploading them is by hand.
-rgsp-release:
+# The RG SP's public release, in one step: the UI rootfs built as a release
+# (PLASTRON_RELEASE=1: board/rgsp/post-build.sh leaves out the developer's
+# keys and the UART shell) from an empty output of its own, as every release
+# is (scripts/release.sh says why); refused if the rootfs still carries a
+# key, an SSH start script or the shell; then the card image (rgsp-stage2)
+# and the GitHub release files (tools/rgsp-release.sh): the system, the boot
+# image, a card image, SHA256SUMS and the System Update manifests, in
+# out/release. Uploading them is by hand. SSH on such an image is Developer
+# Mode's, with the keys on the card (.userdata/rgsp/ssh/authorized_keys,
+# src/sshlink.h). The everyday development build (make rgsp-ui) keeps its
+# own output and its key.
+RGSP_RELEASE_OUTPUT := /work/release-output-rgsp
+rgsp-release: builder volume
+	@[ -f "$(RGSP_BLOBS)/lib/libmali.so.0.20.0" ] || { echo "missing RGSP blobs in $(RGSP_BLOBS)" >&2; exit 1; }
+	@[ -d "$(ZYPEROS_VENDOR)/cores" ] || { echo "missing libretro cores in $(ZYPEROS_VENDOR)/cores" >&2; exit 1; }
+	docker run --rm --user root -v $(VOLUME):/work $(IMAGE) rm -rf $(RGSP_RELEASE_OUTPUT)
+	docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) \
+		-v $(RGSP_BLOBS):/rgsp-blobs:ro -v $(VOLUME):/work $(IMAGE) \
+		env PLASTRON_RELEASE=1 PLASTRON_DEV= PLASTRON_CLEAN= FLAVOR=rgsp-ui \
+		PLASTRON_OUTPUT=$(RGSP_RELEASE_OUTPUT) sh /src/scripts/build.sh
+	mkdir -p out && docker run --rm -v $(VOLUME):/work -v $(CURDIR)/out:/out --user root $(IMAGE) \
+		sh -c 'cp $(RGSP_RELEASE_OUTPUT)/images/rootfs.squashfs /out/rgsp-ui-rootfs.squashfs && \
+		chown $(shell id -u):$(shell id -g) /out/rgsp-ui-rootfs.squashfs'
+	@if unsquashfs -l out/rgsp-ui-rootfs.squashfs | grep -qE "/etc/init.d/S50dropbear$$|/root/.ssh|/etc/dropbear/authorized_keys$$"; then \
+		echo "rgsp-release: the rootfs still starts SSH or carries a key" >&2; exit 1; fi
+	@if unsquashfs -cat out/rgsp-ui-rootfs.squashfs etc/inittab | grep -q '^::respawn:-/bin/sh'; then \
+		echo "rgsp-release: the rootfs still has the UART shell" >&2; exit 1; fi
+	$(MAKE) rgsp-stage2
 	sh ../tools/rgsp-release.sh
 
 # ZyperOS on the R36S, a test card (ZyperOS's docs/devices/r36s.md): the
