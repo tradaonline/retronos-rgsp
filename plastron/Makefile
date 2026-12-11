@@ -213,14 +213,18 @@ rgsp-ota:
 # Mode's, with the keys on the card (.userdata/rgsp/ssh/authorized_keys,
 # src/sshlink.h). The everyday development build (make rgsp-ui) keeps its
 # own output and its key.
+# QUICK=1 (make rgsp-release QUICK=1) keeps the release output and builds
+# again only what changed since the last release build, with target/ filled
+# again from empty so no dead file stays (scripts/build.sh); the SSH and
+# UART shell checks below run either way.
 RGSP_RELEASE_OUTPUT := /work/release-output-rgsp
 rgsp-release: builder volume
 	@[ -f "$(RGSP_BLOBS)/lib/libmali.so.0.20.0" ] || { echo "missing RGSP blobs in $(RGSP_BLOBS)" >&2; exit 1; }
 	@[ -d "$(ZYPEROS_VENDOR)/cores" ] || { echo "missing libretro cores in $(ZYPEROS_VENDOR)/cores" >&2; exit 1; }
-	docker run --rm --user root -v $(VOLUME):/work $(IMAGE) rm -rf $(RGSP_RELEASE_OUTPUT)
+	$(if $(filter 1,$(QUICK)),,docker run --rm --user root -v $(VOLUME):/work $(IMAGE) rm -rf $(RGSP_RELEASE_OUTPUT))
 	docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) \
 		-v $(RGSP_BLOBS):/rgsp-blobs:ro -v $(VOLUME):/work $(IMAGE) \
-		env PLASTRON_RELEASE=1 PLASTRON_DEV= PLASTRON_CLEAN= FLAVOR=rgsp-ui \
+		env PLASTRON_RELEASE=1 PLASTRON_QUICK=$(filter 1,$(QUICK)) PLASTRON_DEV= PLASTRON_CLEAN= FLAVOR=rgsp-ui \
 		PLASTRON_OUTPUT=$(RGSP_RELEASE_OUTPUT) sh /src/scripts/build.sh
 	mkdir -p out && docker run --rm -v $(VOLUME):/work -v $(CURDIR)/out:/out --user root $(IMAGE) \
 		sh -c 'cp $(RGSP_RELEASE_OUTPUT)/images/rootfs.squashfs /out/rgsp-ui-rootfs.squashfs && \

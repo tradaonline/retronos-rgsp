@@ -60,6 +60,30 @@ if [ -n "${PLASTRON_CLEAN:-}" ] && [ -z "${PLASTRON_RELEASE:-}" ] && [ -d "$OUTP
 	find "$OUTPUT" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 fi
 
+# QUICK=1 on a release (make tg5050-release QUICK=1, make rgsp-release
+# QUICK=1): the release's own output is kept, not emptied, and only what
+# changed since the last release build is built again, the same checks as a
+# development build's (plastron_fresh, below, by contents). What an empty
+# output guards against (scripts/release.sh: Buildroot never takes out a file
+# a package stopped installing) is kept: target/ is emptied and every package
+# installs into it again, as Buildroot's manual says to rebuild target/ alone
+# ("rm -rf output/target; find output/ -name .stamp_target_installed
+# -delete"), which copies files and compiles nothing. A release output with no
+# record of its inputs (built before QUICK, or never) is built from empty, as
+# a release always was, and leaves the record for the next.
+QUICK=
+if [ -n "${PLASTRON_RELEASE:-}" ] && [ "${PLASTRON_QUICK:-}" = 1 ]; then
+	if [ -f "$OUTPUT/.plastron-src/config" ] && [ -f "$OUTPUT/.config" ]; then
+		QUICK=1
+		echo "plastron: a quick release build of $OUTPUT: what changed is built again, target/ filled again from empty"
+	else
+		echo "plastron: $OUTPUT has no record of a release build's inputs: built from empty this once"
+	fi
+fi
+if [ -n "${PLASTRON_RELEASE:-}" ] && [ -z "$QUICK" ] && [ -d "$OUTPUT" ]; then
+	find "$OUTPUT" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+fi
+
 DEV=
 if [ -z "${PLASTRON_RELEASE:-}" ]; then
 	if [ "${PLASTRON_DEV:-}" = 1 ] || { [ "${PLASTRON_DEV:-}" != 0 ] && [ -e "$dev_mark" ]; }; then
@@ -138,8 +162,8 @@ plastron_fresh_locals() {
 			echo "plastron: $pkg's source $site is not here; its build stays as it is" >&2
 			continue
 		fi
-		if [ -n "$DEV" ]; then
-			# A development build goes by contents: every session builds from
+		if [ -n "$DEV" ] || [ -n "${PLASTRON_RELEASE:-}" ]; then
+			# A development build (and a release's, for QUICK) goes by contents: every session builds from
 			# its own worktree, whose files have their own times, and the same
 			# source need not be built twice. (Not the same record as the other
 			# way, so a build that changes ways builds these again once.)
@@ -317,19 +341,28 @@ plastron_record() {
 	} > "$out/plastron-reused.txt"
 	echo "plastron: built again:${built:- nothing}"
 	echo "plastron: $kept packages taken from $out as they were (the list: $out/plastron-reused.txt)"
-	echo "plastron: an incremental build never empties target/: a file removed from an overlay or a package stays in the image until a clean build"
+	[ -n "$QUICK" ] || [ -n "${PLASTRON_RELEASE:-}" ] ||
+		echo "plastron: an incremental build never empties target/: a file removed from an overlay or a package stays in the image until a clean build"
 	rm -f "$started"
 }
 
-# A development build's checks and record; any other builds as it always did
-if [ -n "$DEV" ]; then
+# A development build's checks and record, and a release's: a full release
+# only records (its output is empty, nothing to compare), so the next QUICK
+# has what to compare with. Any other build builds as it always did
+RECORD=
+[ -z "$DEV" ] && [ -z "${PLASTRON_RELEASE:-}" ] || RECORD=1
+if [ -n "$RECORD" ]; then
 	plastron_fresh "$OUTPUT"
 	plastron_started=$OUTPUT/.plastron-src/started
 	touch "$plastron_started"
 fi
+if [ -n "$QUICK" ]; then
+	rm -rf "$OUTPUT/target"
+	find "$OUTPUT" -name .stamp_target_installed -delete
+fi
 
 make -C "$OUTPUT" "$@"
-[ -z "$DEV" ] || plastron_record "$OUTPUT" "$plastron_started"
+[ -z "$RECORD" ] || plastron_record "$OUTPUT" "$plastron_started"
 # Which plastron this output was last built from, for make sdk to name in the
 # SDK it packs from it (the Makefile passes it; the container has no git)
 [ -z "${PLASTRON_COMMIT:-}" ] || echo "$PLASTRON_COMMIT" > "$OUTPUT/plastron-commit"
