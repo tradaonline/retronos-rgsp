@@ -27,6 +27,9 @@
 #include "../../src/device/rgsp_input.h"
 #include "../../src/device/rgsp_levels.h"
 #include "../../src/pcm_attach.h"
+#include "pcm_holders.h"
+#include <poll.h>
+#include <sys/stat.h>
 #include <math.h>
 #include <pthread.h>
 #include <stdarg.h>
@@ -143,6 +146,9 @@ struct dm_ctl_elem_value {
 };
 #define DM_CTL_ELEM_READ   _IOWR('U', 0x12, struct dm_ctl_elem_value)
 #define DM_CTL_ELEM_WRITE  _IOWR('U', 0x13, struct dm_ctl_elem_value)
+/* The PCM's, as <sound/asound.h> has them (whose types clash with alsa-lib's) */
+#define DM_PCM_HW_FREE     _IO('A', 0x12)
+#define DM_PCM_DROP        _IO('A', 0x43)
 
 #define GAIN_LEVELS             VOL_MAX
 #define BRIGHT_LEVELS           BRIGHT_MAX
@@ -2007,6 +2013,43 @@ static void codec_hold(void)
 	          joined ? "joined (another program had it open)" : "its first holder");
 }
 
+/* The stream found running or run dry at a session's start, which only a
+ * program still playing into it leaves (every close frees it): one that is
+ * still alive is waited for as a busy device is, and one that died before
+ * it let go (the launcher or MP4 killed mid-sound) left it so for good, the
+ * kernel keeping it for this handle, and no session would have sound again.
+ * Which it is, the kernel says: who else has the PCM node open
+ * (port/pcm_holders.h). Nobody: the stream is stopped and freed from this
+ * handle's own descriptor (the kernel's DROP and HW_FREE act on the stream,
+ * whichever descriptor set it up; alsa-lib's own refuse a handle it has not
+ * set up itself). True when it is free to set up. */
+static bool codec_orphan_reset(snd_pcm_state_t st)
+{
+	struct pollfd pfd;
+	struct stat node;
+	int held;
+
+	if (snd_pcm_poll_descriptors(g_codec, &pfd, 1) != 1 || fstat(pfd.fd, &node) != 0) {
+		codec_say(DIATOM_LOG_WARN, "rgsp: the codec is busy (%s), its node unknown; no sound this session",
+		          snd_pcm_state_name(st));
+		return false;
+	}
+	held = pcm_holders_other("/proc", node.st_rdev, getpid());
+	if (held != 0) {
+		codec_say(DIATOM_LOG_WARN, "rgsp: the codec is busy (%s)%s; no sound this session",
+		          snd_pcm_state_name(st), held < 0 ? ", /proc unreadable" : "");
+		return false;
+	}
+	if (ioctl(pfd.fd, DM_PCM_DROP) != 0 || ioctl(pfd.fd, DM_PCM_HW_FREE) != 0) {
+		codec_say(DIATOM_LOG_WARN, "rgsp: the codec's orphaned stream (%s) not reset (%s); no sound this session",
+		          snd_pcm_state_name(st), strerror(errno));
+		return false;
+	}
+	port_logf(DIATOM_LOG_INFO, "rgsp: orphaned stream reset (%s, nobody else had the codec open)",
+	          snd_pcm_state_name(st));
+	return true;
+}
+
 static bool codec_start(void)
 {
 	snd_pcm_hw_params_t *hw;
@@ -2024,11 +2067,9 @@ static bool codec_start(void)
 	 * plays into it, and taking it would cut them: busy, as a device held
 	 * whole is to an open. */
 	st = snd_pcm_state(g_codec);
-	if (st != SND_PCM_STATE_OPEN && st != SND_PCM_STATE_SETUP && st != SND_PCM_STATE_PREPARED) {
-		codec_say(DIATOM_LOG_WARN, "rgsp: the codec is busy (%s); no sound this session",
-		          snd_pcm_state_name(st));
+	if (st != SND_PCM_STATE_OPEN && st != SND_PCM_STATE_SETUP && st != SND_PCM_STATE_PREPARED &&
+	    !codec_orphan_reset(st))
 		return false;
-	}
 	snd_pcm_hw_params_alloca(&hw);
 	snd_pcm_sw_params_alloca(&sw);
 	if ((r = snd_pcm_hw_params_any(g_codec, hw)) < 0 ||
