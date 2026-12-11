@@ -16,6 +16,10 @@ if [ -x "$TARGET_DIR/usr/sbin/wpa_supplicant" ]; then
 		"$TARGET_DIR/usr/lib/zyperos/wifi-dhcp"
 	install -D -m 0755 "$BR2_EXTERNAL_PX2_PATH/board/px2/rootfs-overlay/usr/lib/zyperos/wifi-watch" \
 		"$TARGET_DIR/usr/lib/zyperos/wifi-watch"
+	# The clock from the network on each Wi-Fi lease (busybox ntpd -q, then
+	# hwclock -w -u), as on the Pixel 2 and the Brick: no daemon stays
+	install -D -m 0755 "$BR2_EXTERNAL_PX2_PATH/board/px2/rootfs-overlay/usr/share/udhcpc/default.script.d/ntp" \
+		"$TARGET_DIR/usr/share/udhcpc/default.script.d/ntp"
 fi
 
 # Clean up Stage-1 audit & unused Buildroot init scripts on Stage-2 UI
