@@ -989,18 +989,6 @@ ja = バックグラウンドで続行
 it = Continua in background
 vi = Chạy nền
 
-[romm.keep_5]
-note = The value of romm.backups: the last five are kept.
-en = Keep 5
-zh-Hans = 保留 5 个
-es = Guardar 5
-pt-BR = Manter 5
-fr = Garder 5
-de = 5 behalten
-ja = 5 件保持
-it = Tieni 5
-vi = Giữ 5 bản
-
 [romm.key_edit_search]
 note = A key's word on search results: type the search again.
 en = Edit Search
@@ -1828,3 +1816,105 @@ ja = %d 件待機中
 it.one = %d in attesa
 it.other = %d in attesa
 vi = %d đang chờ
+
+[romm.dont_ask]
+note = The other value of romm.before_game: RomM is not asked before a game, which starts on the card's save as it is.
+en = Don't Ask RomM
+zh-Hans = 不询问 RomM
+es = No consultar RomM
+pt-BR = Não consultar RomM
+fr = Ne pas demander
+de = RomM nicht fragen
+ja = RomM に確認しない
+it = Non chiedere a RomM
+vi = Không hỏi RomM
+
+[romm.dont_send]
+note = The other value of romm.after_game: the save stays on the card and is not sent to RomM.
+en = Don't Send
+zh-Hans = 不发送
+es = No enviar
+pt-BR = Não enviar
+fr = Ne pas envoyer
+de = Nicht senden
+ja = 送信しない
+it = Non inviare
+vi = Không gửi
+
+[romm.keep_n]
+note = A value of romm.backups: how many older saves are kept aside. %d is 1, 3, 5 or 10.
+en.one = Keep %d
+en.other = Keep %d
+zh-Hans = 保留 %d 份
+es.one = Guardar %d
+es.other = Guardar %d
+pt-BR.one = Manter %d
+pt-BR.other = Manter %d
+fr.one = En garder %d
+fr.other = En garder %d
+de.one = %d behalten
+de.other = %d behalten
+ja = %d 件保持
+it.one = Tieni %d
+it.other = Tieni %d
+vi = Giữ %d bản
+
+[romm.resume_points]
+note = A row on Save Sync: whether each game's resume point (its auto save state) syncs between the owner's Retronos handhelds. Its values are romm.on and scraper.off.
+en = Resume Points
+zh-Hans = 继续游戏点
+es = Puntos de reanudación
+pt-BR = Pontos de retomada
+fr = Points de reprise
+de = Fortsetzungspunkte
+ja = 再開ポイント
+it = Punti di ripresa
+vi = Điểm chơi tiếp
+
+[romm.on_phone]
+note = A row on Save Sync: what syncs while the handheld reaches the internet through a phone's USB tethering, the owner's mobile data.
+en = On a Phone's Data
+zh-Hans = 使用手机流量时
+es = Con datos del celular
+pt-BR = Nos dados do celular
+fr = Sur les données du téléphone
+de = Über Handy-Daten
+ja = スマホの通信で
+it = Con i dati del telefono
+vi = Khi dùng mạng điện thoại
+
+[romm.saves_only]
+note = A value of romm.on_phone: only saves sync, resume points wait for Wi-Fi.
+en = Saves Only
+zh-Hans = 仅存档
+es = Solo partidas
+pt-BR = Só saves
+fr = Sauvegardes seules
+de = Nur Spielstände
+ja = セーブのみ
+it = Solo salvataggi
+vi = Chỉ save
+
+[romm.saves_and_points]
+note = A value of romm.on_phone: saves and resume points both sync.
+en = Saves and Resume Points
+zh-Hans = 存档和继续游戏点
+es = Partidas y reanudación
+pt-BR = Saves e retomada
+fr = Sauvegardes et reprise
+de = Spielstände und Fortsetzen
+ja = セーブと再開ポイント
+it = Salvataggi e ripresa
+vi = Save và điểm chơi tiếp
+
+[romm.sync_nothing]
+note = A value of romm.on_phone: nothing syncs; all of it waits for Wi-Fi.
+en = Nothing
+zh-Hans = 不同步
+es = Nada
+pt-BR = Nada
+fr = Rien
+de = Nichts
+ja = 同期しない
+it = Niente
+vi = Không đồng bộ

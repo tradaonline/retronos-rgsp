@@ -6,6 +6,7 @@
 #include "../src/romm.h"
 #include "../src/rommcat.h"
 #include "../src/rommstate.h"
+#include "../src/rommopt.h"
 
 #include <stdlib.h>
 
@@ -336,6 +337,26 @@ static void states(void)
 	      !rommstate_shelf_ok("PORTS", "port"), "which shelves resume through Diatom");
 }
 
+/* main.c's, for src/rommopt.c: never a phone here */
+bool net_via_phone(void) { return false; }
+
+/* Save Sync's choices as the database gives them back: one kept is itself,
+ * none or one out of range is the default (src/rommopt.h) */
+static void options(void)
+{
+	check(rommopt_read(ROMMOPT_BEFORE, -1) == 0, "before: Get the Newest by default");
+	check(rommopt_read(ROMMOPT_BEFORE, 1) == 1, "before: Don't Ask RomM kept");
+	check(rommopt_read(ROMMOPT_AFTER, 2) == 0, "after: out of range is Send It");
+	check(rommopt_read(ROMMOPT_BOTH, -1) == ROMMOPT_BOTH_ASK, "both: Ask Me by default");
+	check(rommopt_read(ROMMOPT_BOTH, ROMMOPT_BOTH_ROMM) == ROMMOPT_BOTH_ROMM, "both: Use RomM's kept");
+	check(rommopt_read(ROMMOPT_BACKUPS, -1) == 2, "backups: Keep 5 by default");
+	check(rommopt_read(ROMMOPT_BACKUPS, 3) == 3, "backups: Keep 10 kept");
+	check(rommopt_read(ROMMOPT_BACKUPS, 4) == 2, "backups: out of range is Keep 5");
+	check(rommopt_read(ROMMOPT_STATES, -1) == 0, "states: on by default");
+	check(rommopt_read(ROMMOPT_PHONE, -1) == ROMMOPT_PHONE_SAVES, "phone: Saves Only by default");
+	check(rommopt_choices(ROMMOPT_PHONE) == 3 && rommopt_choices(ROMMOPT_BACKUPS) == 4, "choices");
+}
+
 int main(void)
 {
 	addresses();
@@ -349,6 +370,7 @@ int main(void)
 	catalog();
 	server_facts();
 	states();
-	if (!fails) printf("romm-check: addresses, platforms, games, files, shelves, pairing, URLs, failures, the catalog and save states\n");
+	options();
+	if (!fails) printf("romm-check: addresses, platforms, games, files, shelves, pairing, URLs, failures, the catalog, save states and Save Sync's choices\n");
 	return fails ? 1 : 0;
 }

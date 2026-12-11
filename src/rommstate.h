@@ -36,7 +36,7 @@
  * WHICH WINS. The handheld remembers the state as it last matched RomM's
  * (its MD5). Only one side changed since: that one. Both: the newer, by the
  * file's time and the server's; a state of this handheld that is replaced
- * is kept first in .romm-backup beside it (the last ROMMSTATE_BACKUPS), so
+ * is kept first in .romm-backup beside it (as many as Save Sync keeps), so
  * nothing is lost. A state another core or another version of it wrote is
  * not fetched over this one's: Diatom would refuse it and start the game
  * from the beginning. */

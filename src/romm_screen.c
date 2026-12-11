@@ -29,6 +29,7 @@
 #include "romm.h"
 #include "rommcat.h"
 #include "rommdl.h"
+#include "rommopt.h"
 #include "rommsave.h"
 #include "rommstate.h"
 #include "search.h"
@@ -2095,19 +2096,54 @@ static void library_page(app *a)
 
 /* ---- Save Sync ------------------------------------------------------------------------ */
 
+/* Sync Now, then Save Sync's choices (src/rommopt.h), SYNC_SHOWN of them at
+ * a time below the rule, each changed with left and right */
+#define SYNC_SHOWN 4
+
+typedef struct {
+	int sel;   /* 0 Sync Now, 1 + a rommopt */
+	int top;   /* the first choice in the window */
+} sync_ctx;
+
+static const str_id g_opt_label[ROMMOPT_COUNT] = {
+	S_ROMM_BEFORE_GAME, S_ROMM_AFTER_GAME, S_ROMM_BOTH_CHANGED, S_ROMM_BACKUPS,
+	S_ROMM_RESUME_POINTS, S_ROMM_ON_PHONE,
+};
+
+/* An option's value as the row shows it */
+static void opt_value(rommopt o, char *out, size_t n)
+{
+	static const int keep[4] = { 1, 3, 5, 10 };
+	static const str_id before[2] = { S_ROMM_GET_NEWEST, S_ROMM_DONT_ASK };
+	static const str_id after[2] = { S_ROMM_SEND_IT, S_ROMM_DONT_SEND };
+	static const str_id both[3] = { S_ROMM_ASK_ME, S_ROMM_KEEP_HERE, S_ROMM_KEEP_SERVER };
+	static const str_id onoff[2] = { S_ROMM_ON, S_SCRAPER_OFF };
+	static const str_id phone[3] = { S_ROMM_SAVES_ONLY, S_ROMM_SAVES_AND_POINTS, S_ROMM_SYNC_NOTHING };
+	int v = rommopt_get(o);
+
+	switch (o) {
+	case ROMMOPT_BEFORE:  snprintf(out, n, "%s", T(before[v])); break;
+	case ROMMOPT_AFTER:   snprintf(out, n, "%s", T(after[v])); break;
+	case ROMMOPT_BOTH:    snprintf(out, n, "%s", T(both[v])); break;
+	case ROMMOPT_BACKUPS: snprintf(out, n, TN(S_ROMM_KEEP_N, keep[v]), keep[v]); break;
+	case ROMMOPT_STATES:  snprintf(out, n, "%s", T(onoff[v])); break;
+	case ROMMOPT_PHONE:   snprintf(out, n, "%s", T(phone[v])); break;
+	default:              out[0] = '\0'; break;
+	}
+}
+
 static void sync_draw(app *a, void *ctx, unsigned now)
 {
+	sync_ctx *c = ctx;
 	int W = ZYPEROS_SCREEN_W, colw = SIDE() ? 460 : 0, x0 = 32, x1 = SIDE() ? W - 64 - colw - 32 : W - 32, y = 264, i;
 	int waiting = rommsave_waiting(), vw;
 	time_t last = rommsave_last_sync();
 	char sub[128], when[32], v[64];
 	ds_page_frame pf;
-	const str_id label[4] = { S_ROMM_BEFORE_GAME, S_ROMM_AFTER_GAME, S_ROMM_BOTH_CHANGED, S_ROMM_BACKUPS };
-	const str_id value[4] = { S_ROMM_GET_NEWEST, S_ROMM_SEND_IT, S_ROMM_ASK_ME, S_ROMM_KEEP_5 };
-	const char *k[2] = { "A", "B" };
-	const char *w[2] = { T(S_ROMM_SYNC_NOW), T(S_DOWNLOADS_KEY_BACK) };
+	const char *k[3] = { "A", "< >", "B" };
+	const char *w[3] = { T(S_ROMM_SYNC_NOW), T(S_KEYHINT_CHANGE), T(S_DOWNLOADS_KEY_BACK) };
 
-	(void)ctx; (void)now;
+	(void)now;
 	if (last) when_text(last, when, sizeof when);
 	if (rommsave_pushing() || rommstate_busy()) {
 		pf = head(a, T(S_ROMM_SYNC_TITLE), T(S_ROMM_SYNCING), UI_GLYPH_SYNC, -1, COL(text_soft), COL(accent_ink));
@@ -2120,18 +2156,31 @@ static void sync_draw(app *a, void *ctx, unsigned now)
 	} else {
 		pf = head(a, T(S_ROMM_SYNC_TITLE), T(S_ROMM_SYNC_NONE_YET), UI_GLYPH_SYNC, -1, COL(text_soft), COL(text_soft));
 	}
-	/* Sync Now, and how many wait; then how a sync goes, which is fixed */
-	row_fill(a->r, x0, x1, y, 56);
+	/* Sync Now, and how many wait */
 	snprintf(v, sizeof v, TN(S_ROMM_SYNC_WAITING, waiting), waiting);
-	vw = tx(a->r, 30, false, v, x1 - 24, y + 28, 1, ui_fade(COL(on_accent), 0.75f));
-	tx_fit(a->r, 44, false, T(S_ROMM_SYNC_NOW), x0 + 24, y + 28, x1 - x0 - 72 - vw, COL(on_accent));
+	if (c->sel == 0) {
+		row_fill(a->r, x0, x1, y, 56);
+		vw = tx(a->r, 30, false, v, x1 - 24, y + 28, 1, ui_fade(COL(on_accent), 0.75f));
+		tx_fit(a->r, 44, false, T(S_ROMM_SYNC_NOW), x0 + 24, y + 28, x1 - x0 - 72 - vw, COL(on_accent));
+	} else {
+		vw = tx(a->r, 30, false, v, x1 - 24, y + 28, 1, COL(text_dim));
+		tx_fit(a->r, 44, false, T(S_ROMM_SYNC_NOW), x0 + 24, y + 28, x1 - x0 - 72 - vw, COL(text_soft));
+	}
 	y += 56;
 	hline(a->r, x0 + 24, y + 11, x1 - x0 - 48, COL(edge));
 	y += 24;
-	for (i = 0; i < 4; i++, y += 56) {
-		vw = tx(a->r, 30, false, T(value[i]), x1 - 24, y + 28, 1, COL(text_dim));
-		tx_fit(a->r, 44, false, T(label[i]), x0 + 24, y + 28, x1 - x0 - 72 - vw, COL(text_soft));
+	/* The choices in their window */
+	for (i = c->top; i < ROMMOPT_COUNT && i < c->top + SYNC_SHOWN; i++, y += 56) {
+		bool on = c->sel == 1 + i;
+
+		opt_value((rommopt)i, v, sizeof v);
+		if (on) row_fill(a->r, x0, x1, y, 56);
+		vw = tx(a->r, 30, false, v, x1 - 24, y + 28, 1, on ? ui_fade(COL(on_accent), 0.75f) : COL(text_dim));
+		tx_fit(a->r, 44, false, T(g_opt_label[i]), x0 + 24, y + 28, x1 - x0 - 72 - vw,
+		       on ? COL(on_accent) : COL(text_soft));
 	}
+	if (c->top + SYNC_SHOWN < ROMMOPT_COUNT) ds_more(a->r, (x0 + x1) / 2.0f, (float)(y + 4), false, COL(text_dim));
+	if (c->top > 0) ds_more(a->r, (x0 + x1) / 2.0f, 264 + 56 + 24 - DS_MORE_H - 4, true, COL(text_dim));
 	if (SIDE()) {
 		int px = W - 64 - colw, n, nr;
 		rommsave_event ev[4];
@@ -2164,6 +2213,8 @@ static void sync_draw(app *a, void *ctx, unsigned now)
 					snprintf(when, sizeof when, "%s", T(S_ROMM_SYNCING));
 					g = UI_GLYPH_SYNC;
 					gc = COL(accent_ink);
+				} else if (rommopt_get(ROMMOPT_STATES) != 0) {
+					snprintf(when, sizeof when, "%s", T(S_SCRAPER_OFF));
 				} else if (sw) {
 					snprintf(when, sizeof when, TN(S_ROMM_STATES_WAITING, sw), sw);
 				} else if (sl) {
@@ -2179,16 +2230,34 @@ static void sync_draw(app *a, void *ctx, unsigned now)
 			tx_fit(a->r, 28, false, name, px + 32 + 38, mid, colw - 64 - 38 - ww - 12, COL(text_soft));
 		}
 	}
-	line_at(a, pf.line_y, UI_GLYPH_COUNT, T(S_ROMM_STATES_LATER), COL(text_dim), COL(text_dim));
-	keys(a, &pf, k, w, 2);
+	if (rommopt_get(ROMMOPT_STATES) == 0)
+		line_at(a, pf.line_y, UI_GLYPH_COUNT, T(S_ROMM_STATES_LATER), COL(text_dim), COL(text_dim));
+	keys(a, &pf, k, w, 3);
 }
 
 static bool sync_keys(app *a, void *ctx)
 {
-	(void)ctx;
+	sync_ctx *c = ctx;
+	int top = c->top + 1;   /* list_keys' window over the whole list */
+
 	rommsave_push_poll();
 	rommstate_poll();
 	if (a->in.pressed[IN_BACK]) { uisound_play(DS_SOUND_BACK); return false; }
+	/* The cursor over Sync Now and the choices; the window over the
+	 * choices alone, Sync Now always in view above them */
+	list_keys(a, &c->sel, &top, 1 + ROMMOPT_COUNT, SYNC_SHOWN + 1);
+	if (c->sel == 0) c->top = 0;
+	else if (c->sel - 1 < c->top) c->top = c->sel - 1;
+	else if (c->sel - 1 >= c->top + SYNC_SHOWN) c->top = c->sel - SYNC_SHOWN;
+	if (c->sel > 0) {
+		int d = in_repeat(&a->in, IN_RIGHT) ? 1 : in_repeat(&a->in, IN_LEFT) ? -1 : 0;
+
+		if (d) {
+			rommopt_step((rommopt)(c->sel - 1), d);
+			uisound_play(DS_SOUND_MOVE);
+		}
+		return true;
+	}
 	if (!a->in.pressed[IN_ACCEPT]) return true;
 	if (!net_online()) { reach_page(a, ROMM_E_WIFI, 0, false); return true; }
 	/* Saves first; a state only when no save is going (one at a time) */
@@ -2203,10 +2272,12 @@ static bool sync_keys(app *a, void *ctx)
 
 void romm_sync_page(app *a)
 {
+	sync_ctx c = { 0, 0 };
+
 	romm_load();
 	if (!romm_paired()) return;
 	if (!rommcat_when()) rommcat_load();
-	rp_run(a, sync_draw, sync_keys, NULL);
+	rp_run(a, sync_draw, sync_keys, &c);
 }
 
 void romm_library(app *a)
@@ -2555,6 +2626,14 @@ static bool save_before_game(app *a, const system_cfg *s, const char *file, cons
 		return false;
 	}
 	if (r != ROMMSAVE_CONFLICT) return true;
+	/* Both changed, and Save Sync's Both Changed says which wins: done as
+	 * the question's answer would do it, without the question */
+	if (rommopt_get(ROMMOPT_BOTH) != ROMMOPT_BOTH_ASK) {
+		loading_frame(a, s, file, T(S_ROMM_GETTING_SAVE), false);
+		rommsave_resolve(s->tag, s->core, file, saves_dir,
+		                 rommopt_get(ROMMOPT_BOTH) == ROMMOPT_BOTH_ROMM);
+		return true;
+	}
 	conflict_open(&c, file, saves_dir, base, sizeof base);
 	rp_run(a, conflict_draw, conflict_keys, &c);
 	/* No answer (B, MENU, POWER): nothing changes on either side, the game
@@ -2577,7 +2656,7 @@ void romm_before_game(app *a, const system_cfg *s, const char *file, const char 
 	/* The save, then the resume point: one after the other. RomM out of
 	 * reach for the save is out of reach for the state too. */
 	if (saves && !save_before_game(a, s, file, saves_dir)) return;
-	if (!states || !net_online()) return;
+	if (!states || !net_online() || !rommopt_states_now()) return;
 	/* This game's state still going up behind the shelf: let finish */
 	rommstate_wait_for(s->tag, file);
 	loading_frame(a, s, file, T(S_ROMM_GETTING_STATE), false);
@@ -2597,7 +2676,7 @@ void romm_after_game(const system_cfg *s, const char *file, const char *saves_di
 
 /* --romm SCREEN (src/shots.c): a page from a catalog made up here, as the
  * mockup has it: systems, libraryoffline, games, search, results,
- * searchkb, queue, pair, server, paired, sync, unreachable, conflict,
+ * searchkb, queue, pair, server, paired, sync, syncopts, unreachable, conflict,
  * loading */
 const char *shot_romm;
 
@@ -2686,7 +2765,14 @@ void romm_shot(app *a)
 	} else if (!strcmp(s, "paired")) {
 		paired_draw(a, NULL, 0);
 	} else if (!strcmp(s, "sync")) {
-		sync_draw(a, NULL, 0);
+		sync_ctx c = { 0, 0 };
+
+		sync_draw(a, &c, 0);
+	} else if (!strcmp(s, "syncopts")) {
+		/* The window at its foot, its last choice on the cursor */
+		sync_ctx c = { ROMMOPT_COUNT, ROMMOPT_COUNT - SYNC_SHOWN };
+
+		sync_draw(a, &c, 0);
 	} else if (!strcmp(s, "unreachable")) {
 		reach_ctx r;
 

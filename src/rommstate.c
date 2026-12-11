@@ -7,6 +7,7 @@
 #include "rahash.h"
 #include "romm.h"
 #include "rommdl.h"
+#include "rommopt.h"
 
 #include <SDL.h>
 #include <SDL_image.h>
@@ -30,9 +31,6 @@
 #define STALL_LAUNCH_S ROMM_LAUNCH_S
 #define STALL_S       ROMM_TIMEOUT_S
 
-#ifndef ROMMSTATE_BACKUPS
-#define ROMMSTATE_BACKUPS 5   /* as the saves' (src/rommsave.c) */
-#endif
 
 /* The device database: each game's state as it last matched RomM's, "<md5>\t
  * <mtime>\t<size>"; the ones waiting to go, "<core>\t<state path>"; and the
@@ -194,7 +192,7 @@ static void prune(const char *dir, const char *base, int keep)
 
 /* The state here, moved to .romm-backup/<game>.auto.state.<when> beside it
  * before the server's takes its place: a rename, the same card. The last
- * ROMMSTATE_BACKUPS of a game are kept. */
+ * of a game are kept as Save Sync's Backups says, as the saves' are. */
 static bool keep_old(const game *g)
 {
 	char dir[1100], to[1400], when[32];
@@ -210,7 +208,7 @@ static bool keep_old(const game *g)
 	if (!localtime_r(&now, &tm) || !strftime(when, sizeof when, "%Y%m%d-%H%M%S", &tm)) return false;
 	if (snprintf(to, sizeof to, "%s/%s.%s", dir, base, when) >= (int)sizeof to) return false;
 	if (rename(g->path, to) != 0) return false;
-	prune(dir, base, ROMMSTATE_BACKUPS);
+	prune(dir, base, rommopt_keep());
 	return true;
 }
 
@@ -328,7 +326,10 @@ rommstate_result rommstate_pull(const char *tag, const char *core, const char *f
 	bool found;
 
 	if (!game_of(&g, tag, core, file, state_path)) return ROMMSTATE_NONE;
-	if (!net_online()) return ROMMSTATE_OFFLINE;
+	/* Save Sync's States off: nothing asked. On a phone's data that it
+	 * keeps resume points off: as with no network. */
+	if (rommopt_get(ROMMOPT_STATES) != 0) return ROMMSTATE_NONE;
+	if (!net_online() || !rommopt_states_now()) return ROMMSTATE_OFFLINE;
 	match_get(&g, &m);
 	here_of(&g, &m, here, &here_t);
 	if ((r = row_of(&g, LIST_LAUNCH_S, &row, &found)) != ROMMSTATE_NONE) return r;
@@ -358,6 +359,9 @@ void rommstate_after(const char *tag, const char *core, const char *file,
 	match m;
 	game g;
 
+	/* Save Sync's States off: none marked, so none goes once it is on
+	 * again but the next game's */
+	if (rommopt_get(ROMMOPT_STATES) != 0) return;
 	if (!game_of(&g, tag, core, file, state_path) || stat(g.path, &st) != 0) return;
 	match_get(&g, &m);
 	/* The same file as last matched: nothing to send */
@@ -471,7 +475,7 @@ bool rommstate_step(void)
 	const char *slash;
 	const char *tf;
 
-	if (g_on || !net_online()) return false;
+	if (g_on || !net_online() || !rommopt_states_now()) return false;
 	db_each_prefix(db_dev(), K_WAIT, take_first, &w);
 	if (!w.got) return false;
 	tf = w.key + strlen(K_WAIT);

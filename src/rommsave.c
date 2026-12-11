@@ -8,6 +8,7 @@
 #include "rajson.h"
 #include "romm.h"
 #include "rommdl.h"
+#include "rommopt.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -221,11 +222,8 @@ static void complete(long session, bool ok, int timeout_s)
 }
 
 /* The card's save kept before the server's replaces it, in
- * Saves/.romm-backup/<name>.<when>, the last ROMMSAVE_BACKUPS of a game
- * (the owner's choice, 2026-12-10: five); the oldest go */
-#ifndef ROMMSAVE_BACKUPS
-#define ROMMSAVE_BACKUPS 5
-#endif
+ * Saves/.romm-backup/<name>.<when>, the last of a game as Save Sync's
+ * Backups says (src/rommopt.h; five unless changed); the oldest go */
 
 static int name_cmp(const void *a, const void *b)
 {
@@ -281,7 +279,7 @@ static bool keep_old(const game *g, const char *saves_dir)
 		if (out && fclose(out) != 0) ok = false;
 		if (!ok) { unlink(to); return false; }
 	}
-	prune(dir, g->name, ROMMSAVE_BACKUPS);
+	prune(dir, g->name, rommopt_keep());
 	return true;
 }
 
@@ -523,8 +521,16 @@ rommsave_result rommsave_pull(const char *tag, const char *core, const char *fil
 	game g;
 
 	if (!game_of(&g, tag, core, file, saves_dir)) return ROMMSAVE_NONE;
+	/* Save Sync's Before a Game: Don't Ask RomM. The card's save, as it
+	 * is; it goes up after the game as After a Game says. */
+	if (!rommopt_pull_saves()) return ROMMSAVE_NONE;
 	if (!net_online()) {
 		fprintf(stderr, "romm: no network: %s starts on the card's save\n", g.name);
+		r = ROMMSAVE_OFFLINE;
+	} else if (!rommopt_saves_now()) {
+		/* A phone's data, which Save Sync keeps saves off: as with no
+		 * network, it waits for another way out */
+		fprintf(stderr, "romm: on a phone's data: %s starts on the card's save\n", g.name);
 		r = ROMMSAVE_OFFLINE;
 	} else {
 		r = sync_one(&g, saves_dir, ROMMSAVE_PULL_S);
@@ -579,8 +585,10 @@ bool rommsave_push_start(const char *tag, const char *core, const char *file,
 		if (atomic_load(&g_push_res) < 0) return false;
 		rommsave_push_poll();   /* the last one settled first */
 	}
+	/* Save Sync's After a Game: Don't Send. Left on the card, not marked. */
+	if (!rommopt_push_saves()) return false;
 	if (!game_of(&g_push, tag, core, file, saves_dir) || !g_push.have) return false;
-	if (!net_online()) {
+	if (!net_online() || !rommopt_saves_now()) {
 		mark_waiting(tag, core, file, saves_dir);
 		return false;
 	}
@@ -654,7 +662,9 @@ bool rommsave_push_waiting(void)
 	char tag[8], *slash, *tab;
 	const char *tf;
 
-	if (g_push_on || !net_online()) return false;
+	/* Those that wait go when After a Game is Send It again, and not over
+	 * a phone's data that Save Sync keeps saves off */
+	if (g_push_on || !net_online() || !rommopt_push_saves() || !rommopt_saves_now()) return false;
 	db_each_prefix(db_dev(), K_WAIT, take_first, &w);
 	if (!w.got) return false;
 	tf = w.key + strlen(K_WAIT);
