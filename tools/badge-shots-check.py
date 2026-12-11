@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """The achievement notice and list as the launcher draws them: the badge or
-the plain one, and Zyper.
+the plain one, and the emblem.
 
     make check-badge-shots
 
 tools/rabadge-check.c holds the badges' cache, fetch and fallback as numbers
 and pictures; this holds what src/main.c and src/notice.c do with them, which
-is where an unlock over a game loses its Zyper, a progress count gets him
-when he is for unlocks, or a list shows a hole where a badge has not come:
+is where an unlock over a game loses its emblem, a progress count gets it
+when it is for unlocks, or a list shows a hole where a badge has not come:
 
-  - an unlock's notice (--notice-kind unlock) has Zyper at its right end, his
-    pink tongue, and at its left the plain badge, a trophy in the theme's
+  - an unlock's notice (--notice-kind unlock) has the emblem at its right end, its
+    teal screen, and at its left the plain badge, a trophy in the theme's
     accent-ink, when the card has no badge; with a badge (--notice-badge) it
     has that picture and no trophy; in both themes;
-  - a count's notice (--notice-kind progress) has no Zyper; the set's arrival
-    (the default kind) has neither Zyper nor a badge;
+  - a count's notice (--notice-kind progress) has no emblem; the set's arrival
+    (the default kind) has neither the emblem nor a badge;
   - the list (--cheevos-screen) has a plain badge in every row of a set the
     card has no art for, and the card's own badge in every row of one it has,
     and the rows do not move between the two: the text to the right of the
@@ -46,14 +46,14 @@ spec = importlib.util.spec_from_file_location("zc", os.path.join(ROOT, "tools", 
 zc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(zc)   # its PNG reader; its main() is not run
 
-TONGUE = (214, 118, 146)            # tools/zyperdef.py's TONGUE
+TEAL = (79, 179, 165)               # the Retronos emblem's screen (src/retroemblem.h)
 STAND_IN = (200, 0, 200)            # the stand-in badge, a solid magenta
 # accent-ink in each theme (src/design.h): the plain badge's trophy
 TROPHY = {"light": (71, 107, 0), "dark": (190, 242, 60)}
 
 ROWS = 750
 # Where the notice lies: the bottom middle. Its left end is the badge, its
-# right end Zyper, divided at the middle of the screen
+# right end the emblem, divided at the middle of the screen
 NOTICE_Y = (620, 745)
 BADGE_X = (90, 300)
 ZYPER_X = (700, 960)
@@ -141,7 +141,7 @@ def main():
         png(os.path.join(D, "set", "badges", "b%d.png" % i), 64, 64, STAND_IN)
     unlocked = ["--notice", "Violated Heavens", "Unlocked · 10 points"]
 
-    print("an unlock's notice has Zyper and a badge, the plain one where the card has none; "
+    print("an unlock's notice has the emblem and a badge, the plain one where the card has none; "
           "a count's has the plain one; the set's arrival neither")
     for theme in ("light", "dark"):
         t = ("--theme", theme)
@@ -155,10 +155,10 @@ def main():
         arrival = shot("set-" + theme, *t, *unlocked)
         if None in (bare, plain, art, prog, arrival):
             continue
-        base_tongue = count(bare, TONGUE, ZYPER_X, NOTICE_Y)
+        base_teal = count(bare, TEAL, ZYPER_X, NOTICE_Y)
         base_trophy = count(bare, trophy, BADGE_X, NOTICE_Y)
-        n = count(plain, TONGUE, ZYPER_X, NOTICE_Y) - base_tongue
-        ck(n >= 40, "%s: an unlock has Zyper at its right end (%d tongue pixels)" % (theme, n))
+        n = count(plain, TEAL, ZYPER_X, NOTICE_Y) - base_teal
+        ck(n >= 40, "%s: an unlock has the emblem at its right end (%d emblem teal pixels)" % (theme, n))
         n = count(plain, trophy, BADGE_X, NOTICE_Y) - base_trophy
         ck(n >= 100, "%s: an unlock with no badge on the card has the plain one (%d trophy pixels)"
            % (theme, n))
@@ -168,12 +168,12 @@ def main():
            % (theme, count(art, STAND_IN, BADGE_X, NOTICE_Y)))
         ck(count(art, trophy, BADGE_X, NOTICE_Y) - base_trophy <= 5,
            "%s: ...and not the plain one under it" % theme)
-        ck(count(art, TONGUE, ZYPER_X, NOTICE_Y) - base_tongue >= 40,
-           "%s: ...and Zyper still" % theme)
-        ck(count(prog, TONGUE, ZYPER_X, NOTICE_Y) - base_tongue <= 0,
-           "%s: a count moving has no Zyper: he is for the unlock" % theme)
-        ck(count(arrival, TONGUE, ZYPER_X, NOTICE_Y) - base_tongue <= 0,
-           "%s: the set's arrival has no Zyper" % theme)
+        ck(count(art, TEAL, ZYPER_X, NOTICE_Y) - base_teal >= 40,
+           "%s: ...and the emblem still" % theme)
+        ck(count(prog, TEAL, ZYPER_X, NOTICE_Y) - base_teal <= 0,
+           "%s: a count moving has no emblem: it is for the unlock" % theme)
+        ck(count(arrival, TEAL, ZYPER_X, NOTICE_Y) - base_teal <= 0,
+           "%s: the set's arrival has no emblem" % theme)
         ck(count(arrival, trophy, BADGE_X, NOTICE_Y) - base_trophy <= 0,
            "%s: ...and no badge" % theme)
 
@@ -224,7 +224,7 @@ def main():
     if fails:
         print("badges: %d FAILED" % fails)
         return 1
-    print("ok: an unlock has Zyper and its badge or the plain one, a count only the plain one, "
+    print("ok: an unlock has the emblem and its badge or the plain one, a count only the plain one, "
           "the set's arrival neither; every row of the list has its badge, plain until the "
           "art is there; the card has its badge, and its long description scrolls")
     return 0
