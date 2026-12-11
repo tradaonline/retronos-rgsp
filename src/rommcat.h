@@ -16,9 +16,15 @@
  * One text file, <userdata>/romm/catalog.tsv, written whole to a .new beside
  * it and renamed over, so a refresh cut short leaves the last one standing:
  *
- *   #rommcat 2 <TAB> <unix time> <TAB> <server> <TAB> <account> <TAB> <RomM's version>
+ *   #rommcat 3 <TAB> <unix time> <TAB> <server> <TAB> <account> <TAB> <RomM's version>
+ *   U <TAB> account's id <TAB> its RetroAchievements name
+ *   A <TAB> ra_id <TAB> earned <TAB> earned in hardcore <TAB> achievements
  *   P <TAB> id <TAB> slug <TAB> fs_slug <TAB> name <TAB> games
- *   R <TAB> id <TAB> platform <TAB> bytes <TAB> multi <TAB> year <TAB> region <TAB> cover <TAB> name <TAB> file
+ *   R <TAB> id <TAB> platform <TAB> bytes <TAB> multi <TAB> year <TAB> region <TAB> cover <TAB> name <TAB> file <TAB> ra_id
+ *
+ * U and A are RetroAchievements as RomM keeps it for the account (romm.h
+ * romm_read_ra), from the same /api/users/me that names the account. A
+ * "#rommcat 2" file, from before, is read as it is: no ra_id, no U, no A.
  *
  * A tab or a line's end inside a field is written as a space. Read into one
  * buffer, the fields pointed into it: ten thousand games are a few hundred
@@ -30,6 +36,7 @@ typedef struct {
 	bool multi;
 	int year;
 	const char *region, *cover, *name, *file;
+	long ra_id;           /* its game on RetroAchievements, 0 none */
 } rommcat_rom;
 
 #define ROMMCAT_PLATFORMS 128
@@ -40,6 +47,12 @@ bool rommcat_load(void);
 /* The account it was fetched for and RomM's version then, "" unknown */
 const char *rommcat_user(void);
 const char *rommcat_version(void);
+/* The account's id on RomM, 0 unknown; its RetroAchievements name, "" none */
+long        rommcat_user_id(void);
+const char *rommcat_ra_user(void);
+/* A game's RetroAchievements progress as RomM last had it: earned of max.
+ * False for a game with none kept (never played, or no achievements). */
+bool        rommcat_ra_of(long ra_id, int *got, int *max);
 /* When the catalog in memory was fetched, 0 for none */
 time_t rommcat_when(void);
 /* Goes up each time the catalog in memory is replaced: a page holding
@@ -70,6 +83,8 @@ void rommcat_write_head(FILE *f, time_t when, const char *server, const char *us
                         const char *version);
 void rommcat_write_platform(FILE *f, const romm_platform *p);
 void rommcat_write_rom(FILE *f, const romm_rom *r);
+void rommcat_write_account(FILE *f, long user_id, const char *ra_user);
+void rommcat_write_ra(FILE *f, const romm_ra_game *g);
 /* A file's text read into the catalog in memory: its buffer is taken (freed
  * on the next load or drop). False for text that is not a catalog of
  * `server`. */

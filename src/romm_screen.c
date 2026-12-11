@@ -30,6 +30,7 @@
 #include "rommcat.h"
 #include "rommdl.h"
 #include "rommopt.h"
+#include "rommra.h"
 #include "rommsave.h"
 #include "rommstate.h"
 #include "search.h"
@@ -1412,6 +1413,18 @@ static void game_facts(const rommcat_rom *r, int cat, char *l1, size_t n1, char 
 	}
 }
 
+/* A game's RetroAchievements progress as RomM last had it for the account,
+ * "12/40 achievements"; false for a game with none kept */
+static bool ra_fact(const rommcat_rom *r, char *out, size_t n)
+{
+	int got, max;
+
+	out[0] = '\0';
+	if (!rommcat_ra_of(r->ra_id, &got, &max)) return false;
+	snprintf(out, n, TN(S_ROMM_ACHIEVEMENTS, max), got, max);
+	return true;
+}
+
 /* What a game's system needs to start it, in a line */
 static void bios_line(app *a, const rommcat_rom *r, char *out, size_t n)
 {
@@ -1536,21 +1549,29 @@ static void system_games_draw(app *a, games_ctx *g)
 	if (cur) {
 		int pct;
 
+		char ra[64];
+		bool has_ra;
+
 		game_facts(cur, cat, l1, sizeof l1, l2, sizeof l2, &g2);
+		has_ra = ra_fact(cur, ra, sizeof ra);
 		if (game_state(cur, cat, &pct) == GS_GET) {
 			size_text(cur->bytes, sz, sizeof sz);
 			snprintf(aword, sizeof aword, "%s \xc2\xb7 %s", T(S_RADL_KEY_DOWNLOAD), sz);
 		}
 		if (WIDE()) {
-			const char *f[2] = { l1, l2 };
-			ui_glyph m[2] = { UI_GLYPH_COUNT, g2 };
+			const char *f[3] = { l1 };
+			ui_glyph m[3] = { UI_GLYPH_COUNT };
+			int nf = 1;
 
-			cover_column(a, cur, W - 64 - bw, bw, bw >= 448 ? 336 : 288, 280, f, m, l2[0] ? 2 : 1, 24, aword);
+			if (has_ra) { f[nf] = ra; m[nf++] = UI_GLYPH_TROPHY; }
+			if (l2[0])  { f[nf] = l2; m[nf++] = g2; }
+			cover_column(a, cur, W - 64 - bw, bw, bw >= 448 ? 336 : 288, 280 + (nf > 2 ? (nf - 2) * 34 : 0), f, m, nf, 24, aword);
 		} else {
-			char both[330];
+			char both[400];
+			int w = snprintf(both, sizeof both, "%s", l1);
 
-			if (l2[0]) snprintf(both, sizeof both, "%s \xc2\xb7 %s", l1, l2);
-			else snprintf(both, sizeof both, "%s", l1);
+			if (has_ra && w < (int)sizeof both) w += snprintf(both + w, sizeof both - (size_t)w, " \xc2\xb7 %s", ra);
+			if (l2[0] && w < (int)sizeof both) snprintf(both + w, sizeof both - (size_t)w, " \xc2\xb7 %s", l2);
 			line_at(a, 664, UI_GLYPH_COUNT, both, COL(text_dim), COL(text_dim));
 		}
 	}
@@ -1614,22 +1635,30 @@ static void results_draw(app *a, games_ctx *g)
 	if (cur) {
 		int pct;
 
+		char ra[64];
+		bool has_ra;
+
 		game_facts(cur, cat, l1, sizeof l1, l2, sizeof l2, &g2);
 		bios_line(a, cur, bios, sizeof bios);
+		has_ra = ra_fact(cur, ra, sizeof ra);
 		if (game_state(cur, cat, &pct) == GS_GET) {
 			size_text(cur->bytes, sz, sizeof sz);
 			snprintf(aword, sizeof aword, "%s \xc2\xb7 %s", T(S_RADL_KEY_DOWNLOAD), sz);
 		}
 		if (SIDE()) {
-			const char *f[3] = { l1, bios, l2 };
-			ui_glyph m[3] = { UI_GLYPH_COUNT, UI_GLYPH_CHIP, g2 };
+			const char *f[4] = { l1, bios };
+			ui_glyph m[4] = { UI_GLYPH_COUNT, UI_GLYPH_CHIP };
+			int nf = 2;
 
-			cover_column(a, cur, W - 64 - bw, bw, 288, 320, f, m, l2[0] ? 3 : 2, 22, aword);
+			if (has_ra) { f[nf] = ra; m[nf++] = UI_GLYPH_TROPHY; }
+			if (l2[0])  { f[nf] = l2; m[nf++] = g2; }
+			cover_column(a, cur, W - 64 - bw, bw, 288, 320 + (nf > 3 ? (nf - 3) * 34 : 0), f, m, nf, 22, aword);
 		} else {
-			char both[400];
+			char both[460];
+			int w = snprintf(both, sizeof both, "%s", bios);
 
-			if (l2[0]) snprintf(both, sizeof both, "%s \xc2\xb7 %s", bios, l2);
-			else snprintf(both, sizeof both, "%s", bios);
+			if (has_ra && w < (int)sizeof both) w += snprintf(both + w, sizeof both - (size_t)w, " \xc2\xb7 %s", ra);
+			if (l2[0] && w < (int)sizeof both) snprintf(both + w, sizeof both - (size_t)w, " \xc2\xb7 %s", l2);
 			line_at(a, 664, UI_GLYPH_CHIP, both, COL(text_dim), COL(text_dim));
 		}
 	}
@@ -2390,10 +2419,11 @@ void romm_hub_panel(app *a, int px, int top, int colw, int h)
  * once in a while, with the network back, what waited for it started */
 void romm_tick(void)
 {
-	static unsigned last, saves_at, states_at;
+	static unsigned last, saves_at, states_at, ra_at;
 	unsigned now = SDL_GetTicks();
 
 	rommsave_push_poll();
+	rommra_poll();
 	if (rommstate_poll() == ROMMSTATE_OFFLINE) states_at = now ? now : 1;
 	if (now - last < 2000) return;
 	last = now;
@@ -2412,6 +2442,11 @@ void romm_tick(void)
 	if (!rommsave_pushing() && !rommsave_waiting() && !rommstate_busy() &&
 	    !dlq_running(DLQ_ROMM) && (!states_at || now - states_at >= 60000) && rommstate_waiting())
 		rommstate_step();
+	/* RomM told to bring RetroAchievements again (src/rommra.h): last, and
+	 * only with nothing else of RomM's going; once a minute at most */
+	else if (!rommsave_pushing() && !rommstate_busy() && !rommra_busy() && !dlq_running(DLQ_ROMM) &&
+	         (!ra_at || now - ra_at >= 60000) && rommra_is_due() && rommra_step())
+		ra_at = now ? now : 1;
 }
 
 /* ---- the account: Settings > RomM ------------------------------------------------ */
@@ -2681,7 +2716,11 @@ void romm_after_game(const system_cfg *s, const char *file, const char *saves_di
 const char *shot_romm;
 
 static const char SHOT_CAT[] =
-	"#rommcat 2\t1765400000\t\tjack\t5.5.2\n"
+	"#rommcat 3\t1765400000\t\tjack\t5.5.2\n"
+	"U\t1\tjack\n"
+	"A\t515\t12\t0\t40\n"
+	"A\t228\t31\t31\t57\n"
+	"A\t1288\t8\t0\t43\n"
 	"P\t1\tgba\tgba\tGame Boy Advance\t312\n"
 	"P\t2\tsnes\tsnes\tSuper Nintendo\t286\n"
 	"P\t3\tps\tpsx\tPlayStation\t94\n"
@@ -2690,18 +2729,18 @@ static const char SHOT_CAT[] =
 	"P\t6\tn64\tn64\tNintendo 64\t57\n"
 	"P\t7\tnds\tnds\tNintendo DS\t73\n"
 	"P\t8\tgbc\tgbc\tGame Boy Color\t40\n"
-	"R\t101\t1\t8388608\t0\t2001\tUSA\t\tAdvance Wars\tAdvance Wars (USA).gba\n"
+	"R\t101\t1\t8388608\t0\t2001\tUSA\t\tAdvance Wars\tAdvance Wars (USA).gba\t515\n"
 	"R\t102\t1\t8388608\t0\t2003\tUSA\t\tCastlevania: Aria of Sorrow\tCastlevania - Aria of Sorrow (USA).gba\n"
 	"R\t103\t1\t8388608\t0\t2003\tUSA\t\tFire Emblem\tFire Emblem (USA).gba\n"
 	"R\t104\t1\t8388608\t0\t2001\tUSA\t\tGolden Sun\tGolden Sun (USA).gba\n"
 	"R\t105\t1\t8388608\t0\t2004\tUSA\t\tKirby & the Amazing Mirror\tKirby (USA).gba\n"
-	"R\t106\t1\t16777216\t0\t2003\tUSA\t\tMario & Luigi: Superstar Saga\tMario & Luigi (USA).gba\n"
+	"R\t106\t1\t16777216\t0\t2003\tUSA\t\tMario & Luigi: Superstar Saga\tMario & Luigi (USA).gba\t1288\n"
 	"R\t107\t1\t8388608\t0\t2002\tUSA\t\tMetroid Fusion\tMetroid Fusion (USA).gba\n"
 	"R\t108\t1\t16777216\t0\t2004\tUSA\t\tPok\xc3\xa9mon Emerald\tPokemon Emerald (USA).gba\n"
 	"R\t110\t1\t16777216\t0\t2004\tUSA\t\tPok\xc3\xa9mon FireRed\tPokemon FireRed (USA).gba\n"
 	"R\t111\t1\t33554432\t0\t2006\tUSA\t\tPok\xc3\xa9mon Mystery Dungeon: Red\tPMD Red (USA).gba\n"
 	"R\t109\t1\t16777216\t0\t2005\tUSA\t\tThe Legend of Zelda: The Minish Cap\tMinish Cap (USA).gba\n"
-	"R\t201\t2\t1048576\t0\t1992\tUSA\t\tThe Legend of Zelda: A Link to the Past\tZelda LttP (USA).sfc\n"
+	"R\t201\t2\t1048576\t0\t1992\tUSA\t\tThe Legend of Zelda: A Link to the Past\tZelda LttP (USA).sfc\t228\n"
 	"R\t202\t2\t4194304\t0\t1995\tUSA\t\tChrono Trigger\tChrono Trigger (USA).sfc\n"
 	"R\t601\t6\t33554432\t0\t1998\tUSA\t\tThe Legend of Zelda: Ocarina of Time\tOcarina (USA).z64\n"
 	"R\t801\t8\t1048576\t0\t1998\tUSA\t\tThe Legend of Zelda: Link's Awakening DX\tLADX (USA).gbc\n"

@@ -1918,3 +1918,21 @@ de = Nichts
 ja = 同期しない
 it = Niente
 vi = Không đồng bộ
+
+[romm.achievements]
+note = A game's fact in the RomM library: RetroAchievements earned of how many, as RomM last had them for the account. The first %d is how many earned, the second how many there are (the plural follows the second).
+en.one = %d/%d achievement
+en.other = %d/%d achievements
+zh-Hans = %d/%d 个成就
+es.one = %d/%d logro
+es.other = %d/%d logros
+pt-BR.one = %d/%d conquista
+pt-BR.other = %d/%d conquistas
+fr.one = %d/%d succès
+fr.other = %d/%d succès
+de.one = %d/%d Erfolg
+de.other = %d/%d Erfolge
+ja = 実績 %d/%d
+it.one = %d/%d obiettivo
+it.other = %d/%d obiettivi
+vi = %d/%d thành tựu

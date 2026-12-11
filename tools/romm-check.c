@@ -247,6 +247,57 @@ static void catalog(void)
 	check(!rommcat_parse(strdup("not a catalog\n"), 14, "https://r.example"), "catalog: not one is refused");
 }
 
+/* RetroAchievements as RomM keeps it: read from users/me, kept in the
+ * catalog, found by a game's ra_id; and a catalog from before it */
+static void retroachievements(void)
+{
+	static const char me[] = "{\"id\":7,\"username\":\"jack\",\"ra_username\":\"JackRA\","
+		"\"ra_progression\":{\"total\":3,\"results\":["
+		"{\"rom_ra_id\":228,\"max_possible\":40,\"num_awarded\":12,\"num_awarded_hardcore\":5,\"earned_achievements\":[]},"
+		"{\"rom_ra_id\":null,\"max_possible\":10,\"num_awarded\":1},"
+		"{\"rom_ra_id\":11,\"max_possible\":0,\"num_awarded\":0}]}}";
+	static const char none[] = "{\"id\":2,\"username\":\"amy\",\"ra_username\":null,\"ra_progression\":null}";
+	static const char old[] = "#rommcat 2\t1765400000\thttps://r.example\tjack\t5.5.2\n"
+		"R\t101\t3\t10\t0\t2002\tUSA\t\tAdvance Wars\tAW.gba\n";
+	romm_ra_game g[4];
+	romm_rom r = { .id = 101, .platform = 3, .name = "Advance Wars", .file = "AW.gba", .ra_id = 228 };
+	char name[64], url[256], *text = NULL;
+	size_t len = 0;
+	long id = 0;
+	int n, got = 0, max = 0;
+	const rommcat_rom *roms;
+	FILE *f;
+
+	n = romm_read_ra(me, sizeof me - 1, &id, name, sizeof name, g, 4);
+	check(id == 7 && !strcmp(name, "JackRA"), "ra: the account's id and its RetroAchievements name");
+	check(n == 1 && g[0].ra_id == 228 && g[0].got == 12 && g[0].got_hc == 5 && g[0].max == 40,
+	      "ra: a game's progress; one with no game or none to earn left out");
+	n = romm_read_ra(none, sizeof none - 1, &id, name, sizeof name, g, 4);
+	check(n == 0 && id == 2 && !name[0], "ra: no name linked");
+	check(romm_ra_refresh_url("https://r.example", 7, url, sizeof url) &&
+	      !strcmp(url, "https://r.example/api/users/7/ra/refresh"), "ra: the refresh's address");
+	check(!romm_ra_refresh_url("https://r.example", 0, url, sizeof url), "ra: no refresh for no account");
+
+	f = open_memstream(&text, &len);
+	rommcat_write_head(f, 1765400000, "https://r.example", "jack", "5.5.2");
+	rommcat_write_account(f, 7, "JackRA");
+	romm_read_ra(me, sizeof me - 1, &id, name, sizeof name, g, 4);
+	rommcat_write_ra(f, &g[0]);
+	rommcat_write_rom(f, &r);
+	fclose(f);
+	check(rommcat_parse(text, len, "https://r.example"), "ra: the catalog read back");
+	roms = rommcat_roms(&n);
+	check(n == 1 && roms[0].ra_id == 228, "ra: a game's ra_id kept");
+	check(rommcat_user_id() == 7 && !strcmp(rommcat_ra_user(), "JackRA"), "ra: the account kept");
+	check(rommcat_ra_of(228, &got, &max) && got == 12 && max == 40, "ra: a game's progress found");
+	check(!rommcat_ra_of(11, &got, &max) && !rommcat_ra_of(0, &got, &max), "ra: none for another or none");
+
+	check(rommcat_parse(strdup(old), sizeof old - 1, "https://r.example"), "ra: a catalog from before is read");
+	roms = rommcat_roms(&n);
+	check(n == 1 && roms[0].ra_id == 0 && !rommcat_ra_user()[0] && !rommcat_user_id(),
+	      "ra: from before, no ra_id and no account");
+}
+
 static void server_facts(void)
 {
 	static const char hb[] = "{\"SYSTEM\":{\"VERSION\":\"5.5.2\",\"GIT_BRANCH\":null}}";
@@ -371,6 +422,7 @@ int main(void)
 	server_facts();
 	states();
 	options();
-	if (!fails) printf("romm-check: addresses, platforms, games, files, shelves, pairing, URLs, failures, the catalog, save states and Save Sync's choices\n");
+	retroachievements();
+	if (!fails) printf("romm-check: addresses, platforms, games, files, shelves, pairing, URLs, failures, the catalog, save states, Save Sync's choices and RetroAchievements\n");
 	return fails ? 1 : 0;
 }

@@ -102,6 +102,7 @@ typedef struct {
 	char region[24];               /* its first region, "" for none */
 	int  year;                     /* when it came out, 0 unknown */
 	char cover[ROMM_URL_MAX];      /* path_cover_small: its cover's path on the server, "" none */
+	long ra_id;                    /* its game on RetroAchievements, 0 none */
 } romm_rom;
 
 /* /api/platforms: the platforms with games, up to `max`. Pure. */
@@ -113,6 +114,22 @@ int  romm_read_roms(const char *json, size_t len, romm_rom *out, int max, long *
  * name. Pure; false when the reply has none. */
 bool romm_read_version(const char *json, size_t len, char *out, size_t n);
 bool romm_read_user(const char *json, size_t len, char *out, size_t n);
+
+/* RetroAchievements as RomM keeps it for the account (/api/users/me): the
+ * account's id, its RetroAchievements name ("" none linked), and for each
+ * game played there how many achievements were earned (and of those in
+ * hardcore) of how many. RomM only shows these: it brings them from
+ * RetroAchievements (on its own schedule, or when asked, romm_ra_refresh_url),
+ * and unlocks nothing itself. Pure; how many games, up to `max`. */
+typedef struct {
+	long ra_id;
+	int  got, got_hc, max;
+} romm_ra_game;
+int  romm_read_ra(const char *json, size_t len, long *user_id, char *ra_user, size_t n,
+                  romm_ra_game *out, int max);
+/* POST: RomM asked to bring the account's progress from RetroAchievements
+ * again (RomM 4.x and later: /api/users/<id>/ra/refresh) */
+bool romm_ra_refresh_url(const char *base, long user_id, char *out, size_t n);
 /* A cover's address from its path as the server gives it: RomM 5 gives
  * one from the root ("/assets/romm/resources/..."), older ones under the
  * resources' folder. False when it does not fit. */
