@@ -1194,6 +1194,8 @@ static void gl_stop(void)
 /* PRESENT_TARGET: the next frame into a free page's framebuffer object */
 static void gl_target(void)
 {
+	/* A GPU session's frames come here, not through diatom_port_present */
+	host_page_take();
 	g_gl_page = page_take();
 	glBindFramebuffer(GL_FRAMEBUFFER, g_page_fb[g_gl_page]);
 	glViewport(0, 0, g_panel_w, g_panel_h);
