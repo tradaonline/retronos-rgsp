@@ -30,6 +30,8 @@ typedef struct {
 	                           * kernel for the other slot, docs/updates.md */
 	char other[32];           /* the version in the other system slot */
 	long long time;           /* when it was written, unix seconds */
+	bool can_cancel;          /* the program has a cancel ("cancel yes"):
+	                           * a download stopped and what it left gone */
 } su_status;
 
 /* The text of the status file; a missing or empty one is SU_IDLE. */
@@ -58,10 +60,10 @@ typedef struct {
  * (src/pminstall.h), which is this page with its own words: open what was
  * installed. */
 typedef enum { SUA_NONE, SUA_BACK, SUA_CHECK, SUA_DOWNLOAD, SUA_RESTART, SUA_ROLLBACK,
-               SUA_OPEN } su_action;
+               SUA_OPEN, SUA_CANCEL } su_action;
 
 #define SU_MIN_BATTERY 25
-#define SU_MAX_KEYS 3
+#define SU_MAX_KEYS 4
 
 typedef struct {
 	char button[8];          /* "A", "B", "Y" */

@@ -200,7 +200,7 @@ rgsp-stage2:
 # out/rgsp-ui-rootfs.squashfs and its SHA-256 on the card, checked on both
 # ends, and reboots; the initramfs checks it again and writes p5.
 rgsp-ota:
-	sh ../tools/rgsp-wifi-push.sh "$(HOST)" out/rgsp-ui-rootfs.squashfs out/rgsp-boot.img
+	sh ../tools/rgsp-wifi-push.sh "$(HOST)" out/rgsp-ui-rootfs.squashfs out/rgsp-boot.img "$$(tr -d '[:space:]' < ../config/rgsp-version)"
 
 # The RG SP's public release, in one step: the UI rootfs built as a release
 # (PLASTRON_RELEASE=1: board/rgsp/post-build.sh leaves out the developer's

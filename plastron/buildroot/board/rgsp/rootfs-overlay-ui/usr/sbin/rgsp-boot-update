@@ -14,6 +14,13 @@
 # power or at least 50% battery.
 #
 # Written only when, in order:
+#   - it belongs to the system that is running: boot-update.meta beside it
+#     names its version and SHA-256 (System Update's client and the Wi-Fi
+#     push both write it), the version is the one in /etc/zyperos/system,
+#     and the SHA-256 is the one in its .sha256 (else it and its files are
+#     removed: a boot image staged for a system that never came, a download
+#     cut short or cancelled, is never written later; 1.0.2's went into p4
+#     under 1.0.1's system after a cut download and a restart, 2026-12-11);
 #   - p4 is the layout's (partition "boot", 131072 sectors);
 #   - the file is an Android v2 boot image (ANDROID!, page 2048, version 2)
 #     whose parts fit in the file, and the file fits in p4;
@@ -35,8 +42,10 @@
 CARD=${CARD:-/mnt/SDCARD}
 BOOT_DEV=${BOOT_DEV:-/dev/mmcblk0p4}
 SYS=${SYS:-/sys}
+SYSTEM=${SYSTEM:-/etc/zyperos/system}
 P4_SECTORS=131072
 UPD=$CARD/.dev/boot-update.img
+META=$CARD/.dev/boot-update.meta
 LOG=$CARD/.dev/boot-update.log
 
 [ -f "$UPD" ] || exit 0
@@ -56,10 +65,22 @@ align() {  # align N: up to the 2048-byte page
 
 set_aside() {
 	mv -f "$UPD" "$UPD.bad"
-	rm -f "$UPD.sha256"
+	rm -f "$UPD.sha256" "$META"
 	say "refused: $1; p4 untouched, file kept as boot-update.img.bad"
 	exit 0
 }
+
+# Its system: the one running, or none of it is written
+bver="" bsize="" bsum=""
+[ -f "$META" ] && read -r bver bsize bsum _ < "$META"
+running=$(sed -n 's/^version //p' "$SYSTEM" 2>/dev/null | head -n 1)
+want=""
+[ -f "$UPD.sha256" ] && read -r want _ < "$UPD.sha256"
+if [ -z "$bver" ] || [ "$bver" != "$running" ] || [ "$bsum" != "$want" ]; then
+	rm -f "$UPD" "$UPD.sha256" "$META"
+	say "removed: a boot image for system ${bver:-(none named)}, not the running ${running:-(unknown)}${bsum:+ (or its SHA-256 not its own)}; p4 untouched"
+	exit 0
+fi
 
 blk=$SYS/class/block/${BOOT_DEV##*/}
 read -r sectors < "$blk/size" 2>/dev/null || sectors=0
@@ -81,8 +102,6 @@ for at in 8 16 24 1632 1648; do
 done
 [ "$need" -le "$size" ] || set_aside "header says $need bytes, the file has $size"
 [ "$size" -le $(( P4_SECTORS * 512 )) ] || set_aside "$size bytes, larger than p4"
-want=""
-[ -f "$UPD.sha256" ] && read -r want _ < "$UPD.sha256"
 [ -n "$want" ] || set_aside "no SHA-256 beside it"
 [ "$(sha256sum "$UPD" | cut -d' ' -f1)" = "$want" ] || set_aside "SHA-256 is not $want"
 
@@ -102,7 +121,7 @@ drop() { sync; { echo 3 > /proc/sys/vm/drop_caches; } 2>/dev/null; }
 on_card() { drop; head -c "$size" "$BOOT_DEV" | sha256sum | cut -d' ' -f1; }
 
 if [ "$(on_card)" = "$want" ]; then
-	rm -f "$UPD" "$UPD.sha256"
+	rm -f "$UPD" "$UPD.sha256" "$META"
 	say "p4 already holds $want; nothing written"
 	exit 0
 fi
@@ -117,5 +136,5 @@ if [ "$got" != "$want" ]; then
 	say "p4 read-back is $got, not $want; the file is kept and written again next boot"
 	exit 1
 fi
-rm -f "$UPD" "$UPD.sha256"
+rm -f "$UPD" "$UPD.sha256" "$META"
 say "p4 updated: $want ($size bytes), used from the next boot"

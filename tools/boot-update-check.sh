@@ -1,7 +1,8 @@
 #!/bin/sh
 # make check-boot-update: the RG SP's p4 writer (rgsp-boot-update, rootfs
 # overlay) run on this computer, against a 64 MiB file for p4, a folder for
-# the card and a made-up sysfs. Every refusal, the battery rule, a write cut
+# the card and a made-up sysfs. Every refusal, a boot image that is not the
+# running system's (removed, never written later), the battery rule, a write cut
 # short and written again at the next run, and p4 already holding the image.
 # Needs no root: BOOT_DEV is a plain file (the page cache is not dropped, so
 # the read-back reads the cache here, the card on the device).
@@ -50,14 +51,39 @@ fi
 SUM=$(sha256sum "$IMG" | cut -d' ' -f1)
 SIZE=$(wc -c < "$IMG" | tr -d ' ')
 TAIL=$(tail -c +$((SIZE + 1)) "$P4" | sha256sum | cut -d' ' -f1)
-run() { CARD=$W/card BOOT_DEV=$P4 SYS=$W/sys PATH="$W/bin:$PATH" sh "$UPD_SH"; }
-stage() { cp "$1" "$W/card/.dev/boot-update.img"; [ -n "$2" ] && echo "$2" > "$W/card/.dev/boot-update.img.sha256"; }
+printf 'version 1.0.2\nupdate 1.0.2\ndevice rgsp\n' > "$W/system"
+run() { CARD=$W/card BOOT_DEV=$P4 SYS=$W/sys SYSTEM=$W/system PATH="$W/bin:$PATH" sh "$UPD_SH"; }
+# stage FILE SHA [VERSION]: the image, its .sha256 and the meta naming the
+# system it is for (the running one's version unless said)
+stage() {
+	cp "$1" "$W/card/.dev/boot-update.img"
+	[ -n "$2" ] && echo "$2" > "$W/card/.dev/boot-update.img.sha256"
+	echo "${3:-1.0.2} $(wc -c < "$1" | tr -d ' ') $2" > "$W/card/.dev/boot-update.meta"
+}
 log() { tail -1 "$W/card/.dev/boot-update.log"; }
 p4sum() { head -c "$SIZE" "$P4" | sha256sum | cut -d' ' -f1; }
-clean() { rm -f "$W"/card/.dev/boot-update.img*; }
+clean() { rm -f "$W"/card/.dev/boot-update.img* "$W/card/.dev/boot-update.meta"; }
+# The image, its .sha256 and its meta gone, and p4 as it was
+gone_untouched() {
+	[ ! -f "$W/card/.dev/boot-update.img" ] && [ ! -f "$W/card/.dev/boot-update.img.sha256" ] &&
+	[ ! -f "$W/card/.dev/boot-update.meta" ] && [ "$(sha256sum "$P4" | cut -d' ' -f1)" = "$ORIG" ]
+}
 
 echo "rgsp-boot-update:"
 run; check "nothing staged: nothing done" [ ! -f "$W/card/.dev/boot-update.log" ]
+
+# Not the running system's: a download of a newer release cut short, its
+# boot image staged with no system, or one left from a cancelled update
+stage "$IMG" "$SUM" 1.0.3; run
+check "for another version (1.0.3, 1.0.2 running): removed, p4 untouched" gone_untouched
+echo "    $(log)"; clean
+stage "$IMG" "$SUM"; rm -f "$W/card/.dev/boot-update.meta"; run
+check "no meta naming its system: removed, p4 untouched" gone_untouched
+echo "    $(log)"; clean
+stage "$IMG" "$SUM"; echo "1.0.2 $SIZE 0000" > "$W/card/.dev/boot-update.meta"; run
+check "meta names another SHA-256: removed, p4 untouched" gone_untouched
+echo "    $(log)"; clean
+run; check "  ...and at the next boot nothing more is done" gone_untouched
 
 stage "$IMG" ""; run
 check "no SHA-256: set aside, p4 untouched" sh -c "[ -f '$W/card/.dev/boot-update.img.bad' ] && [ \"\$(sha256sum '$P4' | cut -d' ' -f1)\" = $ORIG ]"
@@ -100,7 +126,7 @@ echo "    $(log)"
 rm -f "$W/bin/dd"
 
 run
-check "next boot: written again, read back, file removed" sh -c "[ ! -f '$W/card/.dev/boot-update.img' ] && [ ! -f '$W/card/.dev/boot-update.img.sha256' ]"
+check "next boot: written again, read back, file removed" sh -c "[ ! -f '$W/card/.dev/boot-update.img' ] && [ ! -f '$W/card/.dev/boot-update.img.sha256' ] && [ ! -f '$W/card/.dev/boot-update.meta' ]"
 check "  ...p4 holds the image" [ "$(p4sum)" = "$SUM" ]
 check "  ...nothing past the image touched" [ "$(tail -c +$((SIZE + 1)) "$P4" | sha256sum | cut -d' ' -f1)" = "$TAIL" ]
 echo "    $(log)"

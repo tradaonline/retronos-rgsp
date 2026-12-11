@@ -67,6 +67,8 @@ void su_status_parse(const char *text, su_status *out)
 			snprintf(out->message, sizeof out->message, "%s", val);
 		} else if (!strcmp(line, "time")) {
 			out->time = strtoll(val, NULL, 10);
+		} else if (!strcmp(line, "cancel")) {
+			out->can_cancel = !strcmp(val, "yes");
 		}
 	}
 }
@@ -192,6 +194,14 @@ static void download_key(su_page *p, const su_view *v, const char *label)
 	} else {
 		key(p, "A", label, SUA_DOWNLOAD);
 	}
+}
+
+/* X: Cancel, where the program has one (su_status's can_cancel): the
+ * download at work or cut short stopped, or a download staged and not yet
+ * in, and every file of it gone from the card */
+static void cancel_key(su_page *p, const su_view *v)
+{
+	if (v->st.can_cancel) key(p, "X", T(S_PANEL_CANCEL), SUA_CANCEL);
 }
 
 static void rollback_key(su_page *p, const su_view *v)
@@ -320,6 +330,7 @@ void su_page_build(const su_view *v, su_page *p)
 			p->frac = frac(v->st.done, v->st.total);
 		}
 		key(p, "B", T(S_UPDATE_BACK_GOES_ON), SUA_BACK);
+		cancel_key(p, v);
 		return;
 	case SU_STOPPED:
 		size_line(v, p->sub, sizeof p->sub);
@@ -335,6 +346,7 @@ void su_page_build(const su_view *v, su_page *p)
 			p->frac = frac(v->st.done, v->st.total);
 		}
 		download_key(p, v, T(S_UPDATE_CONTINUE));
+		cancel_key(p, v);
 		if (p->line[0]) p->bar = false;
 		break;
 	case SU_READY:
@@ -343,6 +355,7 @@ void su_page_build(const su_view *v, su_page *p)
 		snprintf(p->line, sizeof p->line, "%s", T(S_UPDATE_GOES_IN_NEXT_START));
 		key(p, "A", T(S_UPDATE_RESTART_NOW), SUA_RESTART);
 		key(p, "B", T(S_UPDATE_LATER), SUA_BACK);
+		cancel_key(p, v);
 		return;
 	case SU_ERROR:
 		if (v->st.version[0]) {

@@ -421,11 +421,12 @@ static void update_screen_body(app *a)
 		if (in_repeat(&a->in, IN_DOWN) && g_up_more) { g_up_scroll++; moved_sound(a, IN_DOWN); }
 		if (a->in.pressed[IN_ACCEPT])      act = update_page_key(&p, "A");
 		else if (a->in.pressed[IN_Y])      act = update_page_key(&p, "Y");
+		else if (a->in.pressed[IN_X])      act = update_page_key(&p, "X");
 		if (a->in.pressed[IN_BACK] || a->in.pressed[IN_MENU]) {
 			uisound_play(DS_SOUND_BACK);
 			break;
 		}
-		if ((a->in.pressed[IN_ACCEPT] || a->in.pressed[IN_Y]) && act == SUA_NONE)
+		if ((a->in.pressed[IN_ACCEPT] || a->in.pressed[IN_Y] || a->in.pressed[IN_X]) && act == SUA_NONE)
 			uisound_play(DS_SOUND_DENY);
 		switch (act) {
 		case SUA_CHECK:
@@ -435,6 +436,11 @@ static void update_screen_body(app *a)
 		case SUA_DOWNLOAD:
 			uisound_play(DS_SOUND_ACCEPT);
 			up_spawn("download");
+			break;
+		case SUA_CANCEL:
+			/* The program stops the download at work itself (cmd_cancel) */
+			uisound_play(DS_SOUND_ACCEPT);
+			up_spawn("cancel");
 			break;
 		case SUA_ROLLBACK: {
 			char msg[192], prog[512], dev[64];

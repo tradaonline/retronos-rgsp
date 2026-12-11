@@ -26,6 +26,7 @@
 #include <libgen.h>
 #include <limits.h>
 #include <openssl/evp.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -179,6 +180,8 @@ static void write_status(const char *state, const char *version,
 	if (total > 0)    fprintf(f, "total %llu\n", total);
 	if (need > 0)     fprintf(f, "need %llu\n", need);
 	if (msg && msg[0]) fprintf(f, "message %s\n", msg);
+	/* This program has a cancel (cmd_cancel): the page offers it */
+	fprintf(f, "cancel yes\n");
 	fprintf(f, "time %lld\n", (long long)time(NULL));
 	fflush(f);
 	fsync(fileno(f));
@@ -607,9 +610,23 @@ static bool file_sha256_n(const char *path, unsigned long long exact_bytes, char
 	return true;
 }
 
+/* p4 and its sysfs folder: the card's, or a stand-in's for
+ * tools/rgsp-update-check.sh (RGSP_UPDATE_P4, RGSP_UPDATE_P4_SYS) */
+static const char *p4_dev_path(void)
+{
+	const char *e = getenv("RGSP_UPDATE_P4");
+	return e && e[0] ? e : "/dev/mmcblk0p4";
+}
+
+static const char *p4_sys_path(void)
+{
+	const char *e = getenv("RGSP_UPDATE_P4_SYS");
+	return e && e[0] ? e : "/sys/class/block/mmcblk0p4";
+}
+
 static bool boot_differs(const manifest_t *m)
 {
-	const char *blk = "/sys/class/block/mmcblk0p4";
+	const char *blk = p4_sys_path();
 	char p[256], val[64], hex[65] = "", dummy[128] = "";
 	FILE *f;
 	bool named = false;
@@ -625,7 +642,7 @@ static bool boot_differs(const manifest_t *m)
 		fclose(f);
 	}
 	if (!named || m->kernel_size > 131072ULL * 512ULL) return false;
-	if (!file_sha256_n("/dev/mmcblk0p4", m->kernel_size, hex, dummy, sizeof dummy)) return true;
+	if (!file_sha256_n(p4_dev_path(), m->kernel_size, hex, dummy, sizeof dummy)) return true;
 	return strcmp(hex, m->kernel_sha256) != 0;
 }
 
@@ -1040,6 +1057,7 @@ static int cmd_download(void)
 	manifest_t m;
 	char err[128] = "", dev_dir[UP_PATH_BUF];
 	char final_path[UP_PATH_BUF], meta_path[UP_PATH_BUF], pend_path[UP_PATH_BUF];
+	char next_path[UP_PATH_BUF], next_meta[UP_PATH_BUF], boot_path[UP_PATH_BUF];
 	char p4_dev[64] = "";
 	bool need_rootfs, need_kernel, need_p4;
 	unsigned long long total_sz, done_base = 0;
@@ -1072,30 +1090,24 @@ static int cmd_download(void)
 		return 1;
 	}
 
-	if (need_p4) {
-		static const unsigned char ext4_magic[2] = {0x53, 0xef};
-		snprintf(final_path, sizeof final_path, "%s/.dev/p4-update.ext4", g_cfg.card);
-		if (!fetch_and_stage_asset(m.p4_url, m.p4_size, m.p4_sha256, "p4-update.ext4",
-		                           ext4_magic, 1080, 2, "p4", m.version,
-		                           done_base, total_sz, final_path, NULL, err, sizeof err))
-			return 1;
-		if (!flash_verified_p4(final_path, p4_dev, &m, err, sizeof err)) {
-			unlink(final_path);
-			write_status("error", m.version, total_sz, 0, total_sz, 0, err);
-			return 1;
-		}
-		unlink(final_path);
-		done_base += m.p4_size;
-	}
-
+	/* The boot image is downloaded and checked first, but kept as
+	 * boot-update.img.next, a name nothing at boot reads, until the system
+	 * of the same release is staged and checked too (below): the boot
+	 * image's writer (rgsp-boot-update) takes boot-update.img at any start,
+	 * so one staged alone went into p4 under a system it did not come with
+	 * (a download of 1.0.2 cut short and the handheld restarted,
+	 * 2026-12-11) */
+	snprintf(boot_path, sizeof boot_path, "%s/.dev/boot-update.img", g_cfg.card);
+	snprintf(next_path, sizeof next_path, "%s/.dev/boot-update.img.next", g_cfg.card);
+	snprintf(next_meta, sizeof next_meta, "%s/.dev/boot-update.next.meta", g_cfg.card);
 	if (need_kernel) {
-		snprintf(final_path, sizeof final_path, "%s/.dev/boot-update.img", g_cfg.card);
 		snprintf(meta_path, sizeof meta_path, "%s/.dev/boot-update.meta", g_cfg.card);
-		if (!meta_matches_file(final_path, meta_path, m.version, m.kernel_size, m.kernel_sha256)) {
+		if (!meta_matches_file(boot_path, meta_path, m.version, m.kernel_size, m.kernel_sha256) &&
+		    !meta_matches_file(next_path, next_meta, m.version, m.kernel_size, m.kernel_sha256)) {
 			if (!fetch_and_stage_asset(m.kernel_url, m.kernel_size, m.kernel_sha256,
 			                           "boot-update.img", "ANDROID!", 0, 8, "boot",
 			                           m.version, done_base, total_sz,
-			                           final_path, meta_path, err, sizeof err))
+			                           next_path, next_meta, err, sizeof err))
 				return 1;
 		}
 		done_base += m.kernel_size;
@@ -1121,31 +1133,136 @@ static int cmd_download(void)
 		}
 	}
 
+	/* The system staged and checked: now the boot image of the same
+	 * release beside it, its meta and SHA-256 first, the image last */
+	if (need_kernel && access(next_path, F_OK) == 0) {
+		char sum_next[UP_PATH_BUF + 8], sum_final[UP_PATH_BUF + 8];
+
+		snprintf(meta_path, sizeof meta_path, "%s/.dev/boot-update.meta", g_cfg.card);
+		snprintf(sum_next, sizeof sum_next, "%s.sha256", next_path);
+		snprintf(sum_final, sizeof sum_final, "%s.sha256", boot_path);
+		if (rename(next_meta, meta_path) != 0 || rename(sum_next, sum_final) != 0 ||
+		    rename(next_path, boot_path) != 0) {
+			write_status("error", m.version, total_sz, 0, total_sz, 0, "cannot stage the boot image");
+			return 1;
+		}
+	}
+
+	/* A boot partition image (the manifest's p4_*) is written to p4 here,
+	 * at once, so only once its release's system is staged: never before */
+	if (need_p4) {
+		static const unsigned char ext4_magic[2] = {0x53, 0xef};
+		snprintf(final_path, sizeof final_path, "%s/.dev/p4-update.ext4", g_cfg.card);
+		if (!fetch_and_stage_asset(m.p4_url, m.p4_size, m.p4_sha256, "p4-update.ext4",
+		                           ext4_magic, 1080, 2, "p4", m.version,
+		                           done_base, total_sz, final_path, NULL, err, sizeof err))
+			return 1;
+		if (!flash_verified_p4(final_path, p4_dev, &m, err, sizeof err)) {
+			unlink(final_path);
+			write_status("error", m.version, total_sz, 0, total_sz, 0, err);
+			return 1;
+		}
+		unlink(final_path);
+		done_base += m.p4_size;
+	}
+
 	sync();
 	write_status("ready", m.version, total_sz, total_sz, total_sz, 0, "");
 	return 0;
 }
 
-static int cmd_rollback(void)
+/* Every file a download, or a download staged, leaves in .dev */
+static const char *const STAGED_FILES[] = {
+	"root-update.squashfs", "root-update.squashfs.sha256", "boot-update.img.sha256",
+	"root-update.meta", "root-update.squashfs.part",
+	"root-update.squashfs.part.meta", "root-update.part.meta",
+	"boot-update.img", "boot-update.meta", "boot-update.img.part",
+	"boot-update.img.part.meta", "boot-update.img.next", "boot-update.img.next.sha256",
+	"boot-update.next.meta", "p4-update.ext4", "p4-update.ext4.part",
+	"p4-update.ext4.part.meta"
+};
+
+static void remove_staged(void)
 {
-	static const char *const files[] = {
-		"root-update.squashfs", "root-update.squashfs.sha256", "boot-update.img.sha256",
-		"root-update.meta", "root-update.squashfs.part",
-		"root-update.squashfs.part.meta", "root-update.part.meta",
-		"boot-update.img", "boot-update.meta", "boot-update.img.part",
-		"boot-update.img.part.meta", "p4-update.ext4", "p4-update.ext4.part",
-		"p4-update.ext4.part.meta"
-	};
 	char p[UP_PATH_BUF];
 
-	for (size_t i = 0; i < sizeof files / sizeof files[0]; i++) {
-		snprintf(p, sizeof p, "%s/.dev/%s", g_cfg.card, files[i]);
+	for (size_t i = 0; i < sizeof STAGED_FILES / sizeof STAGED_FILES[0]; i++) {
+		snprintf(p, sizeof p, "%s/.dev/%s", g_cfg.card, STAGED_FILES[i]);
 		unlink(p);
 	}
 	snprintf(p, sizeof p, "%s/pending_version", g_cfg.state_dir);
 	unlink(p);
+	sync();
+}
+
+/* MENU > System Update's Cancel: the download at work stopped (main does
+ * that first) and everything a download left gone, the part files and a
+ * boot image or system staged and not yet in; then the release as a look
+ * found it, still offered, nothing of it on the card */
+static int cmd_cancel(void)
+{
+	manifest_t m;
+	bool need_rootfs, need_kernel;
+	unsigned long long total_sz;
+
+	remove_staged();
+	if (!load_cached_manifest(&m)) {
+		write_status("idle", "", 0, 0, 0, 0, "");
+		return 0;
+	}
+	need_rootfs = su_version_cmp(m.version, g_cfg.installed) > 0;
+	need_kernel = has_kernel(&m) && boot_differs(&m);
+	if (!need_rootfs && !need_kernel) {
+		write_status("uptodate", g_cfg.installed, 0, 0, 0, 0, "");
+		return 0;
+	}
+	total_sz = calc_update_bytes(&m, need_rootfs, need_kernel, p4_needs_update(&m, NULL, 0));
+	write_status("available", m.version, total_sz, 0, total_sz, 0, "");
+	return 0;
+}
+
+static int cmd_rollback(void)
+{
+	remove_staged();
 	write_status("idle", "", 0, 0, 0, 0, "");
 	return 0;
+}
+
+/* The pid of the program holding the lock, in the update folder, for
+ * Cancel (stop_running) */
+static void pid_write(bool on)
+{
+	char p[UP_PATH_BUF];
+	FILE *f;
+
+	snprintf(p, sizeof p, "%s/pid", g_cfg.state_dir);
+	if (!on) { unlink(p); return; }
+	if ((f = fopen(p, "w"))) {
+		fprintf(f, "%ld\n", (long)getpid());
+		fclose(f);
+	}
+}
+
+/* SIGTERM to the program at work: the pid its file names, if that process
+ * is this program (a pid file a power cut left may name another) */
+static bool stop_running(void)
+{
+	char p[UP_PATH_BUF], line[64], self[PATH_MAX], other[PATH_MAX];
+	long pid;
+	ssize_t n;
+
+	snprintf(p, sizeof p, "%s/pid", g_cfg.state_dir);
+	if (!read_first_line(p, line, sizeof line) || (pid = strtol(line, NULL, 10)) <= 1 || pid == getpid())
+		return false;
+	n = readlink("/proc/self/exe", self, sizeof self - 1);
+	if (n <= 0) return false;
+	self[n] = 0;
+	snprintf(p, sizeof p, "/proc/%ld/exe", pid);
+	n = readlink(p, other, sizeof other - 1);
+	if (n <= 0) return false;
+	other[n] = 0;
+	if (strcmp(self, other) != 0) return false;
+	return kill((pid_t)pid, SIGTERM) == 0;
 }
 
 int main(int argc, char **argv)
@@ -1155,7 +1272,7 @@ int main(int argc, char **argv)
 	int lock_fd = -1, rc = 0;
 
 	if (!cmd || cmd[0] == '-') {
-		fprintf(stderr, "usage: zyperos-update check|download|rollback|confirm|status "
+		fprintf(stderr, "usage: zyperos-update check|download|cancel|rollback|confirm|status "
 		                "[--card DIR] [--device NAME] [--channel stable|test] [--source URL]\n");
 		return 2;
 	}
@@ -1199,10 +1316,18 @@ int main(int argc, char **argv)
 	if (mkdir_p(g_cfg.state_dir, 0755) != 0) return 2;
 	snprintf(lock_path, sizeof lock_path, "%s/lock", g_cfg.state_dir);
 	lock_fd = open(lock_path, O_RDWR | O_CREAT | O_CLOEXEC, 0644);
-	if (lock_fd < 0 || flock(lock_fd, LOCK_EX | LOCK_NB) != 0) {
-		if (lock_fd >= 0) close(lock_fd);
-		return 3;
+	if (lock_fd < 0) return 3;
+	if (flock(lock_fd, LOCK_EX | LOCK_NB) != 0) {
+		/* Cancel stops the program at work (its pid file, and only if that
+		 * pid is this program) and takes the lock once it has gone: the
+		 * kernel lets the lock go as the process ends. Anything else finds
+		 * it busy. */
+		if (strcmp(cmd, "cancel") != 0 || !stop_running() || flock(lock_fd, LOCK_EX) != 0) {
+			close(lock_fd);
+			return 3;
+		}
 	}
+	pid_write(true);
 
 	record_applied_result_if_done();
 
@@ -1215,10 +1340,12 @@ int main(int argc, char **argv)
 		curl_global_init(CURL_GLOBAL_DEFAULT);
 		if (!strcmp(cmd, "check")) rc = cmd_check();
 		else if (!strcmp(cmd, "download")) rc = cmd_download();
+		else if (!strcmp(cmd, "cancel")) rc = cmd_cancel();
 		else rc = 2;
 		curl_global_cleanup();
 	}
 
+	pid_write(false);
 	close(lock_fd);
 	return rc;
 }
