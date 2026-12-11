@@ -156,12 +156,14 @@ uintptr_t diatom_port_gpu_target(void)
 		 * reached it as 11 (2026-11-04). Bounded, so a thread that stopped
 		 * drawing cannot hold the core for good. */
 		struct timespec until;
+		uint64_t t0 = diatom_port_now_us();
 
 		clock_gettime(CLOCK_MONOTONIC, &until);   /* g_idle's clock, set at init */
 		until.tv_nsec += 200 * 1000000L;
 		if (until.tv_nsec >= 1000000000L) { until.tv_sec++; until.tv_nsec -= 1000000000L; }
 		while (g_thread_running && g_gpu_blitted != g_gpu_seq)
 			if (pthread_cond_timedwait(&g_idle, &g_mx, &until) == ETIMEDOUT) break;
+		g_gstat.turn_us += diatom_port_now_us() - t0;
 
 		for (i = 0; i < MAILBOX_FRAMES; i++)
 			if (i != g_front && i != g_inflight && i != g_pending) break;
@@ -169,6 +171,7 @@ uintptr_t diatom_port_gpu_target(void)
 			i = g_pending;
 			g_pending = -1;
 			drop_fence(i);
+			if (g_frames[i].gpu) g_gstat.replaced++;
 		}
 		g_gpu_drawing = i;
 		done = g_gpu_done[i];
@@ -239,7 +242,10 @@ void diatom_port_present_gpu(int w, int h, diatom_rect dst, diatom_filter filter
 			last = t1;
 		}
 	} else {
+		uint64_t t0 = diatom_port_now_us();
+
 		wait_sync(g_gpu_throttle);
+		g_gstat.throttle_us += diatom_port_now_us() - t0;
 	}
 	g_gpu_throttle = throttle;
 
@@ -274,7 +280,11 @@ void diatom_port_present_gpu(int w, int h, diatom_rect dst, diatom_filter filter
 	g_gpu_last = i;
 
 	pthread_mutex_lock(&g_mx);
-	if (g_pending >= 0 && g_pending != i) drop_fence(g_pending);
+	if (g_pending >= 0 && g_pending != i) {
+		drop_fence(g_pending);
+		if (g_frames[g_pending].gpu) g_gstat.replaced++;
+	}
+	g_gstat.core++;
 	g_presented = true;
 	g_pending = i;
 	g_gpu_drawing = -1;

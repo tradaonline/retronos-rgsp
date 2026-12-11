@@ -845,6 +845,26 @@ bool diatom_port_vblank(uint64_t *at_us, double *period_us)
 	return true;
 }
 
+/* The pans of a session (flip_worker) and the refreshes between one and
+ * the next, 0 (the same refresh: one of them never shown) to 4 or more, for
+ * the GPU session's end line (diatom_port_present_stop): a steady 60 is all
+ * ones, a 30 all twos, and a mix of ones and twos is uneven pictures */
+static unsigned long g_pans, g_pan_gap[5];
+
+/* Under g_flip_mx */
+static void pan_count(uint64_t at)
+{
+	static uint64_t prev;
+	double per = g_vbl_period > 0 ? g_vbl_period : g_vbl_nominal;
+
+	if (g_pans && per > 0 && at > prev) {
+		long k = lround((double)(at - prev) / per);
+		g_pan_gap[k < 0 ? 0 : k > 4 ? 4 : k]++;
+	}
+	prev = at;
+	g_pans++;
+}
+
 static void *flip_worker(void *arg)
 {
 	struct fb_var_screeninfo v = g_vinfo;
@@ -852,6 +872,7 @@ static void *flip_worker(void *arg)
 	pthread_mutex_lock(&g_flip_mx);
 	while (!g_flip_stop) {
 		int page;
+		uint64_t at = 0;
 
 		if (g_page_pending < 0) {
 			pthread_cond_wait(&g_flip_cv, &g_flip_mx);
@@ -866,10 +887,13 @@ static void *flip_worker(void *arg)
 		v.activate = FB_ACTIVATE_VBL;
 		if (ioctl(g_fb_fd, FBIOPAN_DISPLAY, &v) != 0)
 			diatom_port_log(DIATOM_LOG_WARN, "pan failed in flip thread");
-		else
-			vbl_mark(diatom_port_now_us());
+		else {
+			at = diatom_port_now_us();
+			vbl_mark(at);
+		}
 
 		pthread_mutex_lock(&g_flip_mx);
+		if (at) pan_count(at);
 		g_page_front    = page;
 		g_page_inflight = -1;
 		pthread_cond_broadcast(&g_flip_idle);
@@ -1343,10 +1367,37 @@ void diatom_port_strength(int percent) { gl_strength(percent); }
 
 /* A stop by the path that drew the last frame */
 static void cpu_present_stop(diatom_park park_mode);
+/* A GPU session's frames from the core to the panel, said once at its end:
+ * where pictures are lost (replaced before drawn, two pans in one refresh)
+ * and where each side waited (gles_state.h's gpu_frame_stats) */
+static void gpu_session_line(void)
+{
+	pthread_mutex_lock(&g_mx);
+	if (g_gstat.core) {
+		pthread_mutex_lock(&g_flip_mx);
+		port_logf(DIATOM_LOG_INFO,
+		          "rgsp: GPU frames: core %lu, drawn %lu, replaced unseen %lu, pans %lu "
+		          "(refreshes between: 0:%lu 1:%lu 2:%lu 3:%lu 4+:%lu); the core waited "
+		          "%.1f s for its turn and %.1f s for the GPU, the drawing thread %.1f s "
+		          "for the core's frame",
+		          g_gstat.core, g_gstat.drawn, g_gstat.replaced, g_pans,
+		          g_pan_gap[0], g_pan_gap[1], g_pan_gap[2], g_pan_gap[3], g_pan_gap[4],
+		          g_gstat.turn_us / 1e6, g_gstat.throttle_us / 1e6, g_gstat.ready_us / 1e6);
+		pthread_mutex_unlock(&g_flip_mx);
+	}
+	memset(&g_gstat, 0, sizeof g_gstat);
+	pthread_mutex_unlock(&g_mx);
+	pthread_mutex_lock(&g_flip_mx);
+	g_pans = 0;
+	memset(g_pan_gap, 0, sizeof g_pan_gap);
+	pthread_mutex_unlock(&g_flip_mx);
+}
+
 void diatom_port_present_stop(diatom_park park_mode)
 {
 	if (g_thread_running && gl_drew_last()) gl_present_stop(park_mode);
 	else                                    cpu_present_stop(park_mode);
+	gpu_session_line();
 	g_host_page = -1;
 }
 
@@ -2234,6 +2285,15 @@ void diatom_port_mute_set(bool on)
 bool     diatom_port_mute_get(void) { return g_muted; }
 unsigned diatom_port_refreshes_missed(void) { return 0; }
 
+/* The CPU held at its top while the host says; the Mali-G31 left to its
+ * governor. Its floor held at the top step (648 of 420..648 MHz) was tried
+ * and measured, and brought nothing: Virtua Tennis 2 drew 29.1 pictures a
+ * second held and 33.7 not; at 320x240 the same attract mode, held and not
+ * in turns, emulated at full speed either way, its drawing thread at the
+ * same share of a core; Virtua Tennis at 320x240 unheld drew 34 a second,
+ * as held (2026-12-11). The time goes to the CPU (the emulation thread at
+ * 96% of a core, the drawing thread's in the Mali driver), so a held GPU
+ * was heat and battery for nothing. */
 void diatom_port_fast_clock(bool cpu, bool gpu)
 {
 	(void)gpu;

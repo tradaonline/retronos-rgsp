@@ -70,6 +70,18 @@ static int              g_thread_ready;     /* 0 waiting, 1 ok, -1 failed */
 
 static bool g_present_debug;
 
+/* A GPU session's frames, stage by stage, for the port's end-of-session
+ * line: the core's frames handed over (present_gpu), those the thread drew
+ * and those replaced unseen before it could, and the time the core waited
+ * at each of its two holds (gpu_target's turn, present_gpu's throttle) and
+ * the thread for the core's drawing. Counted under g_mx or on the one
+ * thread that changes each. */
+typedef struct {
+	unsigned long core, drawn, replaced;
+	uint64_t      turn_us, throttle_us, ready_us;
+} gpu_frame_stats;
+static gpu_frame_stats g_gstat;
+
 /* GL objects, all owned by the thread. */
 static GLuint g_prog_plain, g_prog_solid;
 /* The final pass's program for each filter but nearest (g_prog_plain),

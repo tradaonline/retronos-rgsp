@@ -201,8 +201,12 @@ static void *present_thread(void *arg)
 		}
 		pthread_mutex_unlock(&g_mx);
 
-		if (g_present_debug) t0 = diatom_port_now_us();
+		t0 = diatom_port_now_us();
 		gpu_frame_ready(&g_frames[frame]);
+		if (g_frames[frame].gpu) {
+			g_gstat.ready_us += diatom_port_now_us() - t0;
+			g_gstat.drawn++;
+		}
 		if (g_present_debug && g_frames[frame].gpu) {
 			static uint64_t waited, last;
 			static int n;
