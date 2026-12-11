@@ -10,7 +10,13 @@
  * This file does not include libretro.h and must never need to. */
 #include <SDL.h>
 
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
+#include <GLES3/gl3.h>
+#include <GLES2/gl2ext.h>
+
 #include <dirent.h>
+#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/fb.h>
@@ -46,6 +52,21 @@
 
 #define FB_PAGES 3
 
+/* The GPU path's state, the Brick's and the Pixel 2's (port/gles_state.h):
+ * the EGL objects, the frames' mailbox the presenting thread draws, the GL
+ * objects, and a GPU core's frames. Its g_mx, g_presented ("anything
+ * presented since the last stop") and g_present_debug are this file's CPU
+ * path's too. */
+#define PORT_NAME "rgsp"
+#include "gles_state.h"
+
+/* The GPU path's start and stop, from init and shutdown (the GPU path, below) */
+static void gl_init(void);
+static void gl_quit(void);
+/* The GPU path can start (gl_init), and failed once (gl_ensure): then never
+ * again in this process, so a driver that refuses costs one try */
+static bool g_gl_possible, g_gl_failed;
+
 static int                       g_fb_fd = -1;
 static uint8_t                  *g_fb;
 static size_t                    g_fb_size;
@@ -63,7 +84,6 @@ static int              g_page_inflight = -1;
 static int              g_page_pending  = -1;
 static bool             g_flip_stop;
 static bool             g_flip_running;
-static bool             g_presented;
 
 static SDL_AudioDeviceID g_audio;
 static int               g_pad_fd = -1;
@@ -71,7 +91,6 @@ static bool              g_quit;
 static uint32_t          g_buttons;
 static uint32_t          g_pressed;
 static bool              g_input_debug;
-static bool              g_present_debug;
 
 static uint32_t g_opaque;
 
@@ -84,8 +103,11 @@ static diatom_rect   g_map_dst;
 static diatom_filter g_map_filter;
 static bool          g_map_valid;
 
-/* Shared state for hud_host.h and osdbar */
-static pthread_mutex_t g_mx = PTHREAD_MUTEX_INITIALIZER;
+/* Shared state for hud_host.h and osdbar (g_mx is port/gles_state.h's).
+ * g_ov_dirty and g_osd_colors_seen are the GPU path's: the overlay's new
+ * image and the level bar's colors handed over to its thread. */
+static bool            g_ov_dirty;
+static unsigned        g_osd_colors_seen;
 static bool            g_hud_on, g_hud_dirty;
 static char            g_hud_text[160];
 static ds_theme        g_hud_colors;
@@ -895,7 +917,7 @@ static void park(diatom_park park_mode, int front)
 	pthread_mutex_unlock(&g_flip_mx);
 }
 
-void diatom_port_present_stop(diatom_park park_mode)
+static void cpu_present_stop(diatom_park park_mode)
 {
 	int front;
 	bool was_presenting;
@@ -906,6 +928,430 @@ void diatom_port_present_stop(diatom_park park_mode)
 	g_presented = false;
 	if (!was_presenting) return;
 	park(park_mode, front);
+}
+
+/* ---- the GPU path ----
+ *
+ * A core that draws with the GPU (SET_HW_RENDER: flycast2021's Dreamcast,
+ * the N64's, the PSP's, the Saturn's) draws here, and only such a core: every
+ * other frame stays the CPU's blit below, as before. The Brick's GPU path
+ * (port/brick.c), whose display is this one's: the Allwinner disp2 engine on
+ * fb0, the launcher's EGL window surface on the same pages, kept while a game
+ * runs. So no window surface here either. The fb driver gives its memory as a
+ * dma-buf (FBIOGET_DMABUF, Allwinner's dev_fb.c), EGL makes an image of each
+ * page (EGL_EXT_image_dma_buf_import), and the presenting thread draws into
+ * the page's framebuffer object on a context with no surface
+ * (EGL_KHR_surfaceless_context), waits for the GPU on a fence and hands the
+ * page to the flip thread, as the CPU path does after its blit. The Mali-G31's
+ * EGL names all four extensions, and the fences' (EGL_KHR_fence_sync,
+ * EGL_KHR_wait_sync).
+ *
+ * The drawing is the Pixel 2's and the Brick's (port/gles_state.h,
+ * gles_draw.h, gles_objects.h, gles_present.h, gles_gpu.h). DIATOM_PRESENT=cpu
+ * never starts it; DIATOM_PRESENT=gpu draws every frame with it, to time the
+ * two paths on the same game. */
+
+/* Allwinner's fb driver's own command (drivers/video/fbdev/sunxi/disp2/disp/
+ * dev_fb.c): the whole of fb0's memory as one dma-buf */
+struct rgsp_fb_dmabuf { int fd; uint32_t flags; };
+#define RGSP_FBIOGET_DMABUF _IOR('F', 0x21, struct rgsp_fb_dmabuf)
+
+/* DRM's four-character codes, written out: no libdrm here */
+#define RGSP_FOURCC(a, b, c, d) \
+	((uint32_t)(a) | (uint32_t)(b) << 8 | (uint32_t)(c) << 16 | (uint32_t)(d) << 24)
+
+static bool        g_gl_all;            /* every frame by the GPU */
+static bool        g_gl_last;           /* the last frame presented was the GPU's */
+static int         g_dmabuf_fd = -1;
+static EGLImageKHR g_page_img[FB_PAGES];
+static GLuint      g_page_tex[FB_PAGES], g_page_fb[FB_PAGES];
+static int         g_gl_page = -1;      /* the page the thread draws into; its own */
+static PFNEGLCREATEIMAGEKHRPROC            p_create_image;
+static PFNEGLDESTROYIMAGEKHRPROC           p_destroy_image;
+static PFNGLEGLIMAGETARGETTEXTURE2DOESPROC p_image_target;
+
+/* port/gles_present.h's, which the drawing needs first */
+static float ov_scale(void);
+
+/* A page's first row in memory is the panel's top: the dma-buf import makes
+ * that byte the image's first texel, and GL draws a texture's first row at
+ * y 0. So the drawing's y goes the other way here, as on the Brick (its issue
+ * #419: without it every GPU frame reached the panel upside down). */
+#define PRESENT_TOP_DOWN
+
+#include "gles_draw.h"
+
+/* Whether this EGL names an extension in its string */
+static bool egl_has(const char *name)
+{
+	const char *ext = eglQueryString(g_egl_display, EGL_EXTENSIONS);
+	size_t n = strlen(name);
+
+	while (ext && (ext = strstr(ext, name))) {
+		if (ext[n] == ' ' || ext[n] == '\0') return true;
+		ext += n;
+	}
+	return false;
+}
+
+/* fb0's pixel layout as a DRM code */
+static uint32_t page_fourcc(void)
+{
+	bool alpha = g_vinfo.transp.length > 0;
+
+	if (g_vinfo.red.offset == 16 && g_vinfo.blue.offset == 0)
+		return alpha ? RGSP_FOURCC('A', 'R', '2', '4') : RGSP_FOURCC('X', 'R', '2', '4');
+	if (g_vinfo.red.offset == 0 && g_vinfo.blue.offset == 16)
+		return alpha ? RGSP_FOURCC('A', 'B', '2', '4') : RGSP_FOURCC('X', 'B', '2', '4');
+	return 0;
+}
+
+/* The pages as images, textures and framebuffer objects; false, logged, at
+ * the first that fails */
+static bool pages_start(void)
+{
+	struct rgsp_fb_dmabuf exp = { -1, 0 };
+	uint32_t fourcc = page_fourcc();
+	int i;
+
+	if (!fourcc) {
+		port_logf(DIATOM_LOG_WARN, "rgsp: GPU path off: fb0's layout (red at %u, blue at %u) "
+		          "has no DRM code here", g_vinfo.red.offset, g_vinfo.blue.offset);
+		return false;
+	}
+	if (ioctl(g_fb_fd, RGSP_FBIOGET_DMABUF, &exp) != 0 || exp.fd < 0) {
+		port_logf(DIATOM_LOG_WARN, "rgsp: GPU path off: fb0 gave no dma-buf (%s)", strerror(errno));
+		return false;
+	}
+	g_dmabuf_fd = exp.fd;
+	glGenTextures(FB_PAGES, g_page_tex);
+	glGenFramebuffers(FB_PAGES, g_page_fb);
+	for (i = 0; i < g_pages; i++) {
+		const EGLint attrs[] = {
+			EGL_WIDTH, (EGLint)g_vinfo.xres,
+			EGL_HEIGHT, (EGLint)g_vinfo.yres,
+			EGL_LINUX_DRM_FOURCC_EXT, (EGLint)fourcc,
+			EGL_DMA_BUF_PLANE0_FD_EXT, g_dmabuf_fd,
+			EGL_DMA_BUF_PLANE0_OFFSET_EXT, (EGLint)((size_t)i * g_vinfo.yres * g_finfo.line_length),
+			EGL_DMA_BUF_PLANE0_PITCH_EXT, (EGLint)g_finfo.line_length,
+			EGL_NONE
+		};
+
+		g_page_img[i] = p_create_image(g_egl_display, EGL_NO_CONTEXT, EGL_LINUX_DMA_BUF_EXT,
+		                               (EGLClientBuffer)NULL, attrs);
+		if (g_page_img[i] == EGL_NO_IMAGE_KHR) {
+			port_logf(DIATOM_LOG_WARN, "rgsp: GPU path off: page %d as an image (0x%x)",
+			          i, eglGetError());
+			return false;
+		}
+		glBindTexture(GL_TEXTURE_2D, g_page_tex[i]);
+		p_image_target(GL_TEXTURE_2D, (GLeglImageOES)g_page_img[i]);
+		glBindFramebuffer(GL_FRAMEBUFFER, g_page_fb[i]);
+		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, g_page_tex[i], 0);
+		if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+			port_logf(DIATOM_LOG_WARN, "rgsp: GPU path off: page %d cannot be drawn into", i);
+			return false;
+		}
+	}
+	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	glBindTexture(GL_TEXTURE_2D, 0);
+	return true;
+}
+
+/* On the presenting thread: EGL with no surface, the pages, and the GL
+ * objects the drawing needs (port/gles_objects.h) */
+static bool gl_start(void)
+{
+	static const EGLint config_attribs[] = {
+		EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+		EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
+		EGL_NONE
+	};
+	static const EGLint context_attribs[] = { EGL_CONTEXT_MAJOR_VERSION, 3, EGL_NONE };
+	EGLint n = 0;
+
+	g_egl_display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+	if (g_egl_display == EGL_NO_DISPLAY || !eglInitialize(g_egl_display, NULL, NULL)) {
+		diatom_port_log(DIATOM_LOG_WARN, "rgsp: GPU path off: no EGL display");
+		g_egl_display = EGL_NO_DISPLAY;
+		return false;
+	}
+	port_logf(DIATOM_LOG_INFO, "rgsp: EGL %s, %s", eglQueryString(g_egl_display, EGL_VENDOR),
+	          eglQueryString(g_egl_display, EGL_VERSION));
+	if (!egl_has("EGL_EXT_image_dma_buf_import") || !egl_has("EGL_KHR_surfaceless_context") ||
+	    !egl_has("EGL_KHR_image_base")) {
+		diatom_port_log(DIATOM_LOG_WARN, "rgsp: GPU path off: EGL lacks dma-buf images or "
+		                "surfaceless contexts");
+		return false;
+	}
+	eglBindAPI(EGL_OPENGL_ES_API);
+	if (!eglChooseConfig(g_egl_display, config_attribs, &g_egl_config, 1, &n) || n < 1) {
+		diatom_port_log(DIATOM_LOG_WARN, "rgsp: GPU path off: no OpenGL ES 3 config");
+		return false;
+	}
+	g_egl_context = eglCreateContext(g_egl_display, g_egl_config, EGL_NO_CONTEXT, context_attribs);
+	g_egl_surface = EGL_NO_SURFACE;
+	if (g_egl_context == EGL_NO_CONTEXT ||
+	    !eglMakeCurrent(g_egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, g_egl_context)) {
+		port_logf(DIATOM_LOG_WARN, "rgsp: GPU path off: no OpenGL ES 3 context (0x%x)", eglGetError());
+		return false;
+	}
+	port_logf(DIATOM_LOG_INFO, "rgsp: GL %s, %s", (const char *)glGetString(GL_RENDERER),
+	          (const char *)glGetString(GL_VERSION));
+	p_create_image  = (PFNEGLCREATEIMAGEKHRPROC)eglGetProcAddress("eglCreateImageKHR");
+	p_destroy_image = (PFNEGLDESTROYIMAGEKHRPROC)eglGetProcAddress("eglDestroyImageKHR");
+	p_image_target  = (PFNGLEGLIMAGETARGETTEXTURE2DOESPROC)eglGetProcAddress("glEGLImageTargetTexture2DOES");
+	if (!p_create_image || !p_destroy_image || !p_image_target || !sync_procs()) {
+		diatom_port_log(DIATOM_LOG_WARN, "rgsp: GPU path off: no image or fence calls");
+		return false;
+	}
+	g_panel_w = g_surface_w = (int)g_vinfo.xres;
+	g_panel_h = g_surface_h = (int)g_vinfo.yres;
+	g_turned = false;
+	if (!pages_start()) return false;
+#include "gles_objects.h"
+	diatom_port_log(DIATOM_LOG_INFO, "rgsp: GPU path ready, drawing into fb0's pages");
+	return true;
+}
+
+static void gl_stop(void)
+{
+	int i;
+
+	if (g_egl_display == EGL_NO_DISPLAY) return;
+	if (g_egl_context != EGL_NO_CONTEXT) {
+		glDeleteFramebuffers(FB_PAGES, g_page_fb);
+		glDeleteTextures(FB_PAGES, g_page_tex);
+	}
+	for (i = 0; i < FB_PAGES; i++)
+		if (g_page_img[i] != EGL_NO_IMAGE_KHR && p_destroy_image) {
+			p_destroy_image(g_egl_display, g_page_img[i]);
+			g_page_img[i] = EGL_NO_IMAGE_KHR;
+		}
+	if (g_dmabuf_fd >= 0) { close(g_dmabuf_fd); g_dmabuf_fd = -1; }
+	eglMakeCurrent(g_egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+	if (g_egl_context != EGL_NO_CONTEXT) eglDestroyContext(g_egl_display, g_egl_context);
+	g_egl_context = EGL_NO_CONTEXT;
+	eglTerminate(g_egl_display);
+	g_egl_display = EGL_NO_DISPLAY;
+}
+
+/* PRESENT_TARGET: the next frame into a free page's framebuffer object */
+static void gl_target(void)
+{
+	g_gl_page = page_take();
+	glBindFramebuffer(GL_FRAMEBUFFER, g_page_fb[g_gl_page]);
+	glViewport(0, 0, g_panel_w, g_panel_h);
+}
+
+/* PRESENT_SWAP: every pixel's alpha opaque (the display engine shows a pixel
+ * by its alpha byte, see g_opaque), then the GPU done before the page goes
+ * to the flip thread, as the display reads memory, not the GPU */
+static void gl_drawn(void)
+{
+	EGLSyncKHR s;
+
+	glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);
+	glClearColor(0, 0, 0, 1);
+	glClear(GL_COLOR_BUFFER_BIT);
+	glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+	s = p_create_sync(g_egl_display, EGL_SYNC_FENCE_KHR, NULL);
+	if (s != EGL_NO_SYNC_KHR) {
+		glFlush();
+		wait_sync(s);
+	} else {
+		glFinish();
+	}
+}
+
+/* The drawn page to the flip thread, latest wins */
+static void show_frame(void)
+{
+	if (g_gl_page < 0) return;
+	pthread_mutex_lock(&g_flip_mx);
+	g_page_pending = g_gl_page;
+	pthread_cond_signal(&g_flip_cv);
+	pthread_mutex_unlock(&g_flip_mx);
+	g_gl_page = -1;
+}
+
+/* At a stop, after the shared code drew black for BLANK: the last page parked
+ * where the launcher's pages are not (park) */
+static void give_display(void)
+{
+	park(DIATOM_PARK_KEEP, flip_drain());
+}
+
+#define PRESENT_TARGET() gl_target()
+#define PRESENT_SWAP()   gl_drawn()
+#define PORT_FN(n)       gl_##n
+
+/* port/gles_gpu.h's diatom_port_gpu_begin as gl_gpu_begin, so this file's
+ * own can start the GPU path first, and its diatom_port_gpu_proc as
+ * gl_gpu_proc, so this file's own can look further (both below) */
+#define diatom_port_gpu_begin gl_gpu_begin
+#define diatom_port_gpu_proc  gl_gpu_proc
+bool gl_gpu_begin(const diatom_gpu_spec *spec);
+void *gl_gpu_proc(const char *name);
+#include "gles_present.h"
+#undef diatom_port_gpu_begin
+#undef diatom_port_gpu_proc
+
+/* The presenting thread started at the first core that needs it, not at
+ * Diatom's start: its EGL and its programs cost nothing to a boot or to the
+ * games the CPU draws */
+static bool gl_ensure(void)
+{
+	if (g_thread_running) return true;
+	if (!g_gl_possible || g_gl_failed) return false;
+	{
+		pthread_condattr_t ca;
+
+		pthread_condattr_init(&ca);
+		pthread_condattr_setclock(&ca, CLOCK_MONOTONIC);
+		pthread_cond_destroy(&g_idle);
+		pthread_cond_init(&g_idle, &ca);
+		pthread_condattr_destroy(&ca);
+	}
+	g_thread_ready = 0;
+	g_thread_stop = false;
+	if (pthread_create(&g_thread, NULL, present_thread, NULL) != 0) {
+		diatom_port_log(DIATOM_LOG_WARN, "rgsp: GPU path off: no presenting thread");
+		g_gl_failed = true;
+		return false;
+	}
+	pthread_mutex_lock(&g_mx);
+	while (g_thread_ready == 0) pthread_cond_wait(&g_idle, &g_mx);
+	pthread_mutex_unlock(&g_mx);
+	if (g_thread_ready < 0) {
+		pthread_join(g_thread, NULL);
+		g_gl_failed = true;
+		return false;
+	}
+	g_thread_running = true;
+	return true;
+}
+
+/* A pixel frame wanted from the GPU: only when told to (DIATOM_PRESENT=gpu).
+ * No old screens' shaders here (the profile's gpu_shaders is off), and a DS
+ * frame's planes stay the CPU's largest-plane blit, as before. */
+static bool gl_wanted(diatom_filter filter)
+{
+	(void)filter;
+	return g_gl_all && gl_ensure();
+}
+
+/* A core that draws with the GPU: the GPU path first */
+bool diatom_port_gpu_begin(const diatom_gpu_spec *spec)
+{
+	if (!gl_ensure()) {
+		diatom_port_log(DIATOM_LOG_ERROR, "rgsp: no GPU for the core (the GPU path is off)");
+		return false;
+	}
+	return gl_gpu_begin(spec);
+}
+
+/* A core's GL or EGL call by name: EGL's answer first, then the libraries'
+ * own symbols, as on the Brick: a core's GL loader asks for core calls by
+ * name too. On this device both names are libmali's. */
+void *diatom_port_gpu_proc(const char *name)
+{
+	static void *gles, *egl;
+	void *f = gl_gpu_proc(name);
+
+	if (f || !name) return f;
+	if (!gles) gles = dlopen("libGLESv2.so.2", RTLD_NOW | RTLD_GLOBAL);
+	if (gles && (f = dlsym(gles, name))) return f;
+	if (!egl) egl = dlopen("libEGL.so.1", RTLD_NOW | RTLD_GLOBAL);
+	return egl ? dlsym(egl, name) : NULL;
+}
+
+/* Whether the last frame on the panel was the GPU's: a pixel frame drawn by
+ * it, or a GPU core's (present_gpu, counted in g_gpu_seq), since the CPU's
+ * last */
+static unsigned g_gpu_seq_seen;
+static bool gl_drew_last(void)
+{
+	return g_gl_last || g_gpu_seq != g_gpu_seq_seen;
+}
+
+/* Whether the GPU path may start, with why not in the log */
+static void gl_init(void)
+{
+	const char *want = getenv("DIATOM_PRESENT");
+
+	if (want && !strcmp(want, "cpu")) {
+		diatom_port_log(DIATOM_LOG_INFO, "rgsp: GPU path off (DIATOM_PRESENT=cpu)");
+		return;
+	}
+	if (g_pan_broken || !g_flip_running || g_pages < 3) {
+		diatom_port_log(DIATOM_LOG_INFO, "rgsp: GPU path off: no flip thread or no three pages");
+		return;
+	}
+	g_gl_possible = true;
+	g_gl_all = want && !strcmp(want, "gpu");
+	if (g_gl_all) diatom_port_log(DIATOM_LOG_INFO, "rgsp: every frame by the GPU (DIATOM_PRESENT=gpu)");
+}
+
+static void gl_quit(void)
+{
+	if (!g_thread_running) return;
+	drain();
+	pthread_mutex_lock(&g_mx);
+	g_thread_stop = true;
+	pthread_cond_signal(&g_cv);
+	pthread_mutex_unlock(&g_mx);
+	pthread_join(g_thread, NULL);
+	g_thread_running = false;
+}
+
+/* The planes and the strength are held for both paths: the CPU path reads
+ * g_planes in present, the GPU path copies both into each frame */
+void diatom_port_planes(const diatom_plane *planes, int n) { gl_planes(planes, n); }
+void diatom_port_strength(int percent) { gl_strength(percent); }
+
+/* A stop by the path that drew the last frame */
+static void cpu_present_stop(diatom_park park_mode);
+void diatom_port_present_stop(diatom_park park_mode)
+{
+	if (g_thread_running && gl_drew_last()) gl_present_stop(park_mode);
+	else                                    cpu_present_stop(park_mode);
+}
+
+/* The notice to both: the CPU path keeps the picture under it, the GPU path
+ * uploads it */
+void diatom_port_overlay(const uint8_t *bgra, int w, int h, unsigned ms)
+{
+	cpu_overlay(bgra, w, h, ms);
+	if (g_thread_running) gl_overlay(bgra, w, h, ms);
+}
+
+/* The Border to both: the CPU path keeps it at the panel's size and paints
+ * the pages with it at its next frame, the GPU path keeps it for its thread,
+ * which uploads it, started or later (gles_objects.h) */
+static void cpu_border(const uint8_t *bgra, int w, int h);
+void diatom_port_border(const uint8_t *bgra, int w, int h)
+{
+	cpu_border(bgra, w, h);
+	gl_border(bgra, w, h);
+}
+
+/* A capture of the last frame by the path that drew it: the GPU's draws it
+ * again on its thread (port/gles_present.h's capture_front) */
+static bool cpu_capture(const char *path);
+bool diatom_port_capture(const char *path)
+{
+	bool ok;
+
+	if (!g_thread_running || !gl_drew_last() || !path) return cpu_capture(path);
+	drain();
+	pthread_mutex_lock(&g_mx);
+	g_capture_path = path;
+	pthread_cond_signal(&g_cv);
+	while (g_capture_path) pthread_cond_wait(&g_idle, &g_mx);
+	ok = g_capture_ok;
+	pthread_mutex_unlock(&g_mx);
+	return ok;
 }
 
 /* ---- CPU scaling & blit ---- */
@@ -1146,22 +1592,9 @@ static void blit(uint8_t *page, const void *src, int w, int h, size_t pitch,
 #undef PACK
 }
 
-static diatom_plane g_planes[DIATOM_PLANES_MAX];
-static int          g_nplanes;
 static bool         g_plain;
 
-void diatom_port_planes(const diatom_plane *planes, int n)
-{
-	if (!planes || n <= 0) { g_nplanes = 0; return; }
-	if (n > DIATOM_PLANES_MAX) n = DIATOM_PLANES_MAX;
-	memcpy(g_planes, planes, (size_t)n * sizeof *planes);
-	g_nplanes = n;
-}
-
-void diatom_port_strength(int percent) { (void)percent; }
-void diatom_port_overlay(const uint8_t *bgra, int w, int h, unsigned ms) { cpu_overlay(bgra, w, h, ms); }
-
-void diatom_port_border(const uint8_t *bgra, int w, int h)
+static void cpu_border(const uint8_t *bgra, int w, int h)
 {
 	const unsigned ro = g_vinfo.red.offset, go = g_vinfo.green.offset, bo = g_vinfo.blue.offset;
 	const int W = (int)g_vinfo.xres, H = (int)g_vinfo.yres;
@@ -1200,9 +1633,9 @@ void diatom_port_border(const uint8_t *bgra, int w, int h)
 	g_bd_px = px;
 }
 
-void diatom_port_present(const void *src, int w, int h, size_t pitch,
-                         diatom_pixfmt fmt, diatom_rect dst,
-                         diatom_filter filter)
+static void cpu_present(const void *src, int w, int h, size_t pitch,
+                        diatom_pixfmt fmt, diatom_rect dst,
+                        diatom_filter filter)
 {
 	bool rect_changed;
 	int page;
@@ -1281,6 +1714,43 @@ publish:
 	g_page_pending = page;
 	pthread_cond_signal(&g_flip_cv);
 	pthread_mutex_unlock(&g_flip_mx);
+}
+
+/* A frame by the path that draws it: the CPU's blit, or the GPU's where
+ * gl_wanted says (DIATOM_PRESENT=gpu); a GPU core's frames come through
+ * diatom_port_present_gpu instead. A change of path clears what the other
+ * left on the pages. */
+void diatom_port_present(const void *src, int w, int h, size_t pitch,
+                         diatom_pixfmt fmt, diatom_rect dst,
+                         diatom_filter filter)
+{
+	bool gpu = gl_wanted(filter);
+
+	if (!src || w <= 0 || h <= 0) {
+		if (!gpu) cpu_present(src, w, h, pitch, fmt, dst, filter);
+		return;
+	}
+	if (gpu != gl_drew_last()) {
+		port_logf(DIATOM_LOG_INFO, "rgsp: frames now by the %s", gpu ? "GPU" : "CPU");
+		if (gl_drew_last()) {
+			drain();
+			flip_drain();
+			clear_pages();
+			g_map_valid = false;
+			memset(g_bar_painted, 0, sizeof g_bar_painted);
+			memset(g_ov_painted, 0, sizeof g_ov_painted);
+			memset(g_dot_painted, 0, sizeof g_dot_painted);
+			memset(g_hudc_painted, 0, sizeof g_hudc_painted);
+		}
+		g_gl_last = gpu;
+		g_gpu_seq_seen = g_gpu_seq;
+	}
+	if (gpu) {
+		display_gamma(!g_presented);
+		gl_present(src, w, h, pitch, fmt, dst, filter);
+	} else {
+		cpu_present(src, w, h, pitch, fmt, dst, filter);
+	}
 }
 
 bool diatom_port_shown(void *xrgb, int w, int h)
@@ -1684,7 +2154,7 @@ void diatom_port_power_hold(bool on, unsigned ms, unsigned at, bool done)
 
 bool diatom_port_should_quit(void) { return g_quit; }
 
-bool diatom_port_capture(const char *path)
+static bool cpu_capture(const char *path)
 {
 	SDL_Surface *s, *rgb;
 	bool ok;
@@ -1740,13 +2210,6 @@ void diatom_port_fast_clock(bool cpu, bool gpu)
 void diatom_port_power(int level) { (void)level; }
 void diatom_port_power_invalidate(void) { }
 
-/* CPU-only port initially (2-page fb0); GPU core stubs */
-bool      diatom_port_gpu_begin(const diatom_gpu_spec *spec) { (void)spec; return false; }
-void      diatom_port_gpu_end(void) { }
-uintptr_t diatom_port_gpu_target(void) { return 0; }
-void     *diatom_port_gpu_proc(const char *name) { (void)name; return NULL; }
-void      diatom_port_present_gpu(int w, int h, diatom_rect dst, diatom_filter filter) { (void)w; (void)h; (void)dst; (void)filter; }
-bool      diatom_port_gpu_read(void *xrgb, int *w, int *h, size_t cap) { (void)xrgb; (void)w; (void)h; (void)cap; return false; }
 
 /* ---- Init & Shutdown ---- */
 
@@ -1807,6 +2270,8 @@ bool diatom_port_init(diatom_port_caps *out)
 
 	input_scan();
 	pad_resync();
+	/* The GPU path last: it needs the pages and the flip thread */
+	gl_init();
 
 	port_logf(DIATOM_LOG_INFO,
 	          "rgsp: fb %ux%u stride %u, %d page(s), audio %d Hz, gamepad %s, rumble %s",
@@ -1818,7 +2283,7 @@ bool diatom_port_init(diatom_port_caps *out)
 	out->audio_rate          = AUDIO_RATE;
 	out->audio_buffer_frames = AUDIO_BUFFER_FRAMES;
 	out->present_blocks      = false;
-	out->gpu                 = false;
+	out->gpu                 = g_gl_possible;
 	out->audio_on_demand     = true;
 	out->refresh_hz          = panel_refresh_hz();
 	if (out->refresh_hz > 0) g_vbl_nominal = g_vbl_period = 1e6 / out->refresh_hz;
@@ -1828,6 +2293,7 @@ bool diatom_port_init(diatom_port_caps *out)
 
 void diatom_port_shutdown(void)
 {
+	gl_quit();
 	evdev_rumble_close();
 	if (g_flip_running) {
 		pthread_mutex_lock(&g_flip_mx);

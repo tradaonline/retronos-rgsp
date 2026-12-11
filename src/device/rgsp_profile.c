@@ -62,7 +62,11 @@ const device_profile device_profile_rgsp = {
 	.model = NULL,
 	.bluetooth = false,
 	.gpu_shaders = false,
-	.gpu_frames = false,
+	/* Diatom's GPU path (diatom/port/rgsp.c, the Brick's): fb0's pages as
+	 * dma-buf images drawn on a surfaceless Mali-G31 context, so the cores
+	 * that draw with the GPU (the Dreamcast's flycast2021, the N64's, the
+	 * PSP's, the Saturn's: config/systems.cfg's needs lines) have shelves */
+	.gpu_frames = true,
 	.coreopts = dev_coreopts_rgsp,
 	.speaker_mono = false,
 	.codec_unmixed = true,
