@@ -731,6 +731,11 @@ static bool hash_whole_file(const char *path, char *out)
 	return true;
 }
 
+bool ra_md5_file(const char *path, char *out)
+{
+	return hash_whole_file(path, out);
+}
+
 static bool ra_hash_psp(const char *path, char *out)
 {
 	psx_track t = { 0 };

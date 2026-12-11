@@ -1062,7 +1062,7 @@ it = Sistema
 vi = Hệ máy
 
 [romm.later]
-note = In the Latest list on Save Sync, the time of save states: they come in a later version.
+note = In the Latest list on Save Sync, the time of save states when none has synced yet.
 en = later
 zh-Hans = 稍后
 es = más adelante
@@ -1452,7 +1452,7 @@ it = In RomM appare come “%s”
 vi = Hiện trên RomM là “%s”
 
 [romm.states]
-note = In the Latest list on Save Sync: save states, which sync in a later version.
+note = In the Latest list on Save Sync: the games' save states (their resume points), whose last sync's time follows.
 en = Save states
 zh-Hans = 即时存档
 es = Estados guardados
@@ -1464,16 +1464,16 @@ it = Stati salvati
 vi = Save state
 
 [romm.states_later]
-note = The line at the foot of Save Sync.
-en = Save states sync between your handhelds comes later
-zh-Hans = 掌机之间的即时存档同步将在以后提供
-es = La sincronización de estados entre consolas llegará más adelante
-pt-BR = A sincronização de save states entre aparelhos vem depois
-fr = La synchro des états entre consoles arrivera plus tard
-de = Abgleich von Speicherständen zwischen Geräten kommt später
-ja = 携帯機間のステート同期は今後対応予定
-it = La sincronizzazione degli stati tra console arriverà più avanti
-vi = Đồng bộ save state giữa các máy sẽ có sau
+note = The line at the foot of Save Sync: each game's resume point (its auto save state) goes between the owner's Retronos handhelds through RomM, one at a time, on the shelf with Wi-Fi. As short as the line allows on a 4:3 screen.
+en = Resume points sync between your handhelds on Wi-Fi
+zh-Hans = 续玩进度通过 Wi-Fi 在你的掌机之间同步
+es = Los puntos de reanudación se sincronizan por Wi-Fi
+pt-BR = Os pontos de retomada sincronizam pelo Wi-Fi
+fr = Les points de reprise se synchronisent en Wi-Fi
+de = Fortsetzungspunkte gleichen sich per WLAN ab
+ja = 再開ポイントは Wi-Fi で携帯機間に同期
+it = I punti di ripresa si sincronizzano col Wi-Fi
+vi = Điểm chơi tiếp đồng bộ giữa các máy qua Wi-Fi
 
 [romm.step_approve]
 note = The pairing's third step: %s is the name the handheld shows in RomM.
@@ -1798,3 +1798,33 @@ de = Einmal koppeln: Code hier, auf dem Handy bestätigen
 ja = 一度だけ：ここのコードをスマホで承認
 it = Associa una volta: codice qui, approvato sul telefono
 vi = Ghép nối một lần: mã ở đây, duyệt trên điện thoại
+
+[romm.getting_state]
+note = The line on a game's loading screen while its resume point (its auto save state) comes from RomM, played last on another handheld.
+en = Getting your resume point from RomM
+zh-Hans = 正在从 RomM 获取续玩进度
+es = Trayendo tu punto de reanudación de RomM
+pt-BR = Pegando seu ponto de retomada do RomM
+fr = Récupération du point de reprise sur RomM
+de = Fortsetzungspunkt wird von RomM geholt
+ja = RomM から再開ポイントを取得中
+it = Recupero del punto di ripresa da RomM
+vi = Đang lấy điểm chơi tiếp từ RomM
+
+[romm.states_waiting]
+note = In the Latest list on Save Sync, after "Save states": how many resume points wait to go to RomM. %d is how many.
+en.one = %d waiting
+en.other = %d waiting
+zh-Hans = %d 个待发送
+es.one = %d en espera
+es.other = %d en espera
+pt-BR.one = %d aguardando
+pt-BR.other = %d aguardando
+fr.one = %d en attente
+fr.other = %d en attente
+de.one = %d wartet
+de.other = %d warten
+ja = %d 件待機中
+it.one = %d in attesa
+it.other = %d in attesa
+vi = %d đang chờ
