@@ -160,7 +160,7 @@ $(CHEEVOS_TEST): test/cheevos_test.c src/cheevos.c $(RC_OBJ)
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 \
 	      -Iinclude -Isrc -I$(RC_DIR)/include -DRC_DISABLE_LUA \
-	      -o $@ test/cheevos_test.c src/cheevos.c $(RC_OBJ)
+	      -o $@ test/cheevos_test.c src/cheevos.c $(RC_OBJ) -lm
 
 # Two screens in one frame (src/screens.h): the DS layouts' rects on the GKD
 # Pixel 2's 640x480, the preview they compose, and the stylus - every one of
