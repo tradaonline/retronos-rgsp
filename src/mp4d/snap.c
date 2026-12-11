@@ -5,6 +5,7 @@
  * exactly as it is. */
 #include "snap.h"
 #include "dec.h"
+#include "pcm.h"
 #include "../mp4frame.h"
 #include "../snapframe.h"
 
@@ -334,7 +335,7 @@ static void *athread(void *arg)
 		vol = S.vol;
 		pthread_mutex_unlock(&S.mu);
 		if (path[0] && vol > 0 && (d = dec_open(path, 0, 1.0, err, sizeof err)) &&
-		    snd_pcm_open(&pcm, "default", SND_PCM_STREAM_PLAYBACK, 0) == 0 &&
+		    pcm_open_codec(&pcm, "default", 0) == 0 &&
 		    snd_pcm_set_params(pcm, SND_PCM_FORMAT_S16_LE, SND_PCM_ACCESS_RW_INTERLEAVED,
 		                       DEC_CHANNELS, DEC_RATE, 0, 100000) == 0) {
 			/* Held: opened and ready, and silent until the picture goes */

@@ -99,6 +99,11 @@ bool aout_codec_mixed(void);
  * DAC's AOUT_USB_DEVICE. Anything else is one program's at a time. */
 bool aout_device_mixed(const char *dev);
 
+/* Whether `dev` is the codec's default on a profile whose codec is unmixed:
+ * the PCM Diatom keeps open, which the launcher's mix joins rather than
+ * opening it alone (src/pcm_attach.h). */
+bool aout_device_joined(const char *dev);
+
 /* For the menu: "Auto" / "Speaker", and what Auto currently resolves to:
  * aout_dest_name in English, for the log, and aout_dest_label in the
  * language that is on, for the row. */

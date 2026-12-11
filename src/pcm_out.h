@@ -24,6 +24,7 @@ typedef struct {
 	int         ahead;      /* SDL: frames queued before a write waits... */
 	int         poll_ms;    /* ...and how often it looks again */
 	int         tail_ms;    /* SDL: a drain's wait for the device's own buffer */
+	bool        join;       /* ALSA: an unmixed codec, joined (src/pcm_attach.h) */
 
 	unsigned long held;     /* frames the device holds ahead of what is heard, as opened */
 	void       *pcm;        /* ALSA's snd_pcm_t, NULL while closed */

@@ -340,6 +340,8 @@ static void headset_holder(void)
 	ck(aout_device_mixed(NULL) && aout_device_mixed("") && aout_device_mixed("default"),
 	   "the codec's default is mixed");
 	ck(aout_device_mixed(AOUT_USB_DEVICE), "a DAC's device is mixed");
+	ck(!aout_device_joined(NULL) && !aout_device_joined("default"),
+	   "a mixed codec is opened as ever, never joined");
 	ck(!aout_device_mixed(BT) && !aout_device_mixed("bt_AA_BB_CC_DD_EE_FF"),
 	   "a headset's PCM is one program's at a time");
 	{
@@ -360,6 +362,10 @@ static void headset_holder(void)
 	ck(!aout_device_mixed("") && !aout_device_mixed("default"),
 	   "unmixed codec default is exclusive");
 	ck(aout_device_mixed(AOUT_USB_DEVICE), "unmixed codec still keeps usb DAC mixed");
+	ck(aout_device_joined(NULL) && aout_device_joined("") && aout_device_joined("default"),
+	   "unmixed codec default is joined where Diatom holds it (src/pcm_attach.h)");
+	ck(!aout_device_joined(AOUT_USB_DEVICE) && !aout_device_joined(BT),
+	   "a DAC or a headset is never joined: only the codec is held");
 	{
 		aout_state sw = st(AOUT_AUTO, true, NULL);
 		aout_state ss = st(AOUT_AUTO, false, NULL);

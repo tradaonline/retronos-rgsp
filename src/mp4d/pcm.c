@@ -4,12 +4,14 @@
 #include "ahead.h"
 #include "../monoclock.h"
 #include "../xrunburst.h"
+#include "../pcm_attach.h"
 
 #include <alsa/asoundlib.h>
 #include <errno.h>
 #include <pthread.h>
 #include <sched.h>
 #include <stdarg.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <syslog.h>
@@ -149,6 +151,18 @@ static void writer_priority(void)
 		        WRITER_PRIORITY);
 }
 
+int pcm_open_codec(snd_pcm_t **pcm, const char *device, int mode)
+{
+	bool joined;
+	int r;
+
+	if (!getenv("ZYPEROS_CODEC_UNMIXED") || strcmp(device, "default"))
+		return snd_pcm_open(pcm, device, SND_PCM_STREAM_PLAYBACK, mode);
+	r = pcm_attach_open(pcm, device, mode, &joined);
+	if (r >= 0) fprintf(stderr, "mp4d: %s %s\n", device, joined ? "joined" : "opened, its first holder");
+	return r;
+}
+
 bool pcm_open(const char *device)
 {
 	bool ok;
@@ -162,7 +176,7 @@ bool pcm_open(const char *device)
 	}
 	ahead_hold();
 	snprintf(g_sink, sizeof g_sink, "%s", device);
-	r = snd_pcm_open(&g_pcm, device, SND_PCM_STREAM_PLAYBACK, 0);
+	r = pcm_open_codec(&g_pcm, device, 0);
 	g_last = r < 0 ? r : 0;
 	if (r < 0) {
 		snprintf(g_err, sizeof g_err, "open %s: %s", device, snd_strerror(r));

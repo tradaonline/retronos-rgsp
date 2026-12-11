@@ -169,6 +169,7 @@ bool pcm_share_open(pcm_share *s, const char *dev)
 	}
 	if (!M.at[0]) {
 		M.opening = true;
+		M.out.join = aout_device_joined(dev);
 		SDL_UnlockMutex(M.lock);
 		ok = pcm_out_open(&M.out, dev);
 		SDL_LockMutex(M.lock);

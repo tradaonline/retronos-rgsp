@@ -1,14 +1,16 @@
 /* Anbernic RG SP (Allwinner H700, 4.9.170 sunxi-disp fbdev) Diatom port.
  *
  * Uses raw /dev/fb0 with a 2-page tear-free FBIOPAN_DISPLAY flip thread
- * (or 3-page latest-wins mailbox when 3+ pages are available), SDL2 for audio
- * and monotonic time, Linux evdev with ABS_HAT0X/Y D-pad translation and
+ * (or 3-page latest-wins mailbox when 3+ pages are available), alsa-lib for
+ * the codec's sound (held open throughout) and SDL2 for a Bluetooth sink's
+ * and for monotonic time, Linux evdev with ABS_HAT0X/Y D-pad translation and
  * MENU+VOL brightness chords, EV_FF rumble via rumble_evdev, /dev/disp
  * backlight + TCON gamma, and ALSA audiocodec ('lineout volume') + extcon0
  * headphone jack sense.
  *
  * This file does not include libretro.h and must never need to. */
 #include <SDL.h>
+#include <alsa/asoundlib.h>
 
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -24,6 +26,7 @@
 #include "padmap.h"
 #include "../../src/device/rgsp_input.h"
 #include "../../src/device/rgsp_levels.h"
+#include "../../src/pcm_attach.h"
 #include <math.h>
 #include <pthread.h>
 #include <stdarg.h>
@@ -1952,21 +1955,190 @@ void diatom_port_loading(const void *xrgb, int w, int h)
 
 /* ---- Audio ---- */
 
-static char g_audio_dev[128];
+/* The codec ("default", a plug over hw:0,0) is kept open from Diatom's start
+ * to its end, and a session's sound goes into that same handle: the launcher's
+ * mix and MP4 join it (src/pcm_attach.h), so its DAC keeps its power from one
+ * program's sound to the next instead of popping the speaker at every game's
+ * start and end. Played through alsa-lib here, since SDL opens a device only
+ * whole. A named sink (a Bluetooth headset's PCM) is still SDL's, per session.
+ *
+ * Opening it does not power anything: ASoC powers a stream's path at its
+ * prepare (soc_pcm_prepare), so the hold at init costs the launcher's start
+ * nothing (diatom_port_audio_start's reason for waiting is the power-up). */
+#define AUDIO_PERIOD_FRAMES 1024
+/* What a session ends on: the DAC keeps the last sample it is given */
+#define AUDIO_QUIET_FRAMES  (AUDIO_RATE / 50)
 
-static bool audio_open(const char *name)
+static pthread_mutex_t   g_audio_mx = PTHREAD_MUTEX_INITIALIZER;
+static char              g_audio_dev[128];
+static snd_pcm_t        *g_codec;
+static bool              g_codec_live;   /* a session plays into it */
+static snd_pcm_uframes_t g_codec_buffer;
+static unsigned long     g_codec_xruns;
+static char              g_codec_said[160];
+
+/* Each line once, as the launcher's own (src/pcm_out.c): a failure would
+ * otherwise be said at every write */
+static void codec_say(diatom_log_level lvl, const char *fmt, ...)
+{
+	char msg[sizeof g_codec_said];
+	va_list ap;
+
+	va_start(ap, fmt);
+	vsnprintf(msg, sizeof msg, fmt, ap);
+	va_end(ap);
+	if (!strcmp(msg, g_codec_said)) return;
+	snprintf(g_codec_said, sizeof g_codec_said, "%s", msg);
+	port_logf(lvl, "%s", msg);
+}
+
+static void codec_hold(void)
+{
+	bool joined;
+	int r = pcm_attach_open(&g_codec, "default", SND_PCM_NONBLOCK, &joined);
+
+	if (r < 0) {
+		g_codec = NULL;
+		codec_say(DIATOM_LOG_WARN, "rgsp: the codec not held (%s); a session tries again",
+		          snd_strerror(r));
+		return;
+	}
+	codec_say(DIATOM_LOG_INFO, "rgsp: the codec held from here on, %s",
+	          joined ? "joined (another program had it open)" : "its first holder");
+}
+
+static bool codec_start(void)
+{
+	snd_pcm_hw_params_t *hw;
+	snd_pcm_sw_params_t *sw;
+	snd_pcm_uframes_t buffer = AUDIO_BUFFER_FRAMES, period = AUDIO_PERIOD_FRAMES;
+	snd_pcm_state_t st;
+	int r;
+
+	if (g_codec_live) return true;
+	if (!g_codec) codec_hold();
+	if (!g_codec) return false;
+	/* Every other program's close leaves it OPEN (alsa-lib's close drops the
+	 * stream and frees its parameters), and this one's session end too
+	 * (codec_stop). Running, run dry, draining or paused, someone still
+	 * plays into it, and taking it would cut them: busy, as a device held
+	 * whole is to an open. */
+	st = snd_pcm_state(g_codec);
+	if (st != SND_PCM_STATE_OPEN && st != SND_PCM_STATE_SETUP && st != SND_PCM_STATE_PREPARED) {
+		codec_say(DIATOM_LOG_WARN, "rgsp: the codec is busy (%s); no sound this session",
+		          snd_pcm_state_name(st));
+		return false;
+	}
+	snd_pcm_hw_params_alloca(&hw);
+	snd_pcm_sw_params_alloca(&sw);
+	if ((r = snd_pcm_hw_params_any(g_codec, hw)) < 0 ||
+	    (r = snd_pcm_hw_params_set_rate_resample(g_codec, hw, 0)) < 0 ||
+	    (r = snd_pcm_hw_params_set_access(g_codec, hw, SND_PCM_ACCESS_RW_INTERLEAVED)) < 0 ||
+	    (r = snd_pcm_hw_params_set_format(g_codec, hw, SND_PCM_FORMAT_S16_LE)) < 0 ||
+	    (r = snd_pcm_hw_params_set_channels(g_codec, hw, 2)) < 0 ||
+	    (r = snd_pcm_hw_params_set_rate(g_codec, hw, AUDIO_RATE, 0)) < 0 ||
+	    (r = snd_pcm_hw_params_set_period_size_near(g_codec, hw, &period, NULL)) < 0 ||
+	    (r = snd_pcm_hw_params_set_buffer_size_near(g_codec, hw, &buffer)) < 0 ||
+	    (r = snd_pcm_hw_params(g_codec, hw)) < 0 ||
+	    (r = snd_pcm_sw_params_current(g_codec, sw)) < 0 ||
+	    /* Started at the rate control's target, which the session's priming
+	     * fills it to (audio.c, prime) */
+	    (r = snd_pcm_sw_params_set_start_threshold(g_codec, sw, buffer / 2)) < 0 ||
+	    (r = snd_pcm_sw_params_set_avail_min(g_codec, sw, period)) < 0 ||
+	    (r = snd_pcm_sw_params(g_codec, sw)) < 0) {
+		codec_say(DIATOM_LOG_WARN, "rgsp: the codec refused %d Hz S16 stereo (%s); no sound this session",
+		          AUDIO_RATE, snd_strerror(r));
+		return false;
+	}
+	g_codec_buffer = buffer;
+	g_codec_xruns = 0;
+	g_codec_live = true;
+	codec_say(DIATOM_LOG_INFO, "rgsp: sound into the held codec at %d Hz, %lu frames in %lu-frame periods",
+	          AUDIO_RATE, (unsigned long)buffer, (unsigned long)period);
+	return true;
+}
+
+/* Frames written and not yet heard; none when it ran dry */
+static size_t codec_queued(void)
+{
+	snd_pcm_sframes_t room = snd_pcm_avail(g_codec);
+
+	if (room < 0 || (snd_pcm_uframes_t)room >= g_codec_buffer) return 0;
+	return (size_t)(g_codec_buffer - (snd_pcm_uframes_t)room);
+}
+
+static size_t codec_write(const int16_t *frames, size_t n)
+{
+	snd_pcm_sframes_t room = snd_pcm_avail(g_codec), w;
+	size_t queued, cap = g_codec_buffer < AUDIO_BUFFER_FRAMES ? g_codec_buffer : AUDIO_BUFFER_FRAMES;
+	int r;
+
+	/* Run dry (the core late, or the menu open): ready again, and started
+	 * once the start threshold is back in it */
+	if (room == -EPIPE) {
+		g_codec_xruns++;
+		if ((r = snd_pcm_prepare(g_codec)) < 0) {
+			codec_say(DIATOM_LOG_WARN, "rgsp: the codec not ready again after running dry (%s)",
+			          snd_strerror(r));
+			return 0;
+		}
+	} else if (room < 0) {
+		codec_say(DIATOM_LOG_WARN, "rgsp: the codec's room unknown (%s)", snd_strerror((int)room));
+		return 0;
+	}
+	queued = codec_queued();
+	if (queued >= cap) return 0;
+	if (n > cap - queued) n = cap - queued;
+	w = snd_pcm_writei(g_codec, frames, n);
+	if (w == -EAGAIN) return 0;
+	if (w < 0) {
+		codec_say(DIATOM_LOG_WARN, "rgsp: the codec refused a write (%s)", snd_strerror((int)w));
+		return 0;
+	}
+	return (size_t)w;
+}
+
+/* A session's end: a little silence after its last sound and that played out,
+ * then the stream freed as a close would free it, the handle kept. The next
+ * program's sound starts from silence, on a DAC that never lost its power. */
+static void codec_stop(void)
+{
+	static const int16_t quiet[AUDIO_QUIET_FRAMES * 2];
+	int r;
+
+	if (!g_codec_live) return;
+	g_codec_live = false;
+	if ((r = snd_pcm_nonblock(g_codec, 0)) < 0 ||
+	    (snd_pcm_state(g_codec) == SND_PCM_STATE_XRUN && (r = snd_pcm_prepare(g_codec)) < 0) ||
+	    (r = (int)snd_pcm_writei(g_codec, quiet, AUDIO_QUIET_FRAMES)) < 0 ||
+	    (r = snd_pcm_drain(g_codec)) < 0)
+		codec_say(DIATOM_LOG_WARN, "rgsp: the codec's last silence not played (%s)", snd_strerror(r));
+	if ((r = snd_pcm_hw_free(g_codec)) < 0)
+		codec_say(DIATOM_LOG_WARN, "rgsp: the codec's stream not freed (%s)", snd_strerror(r));
+	if ((r = snd_pcm_nonblock(g_codec, 1)) < 0)
+		codec_say(DIATOM_LOG_WARN, "rgsp: the codec not back to non-blocking (%s)", snd_strerror(r));
+	port_logf(DIATOM_LOG_INFO, "rgsp: the session's sound over, %lu time(s) run dry; the codec still held",
+	          g_codec_xruns);
+	g_codec_said[0] = '\0';
+}
+
+static void sdl_close(void)
+{
+	if (g_audio) { SDL_CloseAudioDevice(g_audio); g_audio = 0; }
+}
+
+/* A named sink, through SDL */
+static bool sdl_open(const char *name)
 {
 	SDL_AudioSpec want, have;
 
-	if (g_audio) { SDL_CloseAudioDevice(g_audio); g_audio = 0; }
-	if (name && *name) setenv("AUDIODEV", name, 1);
-	else               unsetenv("AUDIODEV");
-
+	sdl_close();
+	setenv("AUDIODEV", name, 1);
 	SDL_memset(&want, 0, sizeof want);
 	want.freq     = AUDIO_RATE;
 	want.format   = AUDIO_S16SYS;
 	want.channels = 2;
-	want.samples  = 1024;
+	want.samples  = AUDIO_PERIOD_FRAMES;
 
 	if (SDL_WasInit(SDL_INIT_AUDIO) == 0 && SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
 		return false;
@@ -1976,68 +2148,112 @@ static bool audio_open(const char *name)
 	return true;
 }
 
+/* The device named, "" the codec; true when that is where the sound goes */
+static bool audio_open(const char *name)
+{
+	if (!name[0]) {
+		sdl_close();
+		return codec_start();
+	}
+	codec_stop();
+	return sdl_open(name);
+}
+
+static void audio_get(char *out, size_t cap)
+{
+	if (out && cap) snprintf(out, cap, "%s", g_audio_dev);
+}
+
 bool diatom_port_audio_set(const char *name, char *actual, size_t cap)
 {
 	const char *want = name ? name : "";
-	bool ok;
+	bool ok, open;
 
+	pthread_mutex_lock(&g_audio_mx);
 	if (!strcmp(want, "none")) {
-		if (g_audio) { SDL_CloseAudioDevice(g_audio); g_audio = 0; }
+		sdl_close();
+		codec_stop();
 		snprintf(g_audio_dev, sizeof g_audio_dev, "none");
-		diatom_port_audio_get(actual, cap);
+		audio_get(actual, cap);
+		pthread_mutex_unlock(&g_audio_mx);
 		return true;
 	}
-	if (g_audio && !strcmp(want, g_audio_dev)) {
-		diatom_port_audio_get(actual, cap);
+	open = want[0] ? g_audio != 0 : g_codec_live;
+	if (open && !strcmp(want, g_audio_dev)) {
+		audio_get(actual, cap);
+		pthread_mutex_unlock(&g_audio_mx);
 		return true;
 	}
 	ok = audio_open(want);
 	if (!ok) {
-		if (want[0] && audio_open(NULL)) g_audio_dev[0] = '\0';
-		else if (!g_audio) snprintf(g_audio_dev, sizeof g_audio_dev, "none");
+		if (want[0] && audio_open("")) g_audio_dev[0] = '\0';
+		else if (!g_audio && !g_codec_live) snprintf(g_audio_dev, sizeof g_audio_dev, "none");
 	} else {
 		snprintf(g_audio_dev, sizeof g_audio_dev, "%s", want);
 	}
-	diatom_port_audio_get(actual, cap);
+	audio_get(actual, cap);
+	pthread_mutex_unlock(&g_audio_mx);
 	return ok;
 }
 
 bool diatom_port_audio_start(void)
 {
-	if (g_audio) return true;
-	if (audio_open(NULL)) {
-		g_audio_dev[0] = '\0';
-		return true;
+	bool ok = true;
+
+	pthread_mutex_lock(&g_audio_mx);
+	if (!g_audio && !g_codec_live) {
+		ok = audio_open("");
+		if (ok) g_audio_dev[0] = '\0';
 	}
-	return false;
+	pthread_mutex_unlock(&g_audio_mx);
+	return ok;
 }
 
 void diatom_port_audio_get(char *out, size_t cap)
 {
-	if (out && cap) snprintf(out, cap, "%s", g_audio_dev);
+	pthread_mutex_lock(&g_audio_mx);
+	audio_get(out, cap);
+	pthread_mutex_unlock(&g_audio_mx);
+}
+
+static size_t audio_queued(void)
+{
+	if (g_audio) return SDL_GetQueuedAudioSize(g_audio) / AUDIO_FRAME_BYTES;
+	return g_codec_live ? codec_queued() : 0;
 }
 
 size_t diatom_port_audio_write(const int16_t *frames, size_t n)
 {
 	size_t queued, room;
 
+	pthread_mutex_lock(&g_audio_mx);
 	if (g_audio && g_audio_dev[0] && SDL_GetAudioDeviceStatus(g_audio) == SDL_AUDIO_STOPPED) {
 		g_audio_dev[0] = '\0';
-		audio_open(NULL);
+		audio_open("");
 	}
-	if (!g_audio || !frames || !n) return 0;
-	queued = diatom_port_audio_queued();
-	room   = queued >= (size_t)AUDIO_BUFFER_FRAMES ? 0 : (size_t)AUDIO_BUFFER_FRAMES - queued;
-	if (n > room) n = room;
-	if (!n) return 0;
-	SDL_QueueAudio(g_audio, frames, (Uint32)(n * AUDIO_FRAME_BYTES));
+	if (!frames || !n) n = 0;
+	else if (g_audio) {
+		queued = audio_queued();
+		room   = queued >= (size_t)AUDIO_BUFFER_FRAMES ? 0 : (size_t)AUDIO_BUFFER_FRAMES - queued;
+		if (n > room) n = room;
+		if (n) SDL_QueueAudio(g_audio, frames, (Uint32)(n * AUDIO_FRAME_BYTES));
+	} else if (g_codec_live) {
+		n = codec_write(frames, n);
+	} else {
+		n = 0;
+	}
+	pthread_mutex_unlock(&g_audio_mx);
 	return n;
 }
 
 size_t diatom_port_audio_queued(void)
 {
-	if (!g_audio) return 0;
-	return SDL_GetQueuedAudioSize(g_audio) / AUDIO_FRAME_BYTES;
+	size_t n;
+
+	pthread_mutex_lock(&g_audio_mx);
+	n = audio_queued();
+	pthread_mutex_unlock(&g_audio_mx);
+	return n;
 }
 
 /* ---- Input & level keys ---- */
@@ -2396,6 +2612,7 @@ bool diatom_port_init(diatom_port_caps *out)
 	g_mixer_fd = open("/dev/snd/controlC0", O_RDWR);
 	g_disp_fd  = open("/dev/disp", O_RDWR);
 	mixer_defaults();
+	codec_hold();
 	g_input_debug   = getenv("DIATOM_INPUT_DEBUG") != NULL;
 	g_present_debug = getenv("DIATOM_PRESENT_DEBUG") != NULL;
 
@@ -2522,6 +2739,11 @@ void diatom_port_shutdown(void)
 	if (g_fb)            munmap(g_fb, g_fb_size);
 	if (g_fb_fd >= 0)    close(g_fb_fd);
 	if (g_pad_fd >= 0)   close(g_pad_fd);
-	if (g_audio)         SDL_CloseAudioDevice(g_audio);
+	pthread_mutex_lock(&g_audio_mx);
+	sdl_close();
+	codec_stop();
+	if (g_codec) snd_pcm_close(g_codec);
+	g_codec = NULL;
+	pthread_mutex_unlock(&g_audio_mx);
 	SDL_Quit();
 }

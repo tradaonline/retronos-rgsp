@@ -48,6 +48,11 @@ bool aout_device_mixed(const char *dev)
 	return g_codec_mixed && (!dev || !dev[0] || !strcmp(dev, "default"));
 }
 
+bool aout_device_joined(const char *dev)
+{
+	return !g_codec_mixed && (!dev || !dev[0] || !strcmp(dev, "default"));
+}
+
 const char *aout_policy_name(aout_policy p)
 {
 	return p == AOUT_SPEAKER ? "Speaker" : "Auto";

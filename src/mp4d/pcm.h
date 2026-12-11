@@ -25,6 +25,12 @@
 #define MP4D_LATENCY_US 200000
 
 bool pcm_open(const char *device);   /* "default", or a bluealsa PCM name */
+
+/* `device` opened for playback, as `mode` asks; the codec's "default" on an
+ * unmixed codec (ZYPEROS_CODEC_UNMIXED, the launcher's word) joined where
+ * Diatom keeps it open (src/pcm_attach.h). snd_pcm_open's 0 or -errno. */
+struct _snd_pcm;
+int pcm_open_codec(struct _snd_pcm **pcm, const char *device, int mode);
 void pcm_close(void);
 
 /* Into the half second decoded ahead (ahead.h), waiting while it is full; a

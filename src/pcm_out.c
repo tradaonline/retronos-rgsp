@@ -17,19 +17,26 @@ static void say(pcm_out *o, const char *msg)
 #include <alsa/asoundlib.h>
 #include <errno.h>
 
+#include "pcm_attach.h"
+
 bool pcm_out_open(pcm_out *o, const char *dev)
 {
 	snd_pcm_t *pcm;
 	snd_pcm_uframes_t size = 0, period = 0, start;
 	snd_pcm_sw_params_t *sw;
 	char msg[160];
+	bool joined = false;
 	int r;
 
 	/* Opened without blocking, so a device someone holds whole says so at
 	 * once instead of keeping the player's thread - and the launcher's exit,
-	 * which waits for it - until they let go; then blocking, for the writes. */
-	r = snd_pcm_open(&pcm, dev, SND_PCM_STREAM_PLAYBACK, SND_PCM_NONBLOCK);
-	if (r >= 0 && (r = snd_pcm_nonblock(pcm, 0)) < 0) snd_pcm_close(pcm);
+	 * which waits for it - until they let go; then blocking, for the writes.
+	 * An unmixed codec is joined where Diatom holds it (pcm_attach.h). */
+	if (o->join)
+		r = pcm_attach_open(&pcm, dev, 0, &joined);
+	else if ((r = snd_pcm_open(&pcm, dev, SND_PCM_STREAM_PLAYBACK, SND_PCM_NONBLOCK)) >= 0 &&
+	         (r = snd_pcm_nonblock(pcm, 0)) < 0)
+		snd_pcm_close(pcm);
 	if (r < 0) {
 		snprintf(msg, sizeof msg, "%s: open %s at %d Hz: %s", o->who, dev, o->rate,
 		         snd_strerror(r));
@@ -84,8 +91,9 @@ bool pcm_out_open(pcm_out *o, const char *dev)
 		say(o, msg);
 		return false;
 	}
-	snprintf(msg, sizeof msg, "%s: %s open at %d Hz, %lu frames in %lu-frame periods",
-	         o->who, dev, o->rate, (unsigned long)size, (unsigned long)period);
+	snprintf(msg, sizeof msg, "%s: %s open at %d Hz, %lu frames in %lu-frame periods%s",
+	         o->who, dev, o->rate, (unsigned long)size, (unsigned long)period,
+	         !o->join ? "" : joined ? ", joined" : ", its first holder");
 	say(o, msg);
 	o->pcm = pcm;
 	o->held = size;
