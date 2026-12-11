@@ -46,6 +46,7 @@
 
 #include "cheevos.h"
 #include "diatom.h"
+#include "progbest.h"
 
 #include "rc_consoles.h"
 #include "rc_error.h"
@@ -755,7 +756,11 @@ static uint64_t now_ms(void)
 	return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
 }
 
-/* The line, if the value is still one worth showing */
+/* Each achievement's best shown this game: a count the game resets says
+ * nothing until it passes it (progbest.h) */
+static progbest g_best;
+
+/* The line, if the value is still one worth showing: a new best for the game */
 static void progress_send(uint32_t id)
 {
 	unsigned value = 0, target = 0;
@@ -764,6 +769,7 @@ static void progress_send(uint32_t id)
 	if (!rc_runtime_get_achievement_measured(&g_rt, id, &value, &target) ||
 	    target < 2 || value == 0 || value >= target)
 		return;
+	if (!progbest_beats(&g_best, id, value)) return;
 	if (rc_runtime_format_achievement_measured(&g_rt, id, text, sizeof text) <= 0)
 		snprintf(text, sizeof text, "%u/%u", value, target);
 	diatom_proto_send("CHEEVO\tid=%u\tstate=progress\tvalue=%u\ttarget=%u\ttext=%s",
@@ -922,6 +928,7 @@ void diatom_cheevos_unload(void)
 	g_nfired = 0;
 	g_nloaded = 0;
 	memset(g_prog, 0, sizeof g_prog);
+	progbest_clear(&g_best);
 }
 
 int diatom_cheevos_load(const char *path)
