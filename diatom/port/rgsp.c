@@ -823,15 +823,40 @@ static void vbl_mark(uint64_t at)
 	g_vbl_at = at;
 }
 
+/* The clock this board's LCD controller (TCON) divides its dot clock from.
+ * fb0's pixclock is the rate the panel's timings ask for (lcd_dclk_freq,
+ * 26 MHz), not the rate it gets: the TCON divides its parent clock by a
+ * whole number. Read on the RG SP
+ * (2026-12-11): tcon_lcd at 288000000 Hz (pll_video0x4, debugfs
+ * clk_summary), TCON0_DCLK_REG (0x06511044) 0xF000000B, a divider of 11:
+ * 288 MHz / 11 = 26.1818 MHz, and over HT 820 (0x0651104C, 0x333 + 1) by
+ * VT 536 (0x06511050, 0x430 / 2), as fb0's timings say, 59.569 Hz. The
+ * flip thread measures 59.572 Hz; fb0's 26 MHz gives 59.156, 0.70% slow,
+ * and a display lock that took that resampled the sound for a rate the
+ * panel does not run at: 0.70% more of it than the speaker played, past
+ * rate control's 0.5%, dropped. Neither the clock nor the divider can be
+ * read at run time without debugfs or /dev/mem, so the parent's rate is
+ * this board's constant and the divider the whole number nearest the asked
+ * rate (11 for 26 MHz, the one read back). */
+#define RGSP_TCON_PARENT_HZ 288000000.0
+
+/* The panel's refresh rate, Hz, from fb0's timings with the dot clock the
+ * TCON really makes; 0 when they are missing or make no sense */
 static double panel_refresh_hz(void)
 {
 	const struct fb_var_screeninfo *v = &g_vinfo;
 	double htotal = (double)v->xres + v->left_margin + v->right_margin + v->hsync_len;
 	double vtotal = (double)v->yres + v->upper_margin + v->lower_margin + v->vsync_len;
-	double hz;
+	double asked, div, hz;
 
 	if (!v->pixclock || !v->left_margin || !v->upper_margin) return 0;
-	hz = 1e12 / ((double)v->pixclock * htotal * vtotal);
+	asked = 1e12 / (double)v->pixclock;
+	div = round(RGSP_TCON_PARENT_HZ / asked);
+	if (div < 1) return 0;
+	hz = RGSP_TCON_PARENT_HZ / div / (htotal * vtotal);
+	port_logf(DIATOM_LOG_INFO, "rgsp: the panel refreshes at %.3f Hz (%.0f Hz / %.0f over %.0fx%.0f; "
+	          "fb0's timings ask %.0f Hz, %.3f Hz)", hz, RGSP_TCON_PARENT_HZ, div, htotal, vtotal,
+	          asked, asked / (htotal * vtotal));
 	return hz >= 30 && hz <= 120 ? hz : 0;
 }
 
