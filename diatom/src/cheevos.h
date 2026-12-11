@@ -105,6 +105,9 @@ void diatom_cheevos_unload(void);
  * change memory again. Emits CHEEVO to the launcher as things fire. Cheap and
  * safe to call when nothing is loaded. */
 void diatom_cheevos_frame(void);
+/* The progress lines' clock, in ms: CLOCK_MONOTONIC's unless the host's
+ * check (test/cheevos_test.c) gives its own; NULL puts it back */
+void diatom_cheevos_clock(uint64_t (*now_ms)(void));
 
 /* Achievements stop, or start again: a cheat has been on in this game
  * (cheats.c), and nothing is evaluated until the next game begins with none.

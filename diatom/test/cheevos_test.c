@@ -71,6 +71,18 @@ static const char *sent_starting(const char *prefix)
 	return NULL;
 }
 
+static int sent_count(const char *prefix)
+{
+	int i, n = 0;
+	for (i = 0; i < g_ncap; i++)
+		if (!strncmp(g_cap[i], prefix, strlen(prefix))) n++;
+	return n;
+}
+
+/* The progress lines' clock, moved by the checks */
+static uint64_t g_fake_ms;
+static uint64_t fake_ms(void) { return g_fake_ms; }
+
 static int failures;
 
 #define CHECK(cond, ...)                                                      \
@@ -843,6 +855,42 @@ static void test_progress_one_indicator(void)
 	g_ram[0x0022] = 0;
 }
 
+/* The maintainer's limit (PROGRESS_GAP_MS, ten seconds): a score that
+ * climbs all game long, as Game Boy Tetris' does, is shown at most once
+ * every ten seconds, and an unlock inside the gap is not held */
+static void test_progress_ten_seconds(void)
+{
+	int f, n;
+
+	printf("  a count climbing for 30 s, shown at most once in 10 s:\n");
+	console_reset();
+	diatom_cheevos_resolve(&g_core);
+	write_set("90030\tM:0xH0023=250\n90031\t0xH0024=1\n");
+	CHECK(diatom_cheevos_load(g_set_path) == 2, "the climbing set should load");
+	diatom_cheevos_clock(fake_ms);
+	g_fake_ms = 1000;
+	g_ram[0x0023] = 0;
+	g_ram[0x0024] = 0;
+	diatom_cheevos_frame();
+	sent_clear();
+	/* 30 s at 60 frames a second, the count one higher every eight frames */
+	for (f = 0; f < 1800; f++) {
+		g_fake_ms = 1000 + (uint64_t)f * 1000 / 60;
+		g_ram[0x0023] = (uint8_t)(1 + f / 8);
+		if (f == 300) g_ram[0x0024] = 1;     /* an unlock 5 s in, inside a gap */
+		diatom_cheevos_frame();
+		if (f == 300)
+			CHECK(sent("CHEEVO\tid=90031\tstate=unlocked"),
+			      "an unlock inside the progress gap was held back");
+	}
+	n = sent_count("CHEEVO\tid=90030\tstate=progress");
+	printf("    %d progress line(s) in 30 s\n", n);
+	CHECK(n >= 3 && n <= 4, "a count climbing for 30 s gave %d progress lines, wanted 3 or 4", n);
+	diatom_cheevos_clock(NULL);
+	g_ram[0x0023] = 0;
+	g_ram[0x0024] = 0;
+}
+
 int main(void)
 {
 	printf("cheevos: address space and evaluation\n");
@@ -857,6 +905,7 @@ int main(void)
 	test_progress_kept();
 	test_progress_events();
 	test_progress_one_indicator();
+	test_progress_ten_seconds();
 	test_no_game_no_questions();
 	measure_cost();
 	if (g_set_path[0]) unlink(g_set_path);

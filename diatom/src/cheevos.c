@@ -744,25 +744,37 @@ static const char *state_name(uint8_t state)
  *
  * Not at the rate memory moves: a count that changes every frame would be
  * sixty lines a second over the socket and sixty pictures rendered. At most
- * one line every PROGRESS_GAP_MS (rc_client's indicator, too, stays two
- * seconds after its last move); the closest move inside the gap is held and
- * sent when it ends, at its value then. Never at 0 and never at the target -
- * the unlock says that - and only past the best this game has shown
- * (progbest.h). */
-#define PROGRESS_GAP_MS 2000
+ * one line every PROGRESS_GAP_MS; the closest move inside the gap is held
+ * and sent when it ends, at its value then. Never at 0 and never at the
+ * target - the unlock says that - and only past the best this game has
+ * shown (progbest.h).
+ *
+ * PROGRESS_GAP_MS is the maintainer's choice, not rc_client's, and no root
+ * fix: rc_client updates its small indicator in place at every move and
+ * hides it two seconds after the last, where the launcher shows each line
+ * as a banner over the bottom of the screen. A count that climbs all game
+ * long - Game Boy Tetris' score, measured toward 20,000 to 200,000 in set
+ * 46824 and on - beats its best at nearly every move, and two seconds apart
+ * the banners never left the screen (RG SP, 2026-12-11). The maintainer
+ * asked for at most one in ten seconds. Unlocks are not held by it. */
+#define PROGRESS_GAP_MS 10000   /* maintainer-requested limit, 2026-12-11 */
 
 static uint64_t g_prog_at;        /* when the last line went, ms; 0 none yet */
 static bool     g_prog_held;      /* a move waiting for the gap to end */
 static uint32_t g_prog_id;        /* ...the closest one's */
 static double   g_prog_near;      /* ...and how near its target, 0..1 */
 
-static uint64_t now_ms(void)
+static uint64_t mono_ms(void)
 {
 	struct timespec ts;
 
 	clock_gettime(CLOCK_MONOTONIC, &ts);
 	return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
 }
+
+static uint64_t (*now_ms)(void) = mono_ms;
+
+void diatom_cheevos_clock(uint64_t (*fn)(void)) { now_ms = fn ? fn : mono_ms; }
 
 /* Each achievement's best shown this game: a count the game resets says
  * nothing until it passes it (progbest.h) */

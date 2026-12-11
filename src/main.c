@@ -3612,6 +3612,7 @@ static void on_cheevo_progress(int id, const char *text, int value, int target)
 	else
 		snprintf(count, sizeof count, "%s", text);
 	rb_file(chv_source(), c->badge, p, sizeof p);
+	fprintf(stderr, "cheevos: progress shown, %d at %d of %d\n", id, value, target);
 	notice_queue(NQ_PROGRESS, id, 2500, c->title[0] ? c->title : T(S_CHEEVOS_PROGRESS), count,
 	             p[0] ? p : NULL, value, target);
 }
