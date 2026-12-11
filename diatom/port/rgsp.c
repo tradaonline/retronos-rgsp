@@ -1369,6 +1369,62 @@ void diatom_port_strength(int percent) { gl_strength(percent); }
 
 /* A stop by the path that drew the last frame */
 static void cpu_present_stop(diatom_park park_mode);
+/* The CPU's clock and the heat's hold on it over a session, once a second
+ * from the host's thread (diatom_port_present), said at its end: the clock
+ * the CPU ran at on average, the lowest cap the thermal governor put on it
+ * (scaling_max_freq), the highest step of each cooling device (CPU, GPU)
+ * and the hottest the CPU's zone was */
+static struct {
+	uint64_t      next_us;
+	unsigned long n, khz_sum, cap_min_khz;
+	int           cool_max[2], temp_max;
+} g_heat;
+
+static long sysfs_long(const char *path)
+{
+	char b[32];
+	FILE *f = fopen(path, "r");
+	long v = -1;
+
+	if (!f) return -1;
+	if (fgets(b, sizeof b, f)) v = strtol(b, NULL, 10);
+	fclose(f);
+	return v;
+}
+
+static void heat_sample(void)
+{
+	uint64_t now = diatom_port_now_us();
+	long khz, cap, c0, c1, t;
+
+	if (now < g_heat.next_us) return;
+	g_heat.next_us = now + 1000000;
+	khz = sysfs_long("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq");
+	cap = sysfs_long("/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq");
+	c0  = sysfs_long("/sys/class/thermal/cooling_device0/cur_state");
+	c1  = sysfs_long("/sys/class/thermal/cooling_device1/cur_state");
+	t   = sysfs_long("/sys/class/thermal/thermal_zone0/temp");
+	if (khz < 0 || cap < 0) return;
+	if (!g_heat.n || (unsigned long)cap < g_heat.cap_min_khz) g_heat.cap_min_khz = (unsigned long)cap;
+	if (!g_heat.n) g_heat.cool_max[0] = g_heat.cool_max[1] = g_heat.temp_max = -1;
+	g_heat.khz_sum += (unsigned long)khz;
+	if (c0 > g_heat.cool_max[0]) g_heat.cool_max[0] = (int)c0;
+	if (c1 > g_heat.cool_max[1]) g_heat.cool_max[1] = (int)c1;
+	if (t > g_heat.temp_max) g_heat.temp_max = (int)t;
+	g_heat.n++;
+}
+
+static void heat_line(void)
+{
+	if (g_heat.n)
+		port_logf(DIATOM_LOG_INFO,
+		          "rgsp: CPU over %lu s: %lu MHz on average, capped at %lu MHz at the lowest; "
+		          "cooling steps CPU %d, GPU %d at the most; %.1f C at the hottest",
+		          g_heat.n, g_heat.khz_sum / g_heat.n / 1000, g_heat.cap_min_khz / 1000,
+		          g_heat.cool_max[0], g_heat.cool_max[1], g_heat.temp_max / 1000.0);
+	memset(&g_heat, 0, sizeof g_heat);
+}
+
 /* A GPU session's frames from the core to the panel, said once at its end:
  * where pictures are lost (replaced before drawn, two pans in one refresh)
  * and where each side waited (gles_state.h's gpu_frame_stats) */
@@ -1400,6 +1456,7 @@ void diatom_port_present_stop(diatom_park park_mode)
 	if (g_thread_running && gl_drew_last()) gl_present_stop(park_mode);
 	else                                    cpu_present_stop(park_mode);
 	gpu_session_line();
+	heat_line();
 	g_host_page = -1;
 }
 
@@ -2027,6 +2084,7 @@ static void pad_resync(void)
 
 void diatom_port_input_poll(void)
 {
+	heat_sample();
 	struct input_event ev[32];
 	SDL_Event sev;
 	const uint32_t before = g_buttons;
