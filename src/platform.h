@@ -323,6 +323,9 @@ const char *plat_resident_socket(void);   /* shared: resident.c */
  * to find the running resident, never starts a second one beside it. */
 const char *plat_resident_pidfile(void);   /* shared: resident.c */
 bool plat_resident_note_pid(long pid);   /* shared: resident.c */
+/* The running resident's pid by that file, checked against its command
+ * line; -1 when none is running */
+long plat_resident_pid(void);   /* shared: resident.c */
 bool plat_resident_ready(void);   /* shared: resident.c */
 /* Stop the resident if it is up, then start it again with the UI language
  * (MENU > Language): GET_LANGUAGE / intl core-option labels follow. Safe on

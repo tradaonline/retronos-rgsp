@@ -146,9 +146,6 @@ struct dm_ctl_elem_value {
 };
 #define DM_CTL_ELEM_READ   _IOWR('U', 0x12, struct dm_ctl_elem_value)
 #define DM_CTL_ELEM_WRITE  _IOWR('U', 0x13, struct dm_ctl_elem_value)
-/* The PCM's, as <sound/asound.h> has them (whose types clash with alsa-lib's) */
-#define DM_PCM_HW_FREE     _IO('A', 0x12)
-#define DM_PCM_DROP        _IO('A', 0x43)
 
 #define GAIN_LEVELS             VOL_MAX
 #define BRIGHT_LEVELS           BRIGHT_MAX
@@ -2027,22 +2024,22 @@ static bool codec_orphan_reset(snd_pcm_state_t st)
 {
 	struct pollfd pfd;
 	struct stat node;
-	int held;
+	int held, r;
 
 	if (snd_pcm_poll_descriptors(g_codec, &pfd, 1) != 1 || fstat(pfd.fd, &node) != 0) {
 		codec_say(DIATOM_LOG_WARN, "rgsp: the codec is busy (%s), its node unknown; no sound this session",
 		          snd_pcm_state_name(st));
 		return false;
 	}
-	held = pcm_holders_other("/proc", node.st_rdev, getpid());
+	held = pcm_holders_other("/proc", node.st_rdev, getpid(), 0);
 	if (held != 0) {
 		codec_say(DIATOM_LOG_WARN, "rgsp: the codec is busy (%s)%s; no sound this session",
 		          snd_pcm_state_name(st), held < 0 ? ", /proc unreadable" : "");
 		return false;
 	}
-	if (ioctl(pfd.fd, DM_PCM_DROP) != 0 || ioctl(pfd.fd, DM_PCM_HW_FREE) != 0) {
+	if ((r = pcm_holders_reset(pfd.fd)) != 0) {
 		codec_say(DIATOM_LOG_WARN, "rgsp: the codec's orphaned stream (%s) not reset (%s); no sound this session",
-		          snd_pcm_state_name(st), strerror(errno));
+		          snd_pcm_state_name(st), strerror(-r));
 		return false;
 	}
 	port_logf(DIATOM_LOG_INFO, "rgsp: orphaned stream reset (%s, nobody else had the codec open)",

@@ -4,6 +4,7 @@
 
 #include "audioout.h"
 #include "pcmmix.h"
+#include "platform.h"
 
 #include <SDL.h>
 #include <stdio.h>
@@ -170,6 +171,7 @@ bool pcm_share_open(pcm_share *s, const char *dev)
 	if (!M.at[0]) {
 		M.opening = true;
 		M.out.join = aout_device_joined(dev);
+		M.out.resident = M.out.join ? plat_resident_pid() : -1;
 		SDL_UnlockMutex(M.lock);
 		ok = pcm_out_open(&M.out, dev);
 		SDL_LockMutex(M.lock);

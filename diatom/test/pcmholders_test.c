@@ -37,15 +37,23 @@ int main(void)
 	if (!mkdtemp(root) || stat("/dev/null", &null_st) != 0) { perror("setup"); return 1; }
 	printf("pcmholders: who else holds the codec's node\n");
 
-	ck(pcm_holders_other(root, null_st.st_rdev, 100) == 0, "an empty /proc: nobody");
+	ck(pcm_holders_other(root, null_st.st_rdev, 100, 0) == 0, "an empty /proc: nobody");
 	link_fd(root, 100, 3, "/dev/null");
-	ck(pcm_holders_other(root, null_st.st_rdev, 100) == 0, "the asker's own handle does not count");
+	ck(pcm_holders_other(root, null_st.st_rdev, 100, 0) == 0, "the asker's own handle does not count");
 	link_fd(root, 200, 4, "/dev/zero");
 	link_fd(root, 200, 5, "/nonexistent");
-	ck(pcm_holders_other(root, null_st.st_rdev, 100) == 0, "another device, or a dangling link: nobody");
+	ck(pcm_holders_other(root, null_st.st_rdev, 100, 0) == 0, "another device, or a dangling link: nobody");
 	link_fd(root, 300, 7, "/dev/null");
-	ck(pcm_holders_other(root, null_st.st_rdev, 100) == 1, "another process on the node: held");
-	ck(pcm_holders_other("/nonexistent-proc", null_st.st_rdev, 100) == -1, "an unreadable /proc says so");
+	ck(pcm_holders_other(root, null_st.st_rdev, 100, 0) == 1, "another process on the node: held");
+	/* The launcher's question: itself (100) and Diatom's bare hold (300)
+	 * do not count, a third holder does */
+	ck(pcm_holders_other(root, null_st.st_rdev, 100, 300) == 0,
+	   "the asker and the one named beside it: nobody else");
+	ck(pcm_holders_other(root, null_st.st_rdev, 300, 100) == 0, "either way round");
+	link_fd(root, 400, 9, "/dev/null");
+	ck(pcm_holders_other(root, null_st.st_rdev, 100, 300) == 1, "a third process on the node: held");
+	ck(pcm_holders_other(root, null_st.st_rdev, 100, 0) == 1, "nobody named beside the asker: both count");
+	ck(pcm_holders_other("/nonexistent-proc", null_st.st_rdev, 100, 0) == -1, "an unreadable /proc says so");
 	{
 		char cmd[300];
 		snprintf(cmd, sizeof cmd, "rm -rf %s", root);

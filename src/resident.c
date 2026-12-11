@@ -202,6 +202,8 @@ static pid_t diatom_pid(void)
 	return strstr(cmd, "diatom") ? (pid_t)v : -1;
 }
 
+long plat_resident_pid(void) { return (long)diatom_pid(); }
+
 static char d_audio_dev[128];
 static bool d_audio_known;
 

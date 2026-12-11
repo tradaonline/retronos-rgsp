@@ -17,7 +17,69 @@ static void say(pcm_out *o, const char *msg)
 #include <alsa/asoundlib.h>
 #include <errno.h>
 
+#include <poll.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
 #include "pcm_attach.h"
+#include "../diatom/port/pcm_holders.h"
+
+/* A joined codec found running, run dry, draining or paused, which only a
+ * program still playing into it leaves: every close frees it, alsa-lib's
+ * (drop and hw_free) and Diatom's session end (port/rgsp.c, codec_stop).
+ * One that died mid-sound - MP4 or the launcher itself killed - leaves it so
+ * for good, the kernel refusing it to every joiner (hw_params in a running
+ * stream: EBADFD), and the menu stayed silent until a game's session reset
+ * it (port/rgsp.c, codec_orphan_reset).
+ *
+ * This rests on the launcher's turn on the codec: it joins only while it
+ * holds the device by the rule (src/aout_route.c, exclusive_ours), MP4
+ * answered that it let go and Diatom that its session's stream is stopped
+ * and freed (SETAUDIO none: codec_stop drains and frees before it answers);
+ * and pcm_share_hand_over, which gives the codec back to a game, waits for
+ * an open in progress under the mix's lock (src/pcm_share.c) before anyone
+ * is told to play. So nobody may play into it now, and whoever left it so
+ * is gone - unless the kernel says someone besides this process and
+ * Diatom's bare hold has the node open: then it is busy, as it always was,
+ * and nothing is cut. Otherwise it is stopped and freed from this handle's
+ * own descriptor (diatom/port/pcm_holders.h) and set up as usual.
+ *
+ * MP4 does not do this: its sink is told the codec while Diatom is still
+ * letting a session's stream go (src/aout_route.c: it retries for a second
+ * meanwhile), and that stream is Diatom's own, playing. A stream MP4 left
+ * is reset at the launcher's next sound instead. True when it can be set
+ * up. */
+static bool orphan_reset(pcm_out *o, snd_pcm_t *pcm)
+{
+	snd_pcm_state_t st = snd_pcm_state(pcm);
+	struct pollfd pfd;
+	struct stat node;
+	char msg[160];
+	int held, r;
+
+	if (st == SND_PCM_STATE_OPEN || st == SND_PCM_STATE_SETUP || st == SND_PCM_STATE_PREPARED)
+		return true;
+	if (snd_pcm_poll_descriptors(pcm, &pfd, 1) != 1 || fstat(pfd.fd, &node) != 0)
+		held = -1;
+	else
+		held = pcm_holders_other("/proc", node.st_rdev, getpid(), (pid_t)o->resident);
+	if (held != 0) {
+		snprintf(msg, sizeof msg, "%s: the codec is busy (%s)%s", o->who, snd_pcm_state_name(st),
+		         held < 0 ? ", who holds it unknown" : "");
+		say(o, msg);
+		return false;
+	}
+	if ((r = pcm_holders_reset(pfd.fd)) != 0) {
+		snprintf(msg, sizeof msg, "%s: the codec's orphaned stream (%s) not reset: %s", o->who,
+		         snd_pcm_state_name(st), snd_strerror(r));
+		say(o, msg);
+		return false;
+	}
+	snprintf(msg, sizeof msg, "%s: orphaned stream reset (%s, nobody but Diatom had the codec open)",
+	         o->who, snd_pcm_state_name(st));
+	say(o, msg);
+	return true;
+}
 
 bool pcm_out_open(pcm_out *o, const char *dev)
 {
@@ -41,6 +103,10 @@ bool pcm_out_open(pcm_out *o, const char *dev)
 		snprintf(msg, sizeof msg, "%s: open %s at %d Hz: %s", o->who, dev, o->rate,
 		         snd_strerror(r));
 		say(o, msg);
+		return false;
+	}
+	if (joined && !orphan_reset(o, pcm)) {
+		snd_pcm_close(pcm);
 		return false;
 	}
 	/* Resampling allowed: "default" runs at 48 kHz and needs none, but a

@@ -25,6 +25,7 @@ typedef struct {
 	int         poll_ms;    /* ...and how often it looks again */
 	int         tail_ms;    /* SDL: a drain's wait for the device's own buffer */
 	bool        join;       /* ALSA: an unmixed codec, joined (src/pcm_attach.h) */
+	long        resident;   /* ...the pid of Diatom, whose bare hold of it is no player; -1 none */
 
 	unsigned long held;     /* frames the device holds ahead of what is heard, as opened */
 	void       *pcm;        /* ALSA's snd_pcm_t, NULL while closed */
