@@ -73,6 +73,9 @@ static size_t                    g_fb_size;
 static struct fb_var_screeninfo  g_vinfo;
 static struct fb_fix_screeninfo  g_finfo;
 static int                       g_pages;
+/* The page on glass when a session's first frame came: the launcher's
+ * front (host_page_take), where the stop parks; -1 between sessions */
+static int                       g_host_page = -1;
 static bool                      g_pan_broken;
 
 static pthread_t        g_flip_thread;
@@ -889,13 +892,41 @@ static void clear_pages(void)
 			       g_bd_px + (size_t)y * g_vinfo.xres, (size_t)g_vinfo.xres * sizeof *p);
 }
 
+/* The launcher draws into the same pages through its Mali surface, whose
+ * swap chain has as many buffers as fb0's pannable height had pages when
+ * the surface was made: Diatom starts first at boot and asks for three
+ * (diatom_port_init), so the launcher rotates through all three, 0, 480
+ * and 960 measured (2026-12-11), and no page is the launcher's never.
+ * What a swap chain does not draw into is its front, the buffer it last
+ * showed, until its next swap. So the page on glass at a session's first
+ * frame is noted, the first frame is drawn on another, and the stop parks
+ * on it again: the launcher's next frame goes into one of its others, as it
+ * would have, whatever its count of buffers. */
+static void host_page_take(void)
+{
+	struct fb_var_screeninfo v;
+
+	if (g_host_page >= 0 || g_fb_fd < 0 || g_pages < 2) return;
+	if (ioctl(g_fb_fd, FBIOGET_VSCREENINFO, &v) != 0 || v.yoffset % g_vinfo.yres ||
+	    v.yoffset / g_vinfo.yres >= (uint32_t)g_pages) {
+		port_logf(DIATOM_LOG_WARN, "rgsp: the launcher's page unknown (yoffset %u); parking on the top one",
+		          v.yoffset);
+		g_host_page = g_pages - 1;
+		return;
+	}
+	g_host_page = (int)(v.yoffset / g_vinfo.yres);
+	pthread_mutex_lock(&g_flip_mx);
+	g_page_front = g_host_page;
+	pthread_mutex_unlock(&g_flip_mx);
+}
+
 static void park(diatom_park park_mode, int front)
 {
 	int pg;
 	struct fb_var_screeninfo v;
 
 	if (g_pages < 2 || g_fb_fd < 0) return;
-	pg = g_pages - 1;
+	pg = g_host_page >= 0 ? g_host_page : g_pages - 1;
 
 	if (park_mode == DIATOM_PARK_BLANK) {
 		uint32_t *q = (uint32_t *)page_base(pg);
@@ -1176,7 +1207,7 @@ static void show_frame(void)
 }
 
 /* At a stop, after the shared code drew black for BLANK: the last page parked
- * where the launcher's pages are not (park) */
+ * on the launcher's front (host_page_take, park) */
 static void give_display(void)
 {
 	park(DIATOM_PARK_KEEP, flip_drain());
@@ -1316,6 +1347,7 @@ void diatom_port_present_stop(diatom_park park_mode)
 {
 	if (g_thread_running && gl_drew_last()) gl_present_stop(park_mode);
 	else                                    cpu_present_stop(park_mode);
+	g_host_page = -1;
 }
 
 /* The notice to both: the CPU path keeps the picture under it, the GPU path
@@ -1726,6 +1758,7 @@ void diatom_port_present(const void *src, int w, int h, size_t pitch,
 {
 	bool gpu = gl_wanted(filter);
 
+	host_page_take();
 	if (!src || w <= 0 || h <= 0) {
 		if (!gpu) cpu_present(src, w, h, pitch, fmt, dst, filter);
 		return;
@@ -2238,9 +2271,39 @@ bool diatom_port_init(diatom_port_caps *out)
 		return false;
 	}
 
+	/* The pages a pan can reach are yres_virtual's, not the memory's. The
+	 * disp2 driver gives fb0 two (720x960) in memory for more than five
+	 * (smem_len: 1280x720 x2), and a pan past yres_virtual fails: counting
+	 * the memory's three pages put every frame drawn into the third on no
+	 * panel ("pan failed in flip thread", ~3 a second on the GPU path,
+	 * 2026-12-11) and the next one into the page on glass. So the pages are
+	 * asked for (fbdev's own way: FBIOPUT_VSCREENINFO with the virtual
+	 * height), as many as the memory holds up to FB_PAGES, and then counted
+	 * as the driver has them. The launcher's Mali surface, made after,
+	 * takes all of them (host_page_take). */
 	g_pages = (int)(g_finfo.smem_len / ((size_t)g_vinfo.yres * g_finfo.line_length));
 	if (g_pages > FB_PAGES) g_pages = FB_PAGES;
 	if (g_pages < 1) { fprintf(stderr, "fb0 too small for one page\n"); return false; }
+	if (g_vinfo.yres_virtual < (uint32_t)g_pages * g_vinfo.yres) {
+		struct fb_var_screeninfo want = g_vinfo;
+		uint32_t was = g_vinfo.yres_virtual;
+
+		want.yres_virtual = (uint32_t)g_pages * g_vinfo.yres;
+		want.activate = FB_ACTIVATE_NOW;
+		if (ioctl(g_fb_fd, FBIOPUT_VSCREENINFO, &want) != 0)
+			port_logf(DIATOM_LOG_WARN, "rgsp: fb0 kept %u lines, not %u (%s)",
+			          was, want.yres_virtual, strerror(errno));
+		if (ioctl(g_fb_fd, FBIOGET_VSCREENINFO, &g_vinfo) != 0 ||
+		    ioctl(g_fb_fd, FBIOGET_FSCREENINFO, &g_finfo) != 0) {
+			perror("FBIOGET_SCREENINFO");
+			return false;
+		}
+		port_logf(DIATOM_LOG_INFO, "rgsp: fb0's pannable height %u -> %u lines",
+		          was, g_vinfo.yres_virtual);
+	}
+	if ((uint32_t)g_pages * g_vinfo.yres > g_vinfo.yres_virtual)
+		g_pages = (int)(g_vinfo.yres_virtual / g_vinfo.yres);
+	if (g_pages < 1) { fprintf(stderr, "fb0 pans over no whole page\n"); return false; }
 
 	g_fb_size = (size_t)g_pages * g_vinfo.yres * g_finfo.line_length;
 	g_fb = mmap(NULL, g_fb_size, PROT_READ | PROT_WRITE, MAP_SHARED, g_fb_fd, 0);
