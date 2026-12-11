@@ -13,7 +13,7 @@
  *               while the game is paused (SETOPT) and the core reads as the
  *               game goes on.
  *   the host    makes its own network, as Player 2 does (src/hotspot.h), a
- *               name of its own (ZyperOS-Link-, its model and its radio's
+ *               name of its own (Retronos-Link-, its model and its radio's
  *               last two bytes) and a code of four digits made new from the
  *               kernel's random each time it hosts ("4821"), which its page
  *               shows; the network's WPA2 password is the code behind a
@@ -105,14 +105,15 @@
  * launchers' beside it */
 #define LINK_GAME_PORT   "56400"
 #define LINK_BEAT_PORT   56399
-/* The network's name: this, then the host's own name ("ZyperOS-Link-Pixel
+/* The network's name: this, then the host's own name ("Retronos-Link-Pixel
  * 2 7F2A"), so a joiner lists a Brick as a Brick */
-#define LINK_SSID_PREFIX "ZyperOS-Link-"
+#define LINK_SSID_PREFIX "Retronos-Link-"
 /* How a handheld is named to the other one: its model, as the profile's
  * short_name says it (link_use_model: "Pixel 2", "Brick"), a space and the
  * last two bytes of its address ("Pixel 2 7F2A"). The model at most
- * LINK_MODEL_MAX bytes, so the network's name fits WPA2's 32. */
-#define LINK_MODEL_MAX   14
+ * LINK_MODEL_MAX bytes, so the network's name fits WPA2's 32: the prefix's
+ * 14, the model's 13, a space and 4. */
+#define LINK_MODEL_MAX   13
 
 #define LINK_SSID_MAX    33
 #define LINK_NAME_MAX    24
@@ -154,11 +155,11 @@ void link_tail(const char *mac, char out[5]);
  * so link_tail reads "1C2D" and the cable's host is no "Pixel 2 0000".
  * False, and `out` empty, when neither is one. */
 bool link_mac_or_serial(const char *mac, const char *serial, char *out, unsigned n);
-/* The network's name for a handheld's name, "ZyperOS-Link-Pixel 2 7F2A" */
+/* The network's name for a handheld's name, "Retronos-Link-Pixel 2 7F2A" */
 void link_ssid(const char *name, char *out, unsigned n);
 /* A handheld's name for its model and tail, "Pixel 2 7F2A", "Brick 0C11";
  * a model of none, or longer than LINK_MODEL_MAX or with a tab or a byte
- * that is no printable ASCII, is "ZyperOS" */
+ * that is no printable ASCII, is "Retronos" */
 void link_name(const char *model, const char *tail, char *out, unsigned n);
 /* The name of the handheld whose network `ssid` is, "Pixel 2 7F2A": the
  * prefix, a model (printable ASCII, LINK_MODEL_MAX at most), a space and

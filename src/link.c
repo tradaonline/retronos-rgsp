@@ -140,7 +140,7 @@ static bool model_ok(const char *m, size_t len)
 
 void link_name(const char *model, const char *tail, char *out, unsigned n)
 {
-	if (!model_ok(model, model ? strlen(model) : 0)) model = "ZyperOS";
+	if (!model_ok(model, model ? strlen(model) : 0)) model = "Retronos";
 	snprintf(out, n, "%s %s", model, tail ? tail : "");
 }
 

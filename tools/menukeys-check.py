@@ -4,7 +4,7 @@
 11.61) as a player meets them, in desk mode (src/device/desk.h) in SDL's
 dummy window, over its control socket, on a shelf.
 
-MENU held and L1 pressed saves the screen to Screenshots/ZyperOS on the card,
+MENU held and L1 pressed saves the screen to Screenshots/Retronos on the card,
 a PNG at the drawing's size, and MENU let go after it opens nothing; the shot
 is on the home's Screenshots group as ZyperOS, opens whole and is deleted
 with X as a game's; MENU
@@ -383,7 +383,7 @@ def main():
     logfile = tmp / 'launcher.log'
     log = open(logfile, 'w')
     p = subprocess.Popen([str(BINARY), '--device', 'brick'], env=env, stdout=log, stderr=subprocess.STDOUT)
-    shots = base / 'Screenshots/ZyperOS'
+    shots = base / 'Screenshots/Retronos'
     try:
         for _ in range(200):
             if sock.exists() or p.poll() is not None:
@@ -413,7 +413,7 @@ def main():
             shutil.copy(frames(sock, tmp, 'notice'), Path(keep) / 'notice.png')
             if got:
                 shutil.copy(got[0], Path(keep) / 'screenshot.png')
-        check(len(got) == 1, f'MENU+L1 saves one screenshot in Screenshots/ZyperOS ({[g.name for g in got]})')
+        check(len(got) == 1, f'MENU+L1 saves one screenshot in Screenshots/Retronos ({[g.name for g in got]})')
         if got:
             check(png_size(got[0]) == (1024, 768), f'  ...a PNG of the drawing, 1024 x 768 ({png_size(got[0])})')
         time.sleep(2.5)                      # the notice up and gone

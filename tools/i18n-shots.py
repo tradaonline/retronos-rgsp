@@ -721,7 +721,7 @@ for _state in ("taking", "browser", "noaddress"):
     EXTRA.setdefault("steps-usb-drive-key-" + _state,
                      ("demo", "PS1", ["--hare-drive-key", "--hare-cable-note", "--hare-steps", "usb", _state]))
 # the hotspot once someone came in: the news, network and PIN in the heading
-EXTRA.setdefault("hotspot-in", ("demo", "PS1", ["--hotspot", "ZyperOS-7A2B", "q7mx-3kpa", "1 signed in", "Tobu Tobu Girl.gb", "--hotspot-in"]))
+EXTRA.setdefault("hotspot-in", ("demo", "PS1", ["--hotspot", "Retronos-7A2B", "q7mx-3kpa", "1 signed in", "Tobu Tobu Girl.gb", "--hotspot-in"]))
 # What did you plug in? (DESIGN.md 11.36): each row focused, and the
 # messages after Computer, after Phone and for an iPhone
 for _k in ("0", "1", "2", "said", "phone", "iphone"):
@@ -765,7 +765,7 @@ for _k in ("available", "ready"):
 EXTRA.setdefault("lastboot-start", ("demo", "PS1", ["--lastboot", "stage=L1;reason=W;kernel_time=118.4"]))
 EXTRA.setdefault("lastboot-froze", ("demo", "PS1", ["--lastboot", "stage=H;reason=P;kernel_time=18342.5"]))
 EXTRA.setdefault("about-0-restart", ("demo", "PS1", ["--about", "0"]))
-EXTRA.setdefault("hotspot-waiting", ("demo", "PS1", ["--hotspot", "ZyperOS-7A2B", "q7mx-3kpa", "0 joined", "waiting"]))
+EXTRA.setdefault("hotspot-waiting", ("demo", "PS1", ["--hotspot", "Retronos-7A2B", "q7mx-3kpa", "0 joined", "waiting"]))
 EXTRA.setdefault("gamemenu-dual", ("demo", "PS1", ["--gamemenu", "0", "dual"]))
 # ...and its Display tab, where the screens' three rows are, on the Stylus row
 EXTRA.setdefault("gamemenu-dual-display", ("demo", "PS1", ["--gamemenu", "0", "dual", "--gm-tab", "1"]))

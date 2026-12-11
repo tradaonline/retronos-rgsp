@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "zyperdraw.h"
 #include "zyper.h"
+#include "retroemblem.h"
 #include "link_screen.h"
 
 #include "battery_eta.h"
@@ -23,8 +24,8 @@
 
 /* ---------- drawing (Retronos pixel emblem & runner) --------------------- */
 
-#define RETRO_W 16
-#define RETRO_H 20
+#define RETRO_W RETRO_EMBLEM_W
+#define RETRO_H RETRO_EMBLEM_H
 
 static SDL_Texture *g_badge_tex;
 static SDL_Texture *g_badge_mask;
@@ -40,47 +41,12 @@ static float render_scale(SDL_Renderer *r)
 
 static uint32_t badge_color(char ch, bool asleep, bool blink)
 {
-	switch (ch) {
-	case 'O': return 0xFF282C38u;                                 /* outline */
-	case 'C': return 0xFFECE7DCu;                                 /* classic shell */
-	case 'S': return 0xFFC4BDB0u;                                 /* bevel shade */
-	case 'B': return 0xFF2C3240u;                                 /* dark bezel */
-	case 'L': return asleep ? 0xFF5A5F6Eu : 0xFFE85D4Au;          /* power LED */
-	case 'G': return asleep ? 0xFF1A2630u : 0xFF18343Eu;          /* LCD bg */
-	case 'U': return asleep ? 0xFF2B4148u : (blink ? 0xFF4FB3A5u : 0xFFF4A259u); /* sun/visor */
-	case 'T': return asleep ? 0xFF233940u : 0xFF4FB3A5u;          /* teal horizon */
-	case 'D': return 0xFF30343Cu;                                 /* d-pad */
-	case 'A': return 0xFFCC3E4Eu;                                 /* A/B buttons */
-	case 'P': return 0xFF74706Cu;                                 /* start/select */
-	default:  return 0u;
-	}
+	return retro_emblem_color(ch, asleep, blink);
 }
 
 static bool ensure_badge_textures(SDL_Renderer *r)
 {
-	/* 16x20 classic pocket handheld pixel sprite */
-	static const char *const art[RETRO_H] = {
-		".OOOOOOOOOOOOOO.",
-		"OCCCCCCCCCCCCCCO",
-		"OCBBBBBBBBBBBBCO",
-		"OCBGGGGGGGGGGGBO",
-		"OCBGTTTTTTTTGGBO",
-		"OCLGGUUUUUUGGGBO",
-		"OCBGGUUUUUUGGGBO",
-		"OCBGGGGGGGGGGGBO",
-		"OCBTTTTTTTTTTGBO",
-		"OCBBBBBBBBBBBBCO",
-		"OCCCCCCCCCCCCCCO",
-		"OCCDDCCCCCCCCCPO",
-		"OCDDDDCCCCCCAACO",
-		"OCCDDCCCCCCAACCO",
-		"OCCCCCCCCCCCCCCO",
-		"OCCCCCPOOPCCCCCO",
-		"OCCCCCCCCCCCCSSO",
-		"OCCCCCCCCCCCSSSO",
-		"OSSSSSSSSSSSSSSO",
-		".OOOOOOOOOOOOOO.",
-	};
+	const char *const *art = retro_emblem_art;
 	static uint32_t col_px[RETRO_W * RETRO_H];
 	static uint32_t mask_px[RETRO_W * RETRO_H];
 

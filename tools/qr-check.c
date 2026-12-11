@@ -115,10 +115,10 @@ int main(void)
 	int v;
 
 	puts("qr");
-	one("WIFI:T:WPA;S:ZyperOS-7Q2K;P:q7mx-3kpa;;", 29);
+	one("WIFI:T:WPA;S:Retronos-7Q2K;P:q7mx-3kpa;;", 29);
 	/* As the hotspot screen shows it on the Pixel 2: 12 units, at 0.625 */
 	{
-		const char *w = "WIFI:T:WPA;S:ZyperOS-7Q2K;P:q7mx-3kpa;;";
+		const char *w = "WIFI:T:WPA;S:Retronos-7Q2K;P:q7mx-3kpa;;";
 		int size = qr_encode(w, m), ok = decode_at(size, w, 12, 0.625);
 
 		if (ok >= 0) CHECK(ok == 1, "zbarimg read the code at the Pixel 2's 7.5 pixels a module");

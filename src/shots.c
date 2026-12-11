@@ -358,7 +358,7 @@ int shot_usbdrive = -1;   /* --usb-drive N */
 int shot_xfer_ask = -1;
 bool shot_xfer_game;
 int shot_hot, shot_hot_in;
-const char *shot_hot_ssid   = "ZyperOS-7A2B";
+const char *shot_hot_ssid   = "Retronos-7A2B";
 const char *shot_hot_pass   = "q7mx-3kpa";
 const char *shot_hot_phones = "1 joined";
 const char *shot_hot_now    = "receiving Contra (USA).zip";

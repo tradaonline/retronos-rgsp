@@ -396,29 +396,30 @@ static void art(const ds_theme *light, const ds_theme *dark)
 	}
 	CHECK(!noticeart_plain(0, light, false), "no size, no badge");
 
-	/* Zyper: his own colors, whichever theme he is on */
+	/* The Retronos emblem: its own colors, whichever theme it is on */
 	zd = noticeart_zyper(84, false, dark, &pad);
-	CHECK(zd && pad == 0, "without a shadow he has no margin: pad %d", pad);
+	CHECK(zd && pad == 0, "without a shadow it has no margin: pad %d", pad);
 	if (zd) {
-		CHECK(zd->h >= 80 && zd->h <= 90 && zd->w >= 70 && zd->w <= 90,
-		      "he is as tall as asked: %d x %d", zd->w, zd->h);
-		CHECK(has_color(zd, 214, 118, 146, 2), "his tongue is out, pink");
-		CHECK(has_color(zd, 17, 19, 16, 2), "his eyes and nose are ink");
-		CHECK((px(zd, 0, 0) >> 24) == 0, "his corner is empty");
-		CHECK(count_alpha(zd, 1, 254) < zd->w * zd->h / 5, "his edge is one pixel of blend, not a halo");
+		CHECK(zd->h == 80 && zd->w == 64,
+		      "it is whole cells, as tall as fits what was asked: %d x %d", zd->w, zd->h);
+		CHECK(has_color(zd, 0xEC, 0xE7, 0xDC, 2), "its shell is the classic cream");
+		CHECK(has_color(zd, 0x4F, 0xB3, 0xA5, 2), "its screen has the teal horizon");
+		CHECK(!has_color(zd, 214, 118, 146, 8), "no pink tongue: the dog is gone");
+		CHECK((px(zd, 0, 0) >> 24) == 0, "its corner is empty");
+		CHECK(count_alpha(zd, 1, 254) == 0, "its cells are whole: no blended pixels");
 	}
 	zs = noticeart_zyper(84, true, light, &pad);
-	CHECK(zs && pad > 0, "with the shadow of Beard he has a margin for it: pad %d", pad);
+	CHECK(zs && pad > 0, "with the shadow of Beard it has a margin for it: pad %d", pad);
 	if (zs && zd) {
 		CHECK(zs->w == zd->w + 2 * pad && zs->h == zd->h + 2 * pad,
 		      "the margin is the shadow's reach: %d x %d for %d x %d and %d", zs->w, zs->h, zd->w, zd->h, pad);
-		CHECK(count_alpha(zs, 1, 120) > count_alpha(zd, 1, 120) + 200, "the shadow is faint pixels under him");
+		CHECK(count_alpha(zs, 1, 120) > count_alpha(zd, 1, 120) + 200, "the shadow is faint pixels under it");
 		CHECK((px(zs, 0, 0) >> 24) == 0, "the far corner of the shadow's margin is clear");
-		CHECK(has_color(zs, 214, 118, 146, 2), "he is as he was, over it");
+		CHECK(has_color(zs, 0xEC, 0xE7, 0xDC, 2), "it is as it was, over the shadow");
 	}
 	if (zs) SDL_FreeSurface(zs);
 	if (zd) SDL_FreeSurface(zd);
-	CHECK(!noticeart_zyper(0, false, dark, NULL), "no height, no Zyper");
+	CHECK(!noticeart_zyper(0, false, dark, NULL), "no height, no emblem");
 }
 
 int main(int argc, char **argv)

@@ -867,7 +867,7 @@ typedef struct {
 } shot_found;
 
 /* A shot of the launcher's own screens (src/menukeys.h, MENU+L1), in
- * Screenshots/ZyperOS: no system's. On the shelf its owner is the
+ * Screenshots/Retronos: no system's. On the shelf its owner is the
  * Screenshots group itself, ZyperOS's lime, and its name ZyperOS. */
 #define SHOT_LAUNCHER (-2)
 

@@ -115,7 +115,7 @@ const char *sys_menu_tab_name(pm_tab t)
 	case PT_ABOUT:       return T(S_SYSMENU_TAB_ABOUT);
 	case PT_TABS:        break;
 	}
-	return "ZyperOS";
+	return "Retronos";
 }
 
 int sys_menu_tab_rows(const sys_ui *u, pm_tab t, pm_row *out)
@@ -629,7 +629,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	 * old heading: for measuring the panel and for tools/menu-check.c. */
 	bool all = u->tab < 0 || u->tab >= PT_TABS;
 
-	*heading = all ? "ZyperOS" : sys_menu_tab_name((pm_tab)u->tab);
+	*heading = all ? "Retronos" : sys_menu_tab_name((pm_tab)u->tab);
 	/* The network's name, not its address. A settings row should say what the
 	 * setting IS; the address is a fact about the machine and lives on the
 	 * About page with the other ones. */

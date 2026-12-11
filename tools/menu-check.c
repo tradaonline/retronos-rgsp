@@ -260,7 +260,7 @@ static void zyperos_menu_offline(void)
 
 	printf("ZyperOS menu, radio off:\n");
 	ck(n == PM_ROWS, "every row is filled");
-	ck(!strcmp(heading, "ZyperOS"), "heading");
+	ck(!strcmp(heading, "Retronos"), "heading");
 	ck(!strcmp(val(&rows[PM_WIFI]), "Off"), "Wi-Fi reads Off, its switch's value");
 	ck(!strcmp(val(&rows[PM_XFER]), "Needs Wi-Fi"), "OTH says why it is dead");
 	ck(!rows[PM_XFER].live, "OTH is not selectable offline");

@@ -327,8 +327,8 @@ static bool render(const char *heading, const char *body, const char *badge,
 	 * notice that runs the full width of the screen stops reading as a thing
 	 * laid over the game and starts reading as part of it. */
 	maxw = ZYPEROS_SCREEN_W * 5 / 6;
-	/* With Zyper the slab may run a little wider, so a long name keeps the
-	 * room it had without him: still more than 60 units off each side */
+	/* With the emblem the slab may run a little wider, so a long name keeps
+	 * the room it had without it: still more than 60 units off each side */
 	if (look & NOTICE_ZYPER) maxw = ZYPEROS_SCREEN_W * 7 / 8;
 	if (maxw > NOTICE_MAX_W) maxw = NOTICE_MAX_W;
 	maxw -= padx * 2;
@@ -356,9 +356,8 @@ static bool render(const char *heading, const char *body, const char *badge,
 		bgap = padx;
 		maxw -= bsize + bgap;
 	}
-	/* Zyper at the other end, as tall as the badge. On Beard he casts the
-	 * shadow he casts in the menus (DESIGN.md 10): his beard is the slab's
-	 * own white there. */
+	/* The Retronos emblem at the other end, as tall as the badge. On Beard
+	 * it casts the shadow it casts in the menus (DESIGN.md 10). */
 	if ((look & NOTICE_ZYPER) &&
 	    (zs = noticeart_zyper(th - pady, theme_ix == DS_LIGHT, t, &zpad))) {
 		zw = zs->w - zpad * 2;

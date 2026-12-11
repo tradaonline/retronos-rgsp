@@ -132,7 +132,7 @@ static int shot_write(void *arg)
 
 /* The frame, read back as it was presented (plat_grab_next): its file named
  * as the hotkey names a game's, "ZyperOS 2026-11-22 10.04.31.png", in
- * Screenshots/ZyperOS, and the shutter heard at once */
+ * Screenshots/Retronos, and the shutter heard at once */
 static void shot_grabbed(SDL_Surface *frame)
 {
 	char dir[512], name[128];
@@ -208,7 +208,7 @@ static void shoot(void)
 	grab(&g_grab_shot);
 }
 
-/* The notice made from its file: "Screenshot saved" over Screenshots/ZyperOS,
+/* The notice made from its file: "Screenshot saved" over Screenshots/Retronos,
  * the picture small beside them, as a game's (DESIGN.md 11.7) */
 static void note_make(SDL_Renderer *r)
 {

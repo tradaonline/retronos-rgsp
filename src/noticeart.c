@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The plain badge and Zyper, as pixels. See src/noticeart.h. */
+/* The plain badge and the Retronos emblem, as pixels. See src/noticeart.h. */
 #include "noticeart.h"
 
 #include "blur.h"
-#include "zyper.h"
+#include "retroemblem.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -94,47 +94,22 @@ SDL_Surface *noticeart_plain(int size, const ds_theme *t, bool locked)
 	return s;
 }
 
-/* ---- Zyper --------------------------------------------------------------- */
-
-/* The rows and columns of a frame that hold any of him, the cell round him
- * too */
-static void extent(const zy_frame *f, int *x0, int *y0, int *x1, int *y1)
-{
-	int x, y;
-
-	*x0 = f->w; *y0 = f->h; *x1 = -1; *y1 = -1;
-	for (y = 0; y < f->h; y++)
-		for (x = 0; x < f->w; x++)
-			if (f->c[y][x]) {
-				if (x < *x0) *x0 = x;
-				if (x > *x1) *x1 = x;
-				if (y < *y0) *y0 = y;
-				if (y > *y1) *y1 = y;
-			}
-}
+/* ---- the emblem ---------------------------------------------------------- */
 
 SDL_Surface *noticeart_zyper(int h, bool shadow, const ds_theme *t, int *pad)
 {
-	static zy_frame f;
-	const zy_look o = zy_rest();
 	blur_shadow bs = { 0 };
 	SDL_Surface *s = NULL;
 	float *sh = NULL, *line = NULL;
-	int n, cpx, x, y, x0, y0, x1, y1, zw, zh, m = 0, sw, sht;
+	int cpx, x, y, zw, zh, m = 0, sw, sht;
 
 	if (pad) *pad = 0;
 	if (h <= 0) return NULL;
-	/* The notice's pixels taken as the Pixel 2's: the grid of his size there,
-	 * then a cell fewer across until all of him, the cell round him too, is
-	 * as tall as asked */
-	zy_grid((float)h / 0.625f, 0.625f, &n, &cpx);
-	for (;; n--) {
-		if (n < 3 || !zy_head(n, &o, &f)) return NULL;
-		extent(&f, &x0, &y0, &x1, &y1);
-		if (y1 >= y0 && (y1 - y0 + 1) * cpx <= h) break;
-	}
-	zw = (x1 - x0 + 1) * cpx;
-	zh = (y1 - y0 + 1) * cpx;
+	/* Its cells whole pixels: as many a cell as fit all of it `h` tall */
+	cpx = h / RETRO_EMBLEM_H;
+	if (cpx < 1) return NULL;
+	zw = RETRO_EMBLEM_W * cpx;
+	zh = RETRO_EMBLEM_H * cpx;
 	if (shadow) {
 		/* As the menus' (src/zyperdraw.c): the blur alone, at a texel a pixel */
 		bs = blur_shadow_size(DS_SHADOW_FOCUS_SMALL_BLUR, 0, 1);
@@ -150,7 +125,7 @@ SDL_Surface *noticeart_zyper(int h, bool shadow, const ds_theme *t, int *pad)
 		if (!sh || !line) goto fail;
 		for (y = 0; y < zh; y++)
 			for (x = 0; x < zw; x++)
-				if (f.c[y0 + y / cpx][x0 + x / cpx]) sh[(size_t)(y + m) * sw + x + m] = 1.0f;
+				if (retro_emblem_color(retro_emblem_art[y / cpx][x / cpx], false, false)) sh[(size_t)(y + m) * sw + x + m] = 1.0f;
 		blur_box3_by(sh, sw, sht, bs.rad, line);
 	}
 	for (y = 0; y < sht; y++) {
@@ -158,15 +133,16 @@ SDL_Surface *noticeart_zyper(int h, bool shadow, const ds_theme *t, int *pad)
 
 		for (x = 0; x < sw; x++) {
 			const int zx = x - m, zy = y - m;
-			const uint8_t c = zx >= 0 && zx < zw && zy >= 0 && zy < zh
-			                  ? f.c[y0 + zy / cpx][x0 + zx / cpx] : ZY_NONE;
+			const uint32_t c = zx >= 0 && zx < zw && zy >= 0 && zy < zh
+			                   ? retro_emblem_color(retro_emblem_art[zy / cpx][zx / cpx], false, false)
+			                   : 0u;
 			double sa = 0.0;
 
 			if (c) {
-				/* his cells are whole: he covers his shadow */
-				row[x * 4 + 0] = (uint8_t)(zy_rgb[c] & 255u);
-				row[x * 4 + 1] = (uint8_t)(zy_rgb[c] >> 8 & 255u);
-				row[x * 4 + 2] = (uint8_t)(zy_rgb[c] >> 16 & 255u);
+				/* its cells are whole: it covers its shadow */
+				row[x * 4 + 0] = (uint8_t)(c & 255u);
+				row[x * 4 + 1] = (uint8_t)(c >> 8 & 255u);
+				row[x * 4 + 2] = (uint8_t)(c >> 16 & 255u);
 				row[x * 4 + 3] = 255;
 				continue;
 			}
