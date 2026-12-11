@@ -13,6 +13,15 @@ const dev_default dev_coreopts_rgsp[] = {
 	 * heaviest close-ups at 640x480 slow the game. 320x240 is still the
 	 * player's in Core Settings (the core says it needs a restart). */
 	{ "coreopt..reicast_internal_resolution", "640x480" },
+	/* Dreamcast only: flycast2021 waits for its drawing thread to finish the
+	 * last picture instead of dropping the new one. Measured, Virtua Tennis 2
+	 * at 640x480 (2026-12-11): 57% of pictures held two refreshes, an even
+	 * 30 a second, against 31% with it off, at about the same rate (35.4
+	 * pictures a second against 37.2). The cost: in heavy scenes the game
+	 * itself runs about 4 to 8% slow, the sound's rate control at its limit.
+	 * Chosen by the maintainer, who found it smoother by eye. Off again in
+	 * Core Settings. */
+	{ "coreopt.DC.reicast_synchronous_rendering", "enabled" },
 	{ "coreopt..mupen64plus-43screensize", "320x240" },
 	{ "coreopt.N64.mupen64plus-EnableFBEmulation", "False" },
 	{ "coreopt.N64.mupen64plus-pak1", "rumble" },
