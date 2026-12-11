@@ -510,7 +510,13 @@ static bool write_call_config(const char *path, const net_call_req *r,
 	cfg_protocols(f);
 	fprintf(f, "write-out = "); cfg_quote(f, "\n%{http_code}"); fputc('\n', f);
 	if (body_path) { fprintf(f, "output = "); cfg_quote(f, body_path); fputc('\n', f); }
-	fprintf(f, "max-time = %d\n", r->timeout_s);
+	if (r->stall_s > 0) {
+		fprintf(f, "connect-timeout = %d\n", r->stall_s);
+		fprintf(f, "speed-limit = 1\n");
+		fprintf(f, "speed-time = %d\n", r->stall_s);
+	} else {
+		fprintf(f, "max-time = %d\n", r->timeout_s);
+	}
 	if (g_ca[0]) { fprintf(f, "cacert = "); cfg_quote(f, g_ca); fputc('\n', f); }
 	fprintf(f, "user-agent = "); cfg_quote(f, NET_UA); fputc('\n', f);
 	cfg_header(f, r->header);
@@ -529,6 +535,15 @@ static bool write_call_config(const char *path, const net_call_req *r,
 			return false;
 		}
 		fprintf(f, "form = "); cfg_quote(f, form); fputc('\n', f);
+		if (r->file2) {
+			if (snprintf(form, sizeof form, "%s=@\"%s\";filename=\"%s\"", r->field2,
+			             r->file2, r->fname2 ? r->fname2 : "file") >= (int)sizeof form) {
+				fclose(f);
+				unlink(path);
+				return false;
+			}
+			fprintf(f, "form = "); cfg_quote(f, form); fputc('\n', f);
+		}
 	}
 	fprintf(f, "url = "); cfg_quote(f, r->url); fputc('\n', f);
 	fclose(f);
@@ -563,6 +578,9 @@ long net_call(const net_call_req *r, char *out, size_t outn, int *http)
 	if (r->method && !url_ok(r->method)) return -1;
 	if (r->file && (!r->field || !form_ok(r->field) || !form_ok(r->file) ||
 	                (r->fname && !form_ok(r->fname))))
+		return -1;
+	if (r->file2 && (!r->file || !r->field2 || !form_ok(r->field2) || !form_ok(r->file2) ||
+	                 (r->fname2 && !form_ok(r->fname2))))
 		return -1;
 	if (!r->to && (!out || outn == 0)) return -1;
 	if (r->to && snprintf(part, sizeof part, "%s.part", r->to) >= (int)sizeof part) return -1;

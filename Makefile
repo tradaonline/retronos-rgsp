@@ -2947,11 +2947,11 @@ build-native/dlq-check: tools/dlq-check.c src/dlq.c src/dlq.h src/net.c src/net.
 check-romm: build-native/romm-check
 	@./build-native/romm-check
 
-build-native/romm-check: tools/romm-check.c src/romm.c src/romm.h src/rommcat.c src/rommcat.h src/net.c src/net.h src/rajson.c src/db.c src/atomic.c src/urlenc.c FORCE
+build-native/romm-check: tools/romm-check.c src/romm.c src/romm.h src/rommcat.c src/rommcat.h src/rommstate_plan.c src/rommstate.h src/rommopt.c src/rommopt.h src/net.c src/net.h src/rajson.c src/db.c src/atomic.c src/urlenc.c FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -DZYPEROS_VERSION='"check"' \
 	      -DNET_TMP='"$(CURDIR)/build-native/romm-check-tmp"' \
-	      -o $@ tools/romm-check.c src/romm.c src/rommcat.c src/net.c src/rajson.c src/db.c src/atomic.c src/urlenc.c -lsqlite3 -lpthread
+	      -o $@ tools/romm-check.c src/romm.c src/rommcat.c src/rommstate_plan.c src/rommopt.c src/net.c src/rajson.c src/db.c src/atomic.c src/urlenc.c -lsqlite3 -lpthread
 
 # MENU > Downloads left with B and opened again (src/dl_screen.c), on the real
 # launcher with a stand-in run: what came is listed as it was, its pictures

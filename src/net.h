@@ -113,8 +113,17 @@ typedef struct {
 	const char *header;   /* one header: "Authorization: Bearer ..." */
 	const char *json;
 	const char *file, *field, *fname;
+	/* A second file in the same form, when set: a state's picture beside
+	 * the state (src/rommstate.c) */
+	const char *file2, *field2, *fname2;
 	const char *to;
 	int timeout_s;
+	/* When above 0, in place of timeout_s: the request ends when no byte
+	 * has moved for this long (and the connection is given as long), not
+	 * at a fixed time, so a large file over a slow Wi-Fi goes whole and a
+	 * dead one still ends. For a body whose size is not this file's to
+	 * choose: a save state, a few kilobytes to tens of megabytes. */
+	int stall_s;
 	/* Out, when set: curl's exit, which says why nothing answered (6 the
 	 * name, 7 the connection, 28 the time, 35/60 and the rest TLS) */
 	int *curl_exit;

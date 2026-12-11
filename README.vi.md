@@ -30,9 +30,10 @@ Trên các firmware handheld khác, RomM là một app riêng, phải mở ra d�
 - **Duyệt và tìm cả thư viện.** Game được xếp theo hệ máy, kèm số game đã có trên thẻ. Tìm kiếm chạy trên mọi hệ máy và cập nhật ngay khi gõ. Danh mục được lưu trên thẻ, nên khi không vào được server vẫn mở được thư viện.
 - **Game tải về đúng thư mục.** Mỗi game vào đúng thư mục kệ của hệ máy, không phải chép lại. Hàng đợi tải từng game một trong **MENU > Downloads**. Game tải dở sẽ tải tiếp khi có Wi-Fi lại.
 - **Save tự đồng bộ.** Trước khi vào game, máy lấy save mới hơn trên RomM, chờ tối đa 3 giây. Chơi xong thì gửi save lên. Nếu save thay đổi ở cả hai nơi, bạn chọn giữ bản nào, bản còn lại được giữ làm bản sao lưu. Mỗi game giữ 5 bản save gần nhất trên thẻ.
+- **Điểm chơi tiếp giữa các máy.** Save state tự động của mỗi game RomM được gửi lên sau khi chơi và tải về máy Retronos kia trước khi game chạy, nên chơi tiếp đúng chỗ đã dừng. Thiết kế nhẹ: không chạy gì trong lúc chơi hay theo hẹn giờ, mỗi lần một tệp và chỉ sau save, mất Wi-Fi thì xếp hàng rồi gửi khi có mạng. Nếu cả hai máy cùng chơi, state mới hơn được giữ, bản bị thay được cất trong `.romm-backup`. State chỉ đi giữa các máy Retronos, vì trình chơi trên web của RomM dùng bản core khác.
 - **Báo lỗi rõ ràng, game không phải chờ.** Khi có lỗi, máy nói rõ hỏng ở bước nào: Wi-Fi, DNS, hết thời gian chờ, TLS, server hay máy đã bị gỡ ghép. Game trên thẻ luôn chạy được, dù RomM có trả lời hay không.
 
-Mở từ **MENU > Downloads > RomM Library** và **Save Sync**. Cần server RomM 5 có ghép thiết bị, trong mạng nhà hoặc trên Internet. Save state chưa được đồng bộ. Phần này sẽ có sau, bắt đầu với đồng bộ giữa các máy Retronos.
+Mở từ **MENU > Downloads > RomM Library** và **Save Sync**. Cần server RomM 5 có ghép thiết bị, trong mạng nhà hoặc trên Internet.
 
 ## Tình trạng trên RG SP
 

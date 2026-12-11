@@ -18,7 +18,13 @@
 #ifndef ROMMCAT_PAGE
 #define ROMMCAT_PAGE 250
 #endif
-#define HEAD "#rommcat 2"
+#define HEAD "#rommcat 3"
+/* The one before RetroAchievements came in, read as it is (no game has an
+ * ra_id, the account no name) so a library kept without a network stays */
+#define HEAD_2 "#rommcat 2"
+/* Games with RetroAchievements progress kept: RetroAchievements has fewer
+ * than 10 000 games with achievements in all */
+#define ROMMCAT_RA_MAX 4096
 
 /* The device's own folder (src/platform.h, which brings SDL with it: this
  * file is pure but for its thread, and tools/romm-check.c builds it bare) */
@@ -32,6 +38,10 @@ static char         *g_text;
 static time_t        g_when;
 static unsigned      g_gen;
 static char          g_user[64], g_version[32];
+static long          g_user_id;
+static char          g_ra_user[64];
+static romm_ra_game *g_ra;
+static int           g_nra;
 
 /* ---- the file -------------------------------------------------------------- */
 
@@ -85,7 +95,19 @@ void rommcat_write_rom(FILE *f, const romm_rom *r)
 	put(f, r->name);
 	fputc('\t', f);
 	put(f, r->file);
+	fprintf(f, "\t%ld\n", r->ra_id > 0 ? r->ra_id : 0);
+}
+
+void rommcat_write_account(FILE *f, long user_id, const char *ra_user)
+{
+	fprintf(f, "U\t%ld\t", user_id);
+	put(f, ra_user);
 	fputc('\n', f);
+}
+
+void rommcat_write_ra(FILE *f, const romm_ra_game *g)
+{
+	fprintf(f, "A\t%ld\t%d\t%d\t%d\n", g->ra_id, g->got, g->got_hc, g->max);
 }
 
 static void forget_mem(void)
@@ -93,11 +115,14 @@ static void forget_mem(void)
 	g_gen++;
 	free(g_rom);
 	free(g_text);
+	free(g_ra);
 	g_rom = NULL;
 	g_text = NULL;
-	g_nrom = g_nplat = 0;
+	g_ra = NULL;
+	g_nrom = g_nplat = g_nra = 0;
 	g_when = 0;
-	g_user[0] = g_version[0] = '\0';
+	g_user_id = 0;
+	g_user[0] = g_version[0] = g_ra_user[0] = '\0';
 }
 
 /* The line's fields, its tabs made ends: up to `max`, how many */
@@ -113,14 +138,18 @@ static int fields(char *line, char **f, int max)
 
 bool rommcat_parse(char *text, size_t len, const char *server)
 {
-	char *p = text, *end = text + len, *nl, *f[11];
-	int lines = 0, nr = 0, np = 0;
+	char *p = text, *end = text + len, *nl, *f[12];
+	int lines = 0, nr = 0, np = 0, na = 0;
 	rommcat_rom *roms;
+	romm_ra_game *ra;
 	long long when;
 
 	if (!text) return false;
 	/* The header first: this server's, or nothing */
-	if (len < sizeof HEAD || strncmp(text, HEAD "\t", sizeof HEAD)) { free(text); return false; }
+	if (len < sizeof HEAD || (strncmp(text, HEAD "\t", sizeof HEAD) && strncmp(text, HEAD_2 "\t", sizeof HEAD_2))) {
+		free(text);
+		return false;
+	}
 	for (nl = text; nl < end; nl++) lines += *nl == '\n';
 	if (!(nl = memchr(p, '\n', len))) { free(text); return false; }
 	*nl = '\0';
@@ -128,6 +157,7 @@ bool rommcat_parse(char *text, size_t len, const char *server)
 	when = strtoll(f[1], NULL, 10);
 	p = nl + 1;
 	if (!(roms = calloc((size_t)(lines > 0 ? lines : 1), sizeof *roms))) { free(text); return false; }
+	if (!(ra = calloc(ROMMCAT_RA_MAX, sizeof *ra))) { free(roms); free(text); return false; }
 
 	forget_mem();
 	snprintf(g_user, sizeof g_user, "%s", f[3]);
@@ -137,7 +167,7 @@ bool rommcat_parse(char *text, size_t len, const char *server)
 
 		if (!(nl = memchr(p, '\n', (size_t)(end - p)))) nl = end;
 		*nl = '\0';
-		n = fields(p, f, 10);
+		n = fields(p, f, 11);
 		if (p[0] == 'P' && n == 6 && np < ROMMCAT_PLATFORMS) {
 			romm_platform *pl = &g_plat[np];
 
@@ -149,7 +179,7 @@ bool rommcat_parse(char *text, size_t len, const char *server)
 			pl->roms = (int)strtol(f[5], NULL, 10);
 			pl->tag = romm_tag_for(pl->slug, pl->fs_slug);
 			np++;
-		} else if (p[0] == 'R' && n == 10 && f[9][0]) {
+		} else if (p[0] == 'R' && (n == 10 || n == 11) && f[9][0]) {
 			rommcat_rom *r = &roms[nr++];
 
 			r->id = strtol(f[1], NULL, 10);
@@ -161,6 +191,17 @@ bool rommcat_parse(char *text, size_t len, const char *server)
 			r->cover = f[7];
 			r->name = f[8];
 			r->file = f[9];
+			r->ra_id = n == 11 ? strtol(f[10], NULL, 10) : 0;
+		} else if (p[0] == 'U' && n == 3) {
+			g_user_id = strtol(f[1], NULL, 10);
+			snprintf(g_ra_user, sizeof g_ra_user, "%s", f[2]);
+		} else if (p[0] == 'A' && n == 5 && na < ROMMCAT_RA_MAX) {
+			romm_ra_game *g = &ra[na++];
+
+			g->ra_id = strtol(f[1], NULL, 10);
+			g->got = (int)strtol(f[2], NULL, 10);
+			g->got_hc = (int)strtol(f[3], NULL, 10);
+			g->max = (int)strtol(f[4], NULL, 10);
 		}
 		p = nl + 1;
 	}
@@ -168,6 +209,8 @@ bool rommcat_parse(char *text, size_t len, const char *server)
 	g_text = text;
 	g_rom = roms;
 	g_nrom = nr;
+	g_ra = ra;
+	g_nra = na;
 	g_nplat = np;
 	g_when = (time_t)when;
 	return true;
@@ -207,6 +250,22 @@ time_t rommcat_when(void) { return g_when; }
 const char *rommcat_user(void) { return g_user; }
 const char *rommcat_version(void) { return g_version; }
 unsigned rommcat_gen(void) { return g_gen; }
+long rommcat_user_id(void) { return g_user_id; }
+const char *rommcat_ra_user(void) { return g_ra_user; }
+
+bool rommcat_ra_of(long ra_id, int *got, int *max)
+{
+	int i;
+
+	if (ra_id <= 0) return false;
+	for (i = 0; i < g_nra; i++)
+		if (g_ra[i].ra_id == ra_id) {
+			if (got) *got = g_ra[i].got;
+			if (max) *max = g_ra[i].max;
+			return true;
+		}
+	return false;
+}
 
 const romm_platform *rommcat_platforms(int *n)
 {
@@ -263,8 +322,12 @@ static char *fetch(const char *url, const char *to, size_t *len)
 static void *refresh_main(void *arg)
 {
 	char dir[512], url[ROMM_URL_MAX + 512], page[600], tmp[600], user[64] = "", version[32] = "";
+	char ra_user[64] = "";
 	romm_platform *plats = NULL;
 	romm_rom *roms = NULL;
+	romm_ra_game *ra = NULL;
+	long user_id = 0;
+	int nra = 0;
 	FILE *out = NULL;
 	char *text;
 	size_t len;
@@ -287,7 +350,12 @@ static void *refresh_main(void *arg)
 	snprintf(url, sizeof url, "%s/api/users/me", g_base);
 	if (!(text = fetch(url, page, &len))) goto done;
 	romm_read_user(text, len, user, sizeof user);
+	/* RetroAchievements as RomM keeps it for the account: in the same
+	 * answer, so no request more */
+	if ((ra = calloc(ROMMCAT_RA_MAX, sizeof *ra)))
+		nra = romm_read_ra(text, len, &user_id, ra_user, sizeof ra_user, ra, ROMMCAT_RA_MAX);
 	free(text);
+	if (!ra) goto done;
 
 	snprintf(url, sizeof url, "%s/api/platforms", g_base);
 	if (!(plats = calloc(ROMMCAT_PLATFORMS, sizeof *plats)) ||
@@ -299,6 +367,8 @@ static void *refresh_main(void *arg)
 
 	if (!(out = fopen(tmp, "w"))) goto done;
 	rommcat_write_head(out, time(NULL), g_base, user, version);
+	rommcat_write_account(out, user_id, ra_user);
+	for (i = 0; i < nra; i++) rommcat_write_ra(out, &ra[i]);
 	for (i = 0; i < np; i++) rommcat_write_platform(out, &plats[i]);
 	while (offset < total) {
 		int n;
@@ -321,6 +391,7 @@ done:
 	if (out && fclose(out) != 0) ok = false;
 	free(plats);
 	free(roms);
+	free(ra);
 	memset(g_hdr, 0, sizeof g_hdr);
 	if (ok) {
 		char path[600];

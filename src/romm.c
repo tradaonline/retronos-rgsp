@@ -259,6 +259,7 @@ int romm_read_roms(const char *json, size_t len, romm_rom *out, int max, long *t
 		r->bytes = ll_of(e, "fs_size_bytes");
 		r->multi = js_member(e, "has_multiple_files", &v) && js_is_true(v);
 		str_of(e, "path_cover_small", r->cover, sizeof r->cover);
+		r->ra_id = (long)ll_of(e, "ra_id");
 		/* Its first region, as the file's tags say it ("USA", "Europe") */
 		{
 			jsv regions, rit = { 0 }, first;
@@ -297,6 +298,42 @@ bool romm_read_user(const char *json, size_t len, char *out, size_t n)
 {
 	str_of(js_root(json, len), "username", out, n);
 	return out[0] != '\0';
+}
+
+int romm_read_ra(const char *json, size_t len, long *user_id, char *ra_user, size_t n,
+                 romm_ra_game *out, int max)
+{
+	jsv root = js_root(json, len), prog, res, it = { 0 }, e;
+	int k = 0;
+
+	if (user_id) *user_id = (long)ll_of(root, "id");
+	if (ra_user && n) str_of(root, "ra_username", ra_user, n);
+	if (!out || max <= 0) return 0;
+	/* ra_progression is null for an account with no name linked */
+	if (!js_member(root, "ra_progression", &prog) || !js_member(prog, "results", &res)) return 0;
+	while (k < max && js_next(res, &it, &e)) {
+		romm_ra_game *g = &out[k];
+
+		g->ra_id = (long)ll_of(e, "rom_ra_id");
+		g->max = (int)ll_of(e, "max_possible");
+		g->got = (int)ll_of(e, "num_awarded");
+		g->got_hc = (int)ll_of(e, "num_awarded_hardcore");
+		/* A game with none to earn, or none RomM can tie to a game */
+		if (g->ra_id <= 0 || g->max <= 0) continue;
+		if (g->got < 0) g->got = 0;
+		if (g->got > g->max) g->got = g->max;
+		k++;
+	}
+	return k;
+}
+
+bool romm_ra_refresh_url(const char *base, long user_id, char *out, size_t n)
+{
+	int w;
+
+	if (!base || !base[0] || user_id <= 0) return false;
+	w = snprintf(out, n, "%s/api/users/%ld/ra/refresh", base, user_id);
+	return w > 0 && (size_t)w < n;
 }
 
 bool romm_cover_url(const char *base, const char *path, char *out, size_t n)
@@ -526,7 +563,7 @@ static void *pair_main(void *arg)
 	         "\"client\":\"" ROMM_CLIENT "\",\"platform\":\"linux-arm64\","
 	         "\"client_version\":\"" ZYPEROS_VERSION "\",\"requested_scopes\":[%s]}",
 	         g_pair_ident,
-	         "\"me.read\",\"platforms.read\",\"roms.read\",\"firmware.read\","
+	         "\"me.read\",\"me.write\",\"platforms.read\",\"roms.read\",\"firmware.read\","
 	         "\"assets.read\",\"assets.write\",\"devices.read\",\"devices.write\"");
 	{
 		net_call_req r = { .method = "POST", .url = url, .json = req,

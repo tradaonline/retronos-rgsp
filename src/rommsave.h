@@ -10,9 +10,9 @@
  *
  * Only for a game that came from RomM (src/rommdl.h keeps its id), and only
  * its battery save: Saves/<game>.srm, the cartridge's RAM as the core gave
- * it, which is the file RomM's player (EmulatorJS) reads too. Save states
- * are not sent: a state is one core's at one version (see the RomM thread's
- * notes in docs/), so that is for later, between handhelds alone.
+ * it, which is the file RomM's player (EmulatorJS) reads too. A game's
+ * save state, its resume point, is src/rommstate.h's: between Retronos
+ * handhelds alone, after this save and never at the same time.
  *
  * RomM decides, not the handheld. Each sync sends the save as it is - its
  * MD5, its time, its size - to /api/sync/negotiate in the slot "autosave",

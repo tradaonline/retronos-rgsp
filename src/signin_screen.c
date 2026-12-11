@@ -7,6 +7,8 @@
 #include "net.h"
 #include "panel.h"
 #include "rafetch.h"
+#include "romm.h"
+#include "rommcat.h"
 #include "sgdb.h"
 #include "ss.h"
 #include "levels.h"
@@ -51,6 +53,13 @@ menu_result ra_signin_screen(app *a)
 	bool ok;
 
 	snprintf(user, sizeof user, "%s", ra_user());
+	/* None yet: the name the RomM account has linked, as the catalog on
+	 * the card last had it (src/rommcat.h), so only the password is typed */
+	if (!user[0]) {
+		romm_load();
+		if (romm_paired() && (rommcat_when() || rommcat_load()))
+			snprintf(user, sizeof user, "%s", rommcat_ra_user());
+	}
 
 	if (!net_online()) {
 		row = (menu_row){ MSG_NEEDS_WIFI, NULL, false };

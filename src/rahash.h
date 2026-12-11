@@ -58,5 +58,9 @@ ra_hash_kind ra_hash_support(const char *tag, const char *path, const char *exts
  * One implementation, two callers - a second MD5 in this repository would be
  * a second thing to get subtly wrong. */
 void ra_md5_hex(const void *data, size_t len, char *out);
+/* A whole file's MD5, read 64 KB at a time (a save state is up to tens of
+ * megabytes, and is not held whole for this): false when it cannot be read
+ * or is empty */
+bool ra_md5_file(const char *path, char *out);
 
 #endif

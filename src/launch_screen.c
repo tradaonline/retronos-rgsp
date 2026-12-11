@@ -1066,7 +1066,8 @@ static void launch_on(app *a)
 
 	/* A game from RomM: its save as the server has it, when that is newer
 	 * (src/romm_screen.h); nothing for any other game */
-	romm_before_game(a, s, romfile, save);
+	state_path(a, o, &v->list.items[v->cursor], st, sizeof st);
+	romm_before_game(a, s, romfile, save, st);
 
 	/* A DS game: two screens in one frame, a DraStic save (ROGUE OS's) to
 	 * take over the first time, and frames left undrawn when they run late -
@@ -1573,7 +1574,7 @@ static void launch_on(app *a)
 			 * than for a game to start. */
 			stats_end(NULL, plat_now_ms());
 			/* Its save to RomM, behind the shelf, when it changed */
-			romm_after_game(s, romfile, save);
+			romm_after_game(s, romfile, save, st);
 
 			/* Whatever was earned is sent now, behind the shelf rather than in
 			 * front of it - see ra_flush_start. It used to be sent right here,
@@ -1748,7 +1749,7 @@ static void launch_on(app *a)
 		fprintf(stderr, "diatom exited %d\n", plat_run(argv, NULL, P_ROOT));
 		plat_run_on_tick(NULL);
 		stats_end(NULL, (unsigned)stats_mono_ms());
-		romm_after_game(s, romfile, save);
+		romm_after_game(s, romfile, save, st);
 		g_ctl_game.on = false;
 		screen_shader_apply();
 

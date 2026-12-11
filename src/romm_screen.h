@@ -32,9 +32,14 @@ void romm_tick(void);
 
 /* Before a game of shelf `s` starts: its save fetched from RomM when the
  * server's is newer, behind a panel, and the player asked when both
- * changed. Nothing for a game that did not come from RomM. */
-void romm_before_game(app *a, const system_cfg *s, const char *file, const char *saves_dir);
-/* After it ended: its save sent behind the shelf when it changed */
-void romm_after_game(const system_cfg *s, const char *file, const char *saves_dir);
+ * changed; then its resume point, the auto state at `state_path`, fetched
+ * when RomM's is the newer (src/rommstate.h). Nothing for a game that did
+ * not come from RomM. */
+void romm_before_game(app *a, const system_cfg *s, const char *file, const char *saves_dir,
+                      const char *state_path);
+/* After it ended: its save sent behind the shelf when it changed, and its
+ * state marked to go from the shelf after it */
+void romm_after_game(const system_cfg *s, const char *file, const char *saves_dir,
+                     const char *state_path);
 
 #endif

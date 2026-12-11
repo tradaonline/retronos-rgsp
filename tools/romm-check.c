@@ -5,6 +5,8 @@
  * platform's games go on, and the API's addresses. No request is made. */
 #include "../src/romm.h"
 #include "../src/rommcat.h"
+#include "../src/rommstate.h"
+#include "../src/rommopt.h"
 
 #include <stdlib.h>
 
@@ -245,6 +247,57 @@ static void catalog(void)
 	check(!rommcat_parse(strdup("not a catalog\n"), 14, "https://r.example"), "catalog: not one is refused");
 }
 
+/* RetroAchievements as RomM keeps it: read from users/me, kept in the
+ * catalog, found by a game's ra_id; and a catalog from before it */
+static void retroachievements(void)
+{
+	static const char me[] = "{\"id\":7,\"username\":\"jack\",\"ra_username\":\"JackRA\","
+		"\"ra_progression\":{\"total\":3,\"results\":["
+		"{\"rom_ra_id\":228,\"max_possible\":40,\"num_awarded\":12,\"num_awarded_hardcore\":5,\"earned_achievements\":[]},"
+		"{\"rom_ra_id\":null,\"max_possible\":10,\"num_awarded\":1},"
+		"{\"rom_ra_id\":11,\"max_possible\":0,\"num_awarded\":0}]}}";
+	static const char none[] = "{\"id\":2,\"username\":\"amy\",\"ra_username\":null,\"ra_progression\":null}";
+	static const char old[] = "#rommcat 2\t1765400000\thttps://r.example\tjack\t5.5.2\n"
+		"R\t101\t3\t10\t0\t2002\tUSA\t\tAdvance Wars\tAW.gba\n";
+	romm_ra_game g[4];
+	romm_rom r = { .id = 101, .platform = 3, .name = "Advance Wars", .file = "AW.gba", .ra_id = 228 };
+	char name[64], url[256], *text = NULL;
+	size_t len = 0;
+	long id = 0;
+	int n, got = 0, max = 0;
+	const rommcat_rom *roms;
+	FILE *f;
+
+	n = romm_read_ra(me, sizeof me - 1, &id, name, sizeof name, g, 4);
+	check(id == 7 && !strcmp(name, "JackRA"), "ra: the account's id and its RetroAchievements name");
+	check(n == 1 && g[0].ra_id == 228 && g[0].got == 12 && g[0].got_hc == 5 && g[0].max == 40,
+	      "ra: a game's progress; one with no game or none to earn left out");
+	n = romm_read_ra(none, sizeof none - 1, &id, name, sizeof name, g, 4);
+	check(n == 0 && id == 2 && !name[0], "ra: no name linked");
+	check(romm_ra_refresh_url("https://r.example", 7, url, sizeof url) &&
+	      !strcmp(url, "https://r.example/api/users/7/ra/refresh"), "ra: the refresh's address");
+	check(!romm_ra_refresh_url("https://r.example", 0, url, sizeof url), "ra: no refresh for no account");
+
+	f = open_memstream(&text, &len);
+	rommcat_write_head(f, 1765400000, "https://r.example", "jack", "5.5.2");
+	rommcat_write_account(f, 7, "JackRA");
+	romm_read_ra(me, sizeof me - 1, &id, name, sizeof name, g, 4);
+	rommcat_write_ra(f, &g[0]);
+	rommcat_write_rom(f, &r);
+	fclose(f);
+	check(rommcat_parse(text, len, "https://r.example"), "ra: the catalog read back");
+	roms = rommcat_roms(&n);
+	check(n == 1 && roms[0].ra_id == 228, "ra: a game's ra_id kept");
+	check(rommcat_user_id() == 7 && !strcmp(rommcat_ra_user(), "JackRA"), "ra: the account kept");
+	check(rommcat_ra_of(228, &got, &max) && got == 12 && max == 40, "ra: a game's progress found");
+	check(!rommcat_ra_of(11, &got, &max) && !rommcat_ra_of(0, &got, &max), "ra: none for another or none");
+
+	check(rommcat_parse(strdup(old), sizeof old - 1, "https://r.example"), "ra: a catalog from before is read");
+	roms = rommcat_roms(&n);
+	check(n == 1 && roms[0].ra_id == 0 && !rommcat_ra_user()[0] && !rommcat_user_id(),
+	      "ra: from before, no ra_id and no account");
+}
+
 static void server_facts(void)
 {
 	static const char hb[] = "{\"SYSTEM\":{\"VERSION\":\"5.5.2\",\"GIT_BRANCH\":null}}";
@@ -262,6 +315,99 @@ static void server_facts(void)
 	      !romm_cover_url("https://r.example", "/../etc", url, sizeof url), "cover: none, or a way out");
 }
 
+/* Save states (src/rommstate.h): the names, a GET /api/states reply as
+ * RomM 5.5.2 sends one, its times, the plan and a state's writer */
+static void states(void)
+{
+	static const char L[] =
+		"[{\"id\":7,\"rom_id\":12,\"user_id\":1,\"file_name\":\"Pokemon [2026-12-10 21-04-00-000].state\","
+		"\"emulator\":\"mgba\",\"core\":\"mgba\",\"content_hash\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\","
+		"\"updated_at\":\"2026-12-10T21:04:00Z\",\"file_size_bytes\":400000,\"screenshot\":null},"
+		"{\"id\":9,\"rom_id\":12,\"user_id\":1,\"file_name\":\"retronos-mgba.auto.state\","
+		"\"emulator\":\"retronos-mgba\",\"core\":\"retronos-mgba\","
+		"\"content_hash\":\"0123456789abcdef0123456789abcdef\",\"file_size_bytes\":98765,"
+		"\"updated_at\":\"2026-12-10T22:10:05.123456+00:00\",\"screenshot\":{\"id\":4,"
+		"\"download_path\":\"/api/screenshots/4/content?timestamp=x&name=retronos-mgba.auto.png\"}},"
+		"{\"id\":11,\"file_name\":\"retronos-gambatte.auto.state\",\"content_hash\":null,"
+		"\"updated_at\":\"2026-12-10T22:10:05\",\"screenshot\":{\"download_path\":\"https://evil.example/x\"}}]";
+	char emu[80], file[96], n[64], v[32];
+	rommstate_row row;
+	unsigned char h[120];
+
+	check(rommstate_names("mgba", emu, sizeof emu, file, sizeof file) &&
+	      !strcmp(emu, "retronos-mgba") && !strcmp(file, "retronos-mgba.auto.state"), "state names");
+	check(rommstate_names("parallel_n64", emu, sizeof emu, file, sizeof file), "a core with an underscore");
+	check(!rommstate_names("Mupen/64", emu, sizeof emu, file, sizeof file), "a core RomM would rename");
+	check(!rommstate_names("", emu, sizeof emu, file, sizeof file), "no core");
+
+	check(rommstate_read_row(L, sizeof L - 1, "retronos-mgba.auto.state", &row) && row.id == 9 &&
+	      !strcmp(row.md5, "0123456789abcdef0123456789abcdef") && row.bytes == 98765 &&
+	      row.updated == rommstate_time("2026-12-10T22:10:05Z") &&
+	      !strncmp(row.shot, "/api/screenshots/4/content", 26), "this handheld's row read");
+	check(!rommstate_read_row(L, sizeof L - 1, "retronos-snes9x.auto.state", &row) && row.id == 0,
+	      "no row for another core");
+	check(rommstate_read_row(L, sizeof L - 1, "retronos-gambatte.auto.state", &row) && !row.md5[0] &&
+	      !row.shot[0], "a picture on another host is not fetched");
+	check(!rommstate_read_row("{\"detail\":\"x\"}", 14, "retronos-mgba.auto.state", &row), "not a list");
+
+	check(rommstate_time("1970-01-01T00:00:00Z") == 0, "the epoch");
+	check(rommstate_time("2026-12-10T22:10:05Z") == 1796940605, "a Z time");
+	check(rommstate_time("2026-12-11T05:10:05+07:00") == 1796940605, "an offset time");
+	check(rommstate_time("2026-12-10T22:10:05.5") == 1796940605, "a naive time is UTC");
+	check(rommstate_time("yesterday") == 0 && rommstate_time(NULL) == 0, "not a time");
+
+	/* The plan: a b c are MD5s */
+	check(rommstate_plan("", 0, "", 0, "") == ROMMSTATE_OP_NOTHING, "nothing either side");
+	check(rommstate_plan("a", 5, "", 0, "") == ROMMSTATE_OP_SEND, "only here");
+	check(rommstate_plan("", 0, "a", 5, "a") == ROMMSTATE_OP_FETCH, "only there");
+	check(rommstate_plan("a", 5, "a", 9, "") == ROMMSTATE_OP_NOTHING, "the same");
+	check(rommstate_plan("b", 5, "a", 9, "a") == ROMMSTATE_OP_SEND, "changed here");
+	check(rommstate_plan("a", 9, "b", 5, "a") == ROMMSTATE_OP_FETCH, "changed there, older or not");
+	check(rommstate_plan("b", 5, "c", 9, "a") == ROMMSTATE_OP_FETCH, "both: there newer");
+	check(rommstate_plan("b", 9, "c", 5, "a") == ROMMSTATE_OP_SEND, "both: here newer");
+	check(rommstate_plan("b", 7, "c", 7, "") == ROMMSTATE_OP_SEND, "never matched, a tie: here");
+
+	memset(h, 0, sizeof h);
+	memcpy(h, "DIATOMST", 8);
+	h[8] = 2;
+	memcpy(h + 16, "mGBA", 4);
+	memcpy(h + 80, "0.11-219-e31759b", 16);
+	check(rommstate_writer(h, sizeof h, n, sizeof n, v, sizeof v) && !strcmp(n, "mGBA") &&
+	      !strcmp(v, "0.11-219-e31759b"), "a version 2 state's writer");
+	h[8] = 1;
+	check(rommstate_writer(h, 112, n, sizeof n, v, sizeof v), "a version 1 state's writer");
+	h[8] = 3;
+	check(!rommstate_writer(h, sizeof h, n, sizeof n, v, sizeof v), "a version 3 is not known");
+	h[8] = 2;
+	check(!rommstate_writer(h, 100, n, sizeof n, v, sizeof v), "too short");
+	memcpy(h, "#!RZIPv", 7);
+	check(!rommstate_writer(h, sizeof h, n, sizeof n, v, sizeof v), "not a Diatom state");
+
+	check(rommstate_shelf_ok("GBA", "mgba") && rommstate_shelf_ok("PSP", "ppsspp") &&
+	      !rommstate_shelf_ok("PICO8", "fake08") && !rommstate_shelf_ok("GBA", "run:x") &&
+	      !rommstate_shelf_ok("PORTS", "port"), "which shelves resume through Diatom");
+}
+
+/* main.c's, for src/rommopt.c: never a phone here */
+bool net_via_phone(void) { return false; }
+
+/* Save Sync's choices as the database gives them back: one kept is itself,
+ * none or one out of range is the default (src/rommopt.h) */
+static void options(void)
+{
+	check(rommopt_read(ROMMOPT_BEFORE, -1) == 0, "before: Get the Newest by default");
+	check(rommopt_read(ROMMOPT_BEFORE, 1) == 1, "before: Don't Ask RomM kept");
+	check(rommopt_read(ROMMOPT_AFTER, 2) == 0, "after: out of range is Send It");
+	check(rommopt_read(ROMMOPT_BOTH, -1) == ROMMOPT_BOTH_ASK, "both: Ask Me by default");
+	check(rommopt_read(ROMMOPT_BOTH, ROMMOPT_BOTH_ROMM) == ROMMOPT_BOTH_ROMM, "both: Use RomM's kept");
+	check(rommopt_read(ROMMOPT_BACKUPS, -1) == 2, "backups: Keep 5 by default");
+	check(rommopt_read(ROMMOPT_BACKUPS, 3) == 3, "backups: Keep 10 kept");
+	check(rommopt_read(ROMMOPT_BACKUPS, 4) == 2, "backups: out of range is Keep 5");
+	check(rommopt_read(ROMMOPT_STATES, -1) == 0, "states: on by default");
+	check(rommopt_read(ROMMOPT_PHONE, -1) == ROMMOPT_PHONE_SAVES, "phone: Saves Only by default");
+	check(rommopt_choices(ROMMOPT_PHONE) == 3 && rommopt_choices(ROMMOPT_BACKUPS) == 4, "choices");
+}
+
 int main(void)
 {
 	addresses();
@@ -274,6 +420,9 @@ int main(void)
 	errors();
 	catalog();
 	server_facts();
-	if (!fails) printf("romm-check: addresses, platforms, games, files, shelves, pairing, URLs, failures and the catalog\n");
+	states();
+	options();
+	retroachievements();
+	if (!fails) printf("romm-check: addresses, platforms, games, files, shelves, pairing, URLs, failures, the catalog, save states, Save Sync's choices and RetroAchievements\n");
 	return fails ? 1 : 0;
 }

@@ -29,7 +29,10 @@
 #include "romm.h"
 #include "rommcat.h"
 #include "rommdl.h"
+#include "rommopt.h"
+#include "rommra.h"
 #include "rommsave.h"
+#include "rommstate.h"
 #include "search.h"
 #include "shelfbuild.h"
 #include "uisound.h"
@@ -1410,6 +1413,18 @@ static void game_facts(const rommcat_rom *r, int cat, char *l1, size_t n1, char 
 	}
 }
 
+/* A game's RetroAchievements progress as RomM last had it for the account,
+ * "12/40 achievements"; false for a game with none kept */
+static bool ra_fact(const rommcat_rom *r, char *out, size_t n)
+{
+	int got, max;
+
+	out[0] = '\0';
+	if (!rommcat_ra_of(r->ra_id, &got, &max)) return false;
+	snprintf(out, n, TN(S_ROMM_ACHIEVEMENTS, max), got, max);
+	return true;
+}
+
 /* What a game's system needs to start it, in a line */
 static void bios_line(app *a, const rommcat_rom *r, char *out, size_t n)
 {
@@ -1534,21 +1549,29 @@ static void system_games_draw(app *a, games_ctx *g)
 	if (cur) {
 		int pct;
 
+		char ra[64];
+		bool has_ra;
+
 		game_facts(cur, cat, l1, sizeof l1, l2, sizeof l2, &g2);
+		has_ra = ra_fact(cur, ra, sizeof ra);
 		if (game_state(cur, cat, &pct) == GS_GET) {
 			size_text(cur->bytes, sz, sizeof sz);
 			snprintf(aword, sizeof aword, "%s \xc2\xb7 %s", T(S_RADL_KEY_DOWNLOAD), sz);
 		}
 		if (WIDE()) {
-			const char *f[2] = { l1, l2 };
-			ui_glyph m[2] = { UI_GLYPH_COUNT, g2 };
+			const char *f[3] = { l1 };
+			ui_glyph m[3] = { UI_GLYPH_COUNT };
+			int nf = 1;
 
-			cover_column(a, cur, W - 64 - bw, bw, bw >= 448 ? 336 : 288, 280, f, m, l2[0] ? 2 : 1, 24, aword);
+			if (has_ra) { f[nf] = ra; m[nf++] = UI_GLYPH_TROPHY; }
+			if (l2[0])  { f[nf] = l2; m[nf++] = g2; }
+			cover_column(a, cur, W - 64 - bw, bw, bw >= 448 ? 336 : 288, 280 + (nf > 2 ? (nf - 2) * 34 : 0), f, m, nf, 24, aword);
 		} else {
-			char both[330];
+			char both[400];
+			int w = snprintf(both, sizeof both, "%s", l1);
 
-			if (l2[0]) snprintf(both, sizeof both, "%s \xc2\xb7 %s", l1, l2);
-			else snprintf(both, sizeof both, "%s", l1);
+			if (has_ra && w < (int)sizeof both) w += snprintf(both + w, sizeof both - (size_t)w, " \xc2\xb7 %s", ra);
+			if (l2[0] && w < (int)sizeof both) snprintf(both + w, sizeof both - (size_t)w, " \xc2\xb7 %s", l2);
 			line_at(a, 664, UI_GLYPH_COUNT, both, COL(text_dim), COL(text_dim));
 		}
 	}
@@ -1612,22 +1635,30 @@ static void results_draw(app *a, games_ctx *g)
 	if (cur) {
 		int pct;
 
+		char ra[64];
+		bool has_ra;
+
 		game_facts(cur, cat, l1, sizeof l1, l2, sizeof l2, &g2);
 		bios_line(a, cur, bios, sizeof bios);
+		has_ra = ra_fact(cur, ra, sizeof ra);
 		if (game_state(cur, cat, &pct) == GS_GET) {
 			size_text(cur->bytes, sz, sizeof sz);
 			snprintf(aword, sizeof aword, "%s \xc2\xb7 %s", T(S_RADL_KEY_DOWNLOAD), sz);
 		}
 		if (SIDE()) {
-			const char *f[3] = { l1, bios, l2 };
-			ui_glyph m[3] = { UI_GLYPH_COUNT, UI_GLYPH_CHIP, g2 };
+			const char *f[4] = { l1, bios };
+			ui_glyph m[4] = { UI_GLYPH_COUNT, UI_GLYPH_CHIP };
+			int nf = 2;
 
-			cover_column(a, cur, W - 64 - bw, bw, 288, 320, f, m, l2[0] ? 3 : 2, 22, aword);
+			if (has_ra) { f[nf] = ra; m[nf++] = UI_GLYPH_TROPHY; }
+			if (l2[0])  { f[nf] = l2; m[nf++] = g2; }
+			cover_column(a, cur, W - 64 - bw, bw, 288, 320 + (nf > 3 ? (nf - 3) * 34 : 0), f, m, nf, 22, aword);
 		} else {
-			char both[400];
+			char both[460];
+			int w = snprintf(both, sizeof both, "%s", bios);
 
-			if (l2[0]) snprintf(both, sizeof both, "%s \xc2\xb7 %s", bios, l2);
-			else snprintf(both, sizeof both, "%s", bios);
+			if (has_ra && w < (int)sizeof both) w += snprintf(both + w, sizeof both - (size_t)w, " \xc2\xb7 %s", ra);
+			if (l2[0] && w < (int)sizeof both) snprintf(both + w, sizeof both - (size_t)w, " \xc2\xb7 %s", l2);
 			line_at(a, 664, UI_GLYPH_CHIP, both, COL(text_dim), COL(text_dim));
 		}
 	}
@@ -2094,21 +2125,56 @@ static void library_page(app *a)
 
 /* ---- Save Sync ------------------------------------------------------------------------ */
 
+/* Sync Now, then Save Sync's choices (src/rommopt.h), SYNC_SHOWN of them at
+ * a time below the rule, each changed with left and right */
+#define SYNC_SHOWN 4
+
+typedef struct {
+	int sel;   /* 0 Sync Now, 1 + a rommopt */
+	int top;   /* the first choice in the window */
+} sync_ctx;
+
+static const str_id g_opt_label[ROMMOPT_COUNT] = {
+	S_ROMM_BEFORE_GAME, S_ROMM_AFTER_GAME, S_ROMM_BOTH_CHANGED, S_ROMM_BACKUPS,
+	S_ROMM_RESUME_POINTS, S_ROMM_ON_PHONE,
+};
+
+/* An option's value as the row shows it */
+static void opt_value(rommopt o, char *out, size_t n)
+{
+	static const int keep[4] = { 1, 3, 5, 10 };
+	static const str_id before[2] = { S_ROMM_GET_NEWEST, S_ROMM_DONT_ASK };
+	static const str_id after[2] = { S_ROMM_SEND_IT, S_ROMM_DONT_SEND };
+	static const str_id both[3] = { S_ROMM_ASK_ME, S_ROMM_KEEP_HERE, S_ROMM_KEEP_SERVER };
+	static const str_id onoff[2] = { S_ROMM_ON, S_SCRAPER_OFF };
+	static const str_id phone[3] = { S_ROMM_SAVES_ONLY, S_ROMM_SAVES_AND_POINTS, S_ROMM_SYNC_NOTHING };
+	int v = rommopt_get(o);
+
+	switch (o) {
+	case ROMMOPT_BEFORE:  snprintf(out, n, "%s", T(before[v])); break;
+	case ROMMOPT_AFTER:   snprintf(out, n, "%s", T(after[v])); break;
+	case ROMMOPT_BOTH:    snprintf(out, n, "%s", T(both[v])); break;
+	case ROMMOPT_BACKUPS: snprintf(out, n, TN(S_ROMM_KEEP_N, keep[v]), keep[v]); break;
+	case ROMMOPT_STATES:  snprintf(out, n, "%s", T(onoff[v])); break;
+	case ROMMOPT_PHONE:   snprintf(out, n, "%s", T(phone[v])); break;
+	default:              out[0] = '\0'; break;
+	}
+}
+
 static void sync_draw(app *a, void *ctx, unsigned now)
 {
+	sync_ctx *c = ctx;
 	int W = ZYPEROS_SCREEN_W, colw = SIDE() ? 460 : 0, x0 = 32, x1 = SIDE() ? W - 64 - colw - 32 : W - 32, y = 264, i;
 	int waiting = rommsave_waiting(), vw;
 	time_t last = rommsave_last_sync();
 	char sub[128], when[32], v[64];
 	ds_page_frame pf;
-	const str_id label[4] = { S_ROMM_BEFORE_GAME, S_ROMM_AFTER_GAME, S_ROMM_BOTH_CHANGED, S_ROMM_BACKUPS };
-	const str_id value[4] = { S_ROMM_GET_NEWEST, S_ROMM_SEND_IT, S_ROMM_ASK_ME, S_ROMM_KEEP_5 };
-	const char *k[2] = { "A", "B" };
-	const char *w[2] = { T(S_ROMM_SYNC_NOW), T(S_DOWNLOADS_KEY_BACK) };
+	const char *k[3] = { "A", "< >", "B" };
+	const char *w[3] = { T(S_ROMM_SYNC_NOW), T(S_KEYHINT_CHANGE), T(S_DOWNLOADS_KEY_BACK) };
 
-	(void)ctx; (void)now;
+	(void)now;
 	if (last) when_text(last, when, sizeof when);
-	if (rommsave_pushing()) {
+	if (rommsave_pushing() || rommstate_busy()) {
 		pf = head(a, T(S_ROMM_SYNC_TITLE), T(S_ROMM_SYNCING), UI_GLYPH_SYNC, -1, COL(text_soft), COL(accent_ink));
 	} else if (waiting) {
 		snprintf(sub, sizeof sub, TN(S_ROMM_SYNC_WAITING, waiting), waiting);
@@ -2119,18 +2185,31 @@ static void sync_draw(app *a, void *ctx, unsigned now)
 	} else {
 		pf = head(a, T(S_ROMM_SYNC_TITLE), T(S_ROMM_SYNC_NONE_YET), UI_GLYPH_SYNC, -1, COL(text_soft), COL(text_soft));
 	}
-	/* Sync Now, and how many wait; then how a sync goes, which is fixed */
-	row_fill(a->r, x0, x1, y, 56);
+	/* Sync Now, and how many wait */
 	snprintf(v, sizeof v, TN(S_ROMM_SYNC_WAITING, waiting), waiting);
-	vw = tx(a->r, 30, false, v, x1 - 24, y + 28, 1, ui_fade(COL(on_accent), 0.75f));
-	tx_fit(a->r, 44, false, T(S_ROMM_SYNC_NOW), x0 + 24, y + 28, x1 - x0 - 72 - vw, COL(on_accent));
+	if (c->sel == 0) {
+		row_fill(a->r, x0, x1, y, 56);
+		vw = tx(a->r, 30, false, v, x1 - 24, y + 28, 1, ui_fade(COL(on_accent), 0.75f));
+		tx_fit(a->r, 44, false, T(S_ROMM_SYNC_NOW), x0 + 24, y + 28, x1 - x0 - 72 - vw, COL(on_accent));
+	} else {
+		vw = tx(a->r, 30, false, v, x1 - 24, y + 28, 1, COL(text_dim));
+		tx_fit(a->r, 44, false, T(S_ROMM_SYNC_NOW), x0 + 24, y + 28, x1 - x0 - 72 - vw, COL(text_soft));
+	}
 	y += 56;
 	hline(a->r, x0 + 24, y + 11, x1 - x0 - 48, COL(edge));
 	y += 24;
-	for (i = 0; i < 4; i++, y += 56) {
-		vw = tx(a->r, 30, false, T(value[i]), x1 - 24, y + 28, 1, COL(text_dim));
-		tx_fit(a->r, 44, false, T(label[i]), x0 + 24, y + 28, x1 - x0 - 72 - vw, COL(text_soft));
+	/* The choices in their window */
+	for (i = c->top; i < ROMMOPT_COUNT && i < c->top + SYNC_SHOWN; i++, y += 56) {
+		bool on = c->sel == 1 + i;
+
+		opt_value((rommopt)i, v, sizeof v);
+		if (on) row_fill(a->r, x0, x1, y, 56);
+		vw = tx(a->r, 30, false, v, x1 - 24, y + 28, 1, on ? ui_fade(COL(on_accent), 0.75f) : COL(text_dim));
+		tx_fit(a->r, 44, false, T(g_opt_label[i]), x0 + 24, y + 28, x1 - x0 - 72 - vw,
+		       on ? COL(on_accent) : COL(text_soft));
 	}
+	if (c->top + SYNC_SHOWN < ROMMOPT_COUNT) ds_more(a->r, (x0 + x1) / 2.0f, (float)(y + 4), false, COL(text_dim));
+	if (c->top > 0) ds_more(a->r, (x0 + x1) / 2.0f, 264 + 56 + 24 - DS_MORE_H - 4, true, COL(text_dim));
 	if (SIDE()) {
 		int px = W - 64 - colw, n, nr;
 		rommsave_event ev[4];
@@ -2139,7 +2218,7 @@ static void sync_draw(app *a, void *ctx, unsigned now)
 		ui_panel(a->r, &(SDL_Rect){ px, 256, colw, 352 }, DS_RADIUS_PANEL);
 		tx(a->r, 28, false, T(S_ROMM_LATEST), px + 32, 296, -1, COL(text_dim));
 		n = rommsave_latest(ev, 4);
-		/* The last four, newest first, and states, which come later */
+		/* The last four, newest first, and the states' last */
 		for (i = 0; i <= n; i++) {
 			int mid = 328 + i * 52 + 20, ww, j;
 			char name[ROMM_NAME_MAX], *dot;
@@ -2155,36 +2234,79 @@ static void sync_draw(app *a, void *ctx, unsigned now)
 				g = ev[i].warn ? UI_GLYPH_WARN : UI_GLYPH_CHECK;
 				gc = ev[i].warn ? COL(warning) : COL(accent_ink);
 			} else {
+				int sw = rommstate_waiting();
+				time_t sl = rommstate_last_sync();
+
 				snprintf(name, sizeof name, "%s", T(S_ROMM_STATES));
-				snprintf(when, sizeof when, "%s", T(S_ROMM_LATER));
+				if (rommstate_busy()) {
+					snprintf(when, sizeof when, "%s", T(S_ROMM_SYNCING));
+					g = UI_GLYPH_SYNC;
+					gc = COL(accent_ink);
+				} else if (rommopt_get(ROMMOPT_STATES) != 0) {
+					snprintf(when, sizeof when, "%s", T(S_SCRAPER_OFF));
+				} else if (sw) {
+					snprintf(when, sizeof when, TN(S_ROMM_STATES_WAITING, sw), sw);
+				} else if (sl) {
+					when_text(sl, when, sizeof when);
+					g = UI_GLYPH_CHECK;
+					gc = COL(accent_ink);
+				} else {
+					snprintf(when, sizeof when, "%s", T(S_ROMM_LATER));
+				}
 			}
 			ui_glyph_draw(a->r, g, px + 32 + 13, mid, 26, gc);
 			ww = tx(a->r, 24, false, when, px + colw - 32, mid, 1, COL(text_dim));
 			tx_fit(a->r, 28, false, name, px + 32 + 38, mid, colw - 64 - 38 - ww - 12, COL(text_soft));
 		}
 	}
-	line_at(a, pf.line_y, UI_GLYPH_COUNT, T(S_ROMM_STATES_LATER), COL(text_dim), COL(text_dim));
-	keys(a, &pf, k, w, 2);
+	if (rommopt_get(ROMMOPT_STATES) == 0)
+		line_at(a, pf.line_y, UI_GLYPH_COUNT, T(S_ROMM_STATES_LATER), COL(text_dim), COL(text_dim));
+	keys(a, &pf, k, w, 3);
 }
 
 static bool sync_keys(app *a, void *ctx)
 {
-	(void)ctx;
+	sync_ctx *c = ctx;
+	int top = c->top + 1;   /* list_keys' window over the whole list */
+
 	rommsave_push_poll();
+	rommstate_poll();
 	if (a->in.pressed[IN_BACK]) { uisound_play(DS_SOUND_BACK); return false; }
+	/* The cursor over Sync Now and the choices; the window over the
+	 * choices alone, Sync Now always in view above them */
+	list_keys(a, &c->sel, &top, 1 + ROMMOPT_COUNT, SYNC_SHOWN + 1);
+	if (c->sel == 0) c->top = 0;
+	else if (c->sel - 1 < c->top) c->top = c->sel - 1;
+	else if (c->sel - 1 >= c->top + SYNC_SHOWN) c->top = c->sel - SYNC_SHOWN;
+	if (c->sel > 0) {
+		int d = in_repeat(&a->in, IN_RIGHT) ? 1 : in_repeat(&a->in, IN_LEFT) ? -1 : 0;
+
+		if (d) {
+			rommopt_step((rommopt)(c->sel - 1), d);
+			uisound_play(DS_SOUND_MOVE);
+		}
+		return true;
+	}
 	if (!a->in.pressed[IN_ACCEPT]) return true;
 	if (!net_online()) { reach_page(a, ROMM_E_WIFI, 0, false); return true; }
-	if (!rommsave_push_waiting()) { uisound_play(DS_SOUND_DENY); return true; }
+	/* Saves first; a state only when no save is going (one at a time) */
+	if (!rommsave_push_waiting() &&
+	    (rommsave_pushing() || rommsave_waiting() || !rommstate_step())) {
+		uisound_play(DS_SOUND_DENY);
+		return true;
+	}
 	uisound_play(DS_SOUND_ACCEPT);
 	return true;
 }
 
 void romm_sync_page(app *a)
 {
+	sync_ctx c = { 0, 0 };
+
 	romm_load();
 	if (!romm_paired()) return;
 	if (!rommcat_when()) rommcat_load();
-	rp_run(a, sync_draw, sync_keys, NULL);
+	rp_run(a, sync_draw, sync_keys, &c);
 }
 
 void romm_library(app *a)
@@ -2231,7 +2353,7 @@ void romm_row_values(char *lib, size_t ln, char *sync, size_t sn)
 
 bool romm_sync_ok(void)
 {
-	return romm_paired() && !rommsave_waiting() && rommsave_last_sync() != 0;
+	return romm_paired() && !rommsave_waiting() && !rommstate_waiting() && rommsave_last_sync() != 0;
 }
 
 bool romm_hub_side(void)
@@ -2297,10 +2419,12 @@ void romm_hub_panel(app *a, int px, int top, int colw, int h)
  * once in a while, with the network back, what waited for it started */
 void romm_tick(void)
 {
-	static unsigned last, saves_at;
+	static unsigned last, saves_at, states_at, ra_at;
 	unsigned now = SDL_GetTicks();
 
 	rommsave_push_poll();
+	rommra_poll();
+	if (rommstate_poll() == ROMMSTATE_OFFLINE) states_at = now ? now : 1;
 	if (now - last < 2000) return;
 	last = now;
 	if (!romm_paired() || !net_online()) return;
@@ -2312,6 +2436,17 @@ void romm_tick(void)
 		saves_at = now ? now : 1;
 		rommsave_push_waiting();
 	}
+	/* Resume points (src/rommstate.h): one at a time, and only when nothing
+	 * else is: no save going or waiting, no game downloading. One that
+	 * found RomM out of reach is tried again a minute later at the soonest. */
+	if (!rommsave_pushing() && !rommsave_waiting() && !rommstate_busy() &&
+	    !dlq_running(DLQ_ROMM) && (!states_at || now - states_at >= 60000) && rommstate_waiting())
+		rommstate_step();
+	/* RomM told to bring RetroAchievements again (src/rommra.h): last, and
+	 * only with nothing else of RomM's going; once a minute at most */
+	else if (!rommsave_pushing() && !rommstate_busy() && !rommra_busy() && !dlq_running(DLQ_ROMM) &&
+	         (!ra_at || now - ra_at >= 60000) && rommra_is_due() && rommra_step())
+		ra_at = now ? now : 1;
 }
 
 /* ---- the account: Settings > RomM ------------------------------------------------ */
@@ -2508,14 +2643,13 @@ static void conflict_open(conflict_ctx *c, const char *file, const char *saves_d
 	}
 }
 
-void romm_before_game(app *a, const system_cfg *s, const char *file, const char *saves_dir)
+/* The save's part of romm_before_game: false when RomM was out of reach */
+static bool save_before_game(app *a, const system_cfg *s, const char *file, const char *saves_dir)
 {
 	rommsave_result r;
 	conflict_ctx c;
 	char base[ROMM_FILE_MAX];
 
-	if (!romm_paired() || !rommsave_shelf_ok(s->tag, s->core) || rommdl_rom_of(s->tag, file) <= 0)
-		return;
 	loading_frame(a, s, file, T(S_ROMM_GETTING_SAVE), false);
 	/* A save still going up behind the shelf is let finish first: it may
 	 * be this game's */
@@ -2524,37 +2658,69 @@ void romm_before_game(app *a, const system_cfg *s, const char *file, const char 
 	if (r == ROMMSAVE_OFFLINE) {
 		/* The card's save it is; it goes up when RomM is back */
 		loading_frame(a, s, file, T(S_ROMM_SAVE_LATER), true);
-		return;
+		return false;
 	}
-	if (r != ROMMSAVE_CONFLICT) return;
+	if (r != ROMMSAVE_CONFLICT) return true;
+	/* Both changed, and Save Sync's Both Changed says which wins: done as
+	 * the question's answer would do it, without the question */
+	if (rommopt_get(ROMMOPT_BOTH) != ROMMOPT_BOTH_ASK) {
+		loading_frame(a, s, file, T(S_ROMM_GETTING_SAVE), false);
+		rommsave_resolve(s->tag, s->core, file, saves_dir,
+		                 rommopt_get(ROMMOPT_BOTH) == ROMMOPT_BOTH_ROMM);
+		return true;
+	}
 	conflict_open(&c, file, saves_dir, base, sizeof base);
 	rp_run(a, conflict_draw, conflict_keys, &c);
 	/* No answer (B, MENU, POWER): nothing changes on either side, the game
 	 * starts on the card's save, and the next sync asks again */
 	if (c.ans != 0 && c.ans != 1) {
 		rommsave_later(s->tag, file);
-		return;
+		return true;
 	}
 	loading_frame(a, s, file, T(S_ROMM_GETTING_SAVE), false);
 	rommsave_resolve(s->tag, s->core, file, saves_dir, c.ans == 1);
+	return true;
 }
 
-void romm_after_game(const system_cfg *s, const char *file, const char *saves_dir)
+void romm_before_game(app *a, const system_cfg *s, const char *file, const char *saves_dir,
+                      const char *state_path)
 {
-	if (!romm_paired() || !rommsave_shelf_ok(s->tag, s->core)) return;
-	rommsave_push_start(s->tag, s->core, file, saves_dir);
+	bool saves = rommsave_shelf_ok(s->tag, s->core), states = rommstate_shelf_ok(s->tag, s->core);
+
+	if (!romm_paired() || (!saves && !states) || rommdl_rom_of(s->tag, file) <= 0) return;
+	/* The save, then the resume point: one after the other. RomM out of
+	 * reach for the save is out of reach for the state too. */
+	if (saves && !save_before_game(a, s, file, saves_dir)) return;
+	if (!states || !net_online() || !rommopt_states_now()) return;
+	/* This game's state still going up behind the shelf: let finish */
+	rommstate_wait_for(s->tag, file);
+	loading_frame(a, s, file, T(S_ROMM_GETTING_STATE), false);
+	rommstate_pull(s->tag, s->core, file, state_path);
+}
+
+void romm_after_game(const system_cfg *s, const char *file, const char *saves_dir,
+                     const char *state_path)
+{
+	if (!romm_paired()) return;
+	if (rommsave_shelf_ok(s->tag, s->core)) rommsave_push_start(s->tag, s->core, file, saves_dir);
+	/* The state is only marked: it goes from the shelf, after the save */
+	if (rommstate_shelf_ok(s->tag, s->core)) rommstate_after(s->tag, s->core, file, state_path);
 }
 
 /* ---- shots ------------------------------------------------------------------------- */
 
 /* --romm SCREEN (src/shots.c): a page from a catalog made up here, as the
  * mockup has it: systems, libraryoffline, games, search, results,
- * searchkb, queue, pair, server, paired, sync, unreachable, conflict,
+ * searchkb, queue, pair, server, paired, sync, syncopts, unreachable, conflict,
  * loading */
 const char *shot_romm;
 
 static const char SHOT_CAT[] =
-	"#rommcat 2\t1765400000\t\tjack\t5.5.2\n"
+	"#rommcat 3\t1765400000\t\tjack\t5.5.2\n"
+	"U\t1\tjack\n"
+	"A\t515\t12\t0\t40\n"
+	"A\t228\t31\t31\t57\n"
+	"A\t1288\t8\t0\t43\n"
 	"P\t1\tgba\tgba\tGame Boy Advance\t312\n"
 	"P\t2\tsnes\tsnes\tSuper Nintendo\t286\n"
 	"P\t3\tps\tpsx\tPlayStation\t94\n"
@@ -2563,18 +2729,18 @@ static const char SHOT_CAT[] =
 	"P\t6\tn64\tn64\tNintendo 64\t57\n"
 	"P\t7\tnds\tnds\tNintendo DS\t73\n"
 	"P\t8\tgbc\tgbc\tGame Boy Color\t40\n"
-	"R\t101\t1\t8388608\t0\t2001\tUSA\t\tAdvance Wars\tAdvance Wars (USA).gba\n"
+	"R\t101\t1\t8388608\t0\t2001\tUSA\t\tAdvance Wars\tAdvance Wars (USA).gba\t515\n"
 	"R\t102\t1\t8388608\t0\t2003\tUSA\t\tCastlevania: Aria of Sorrow\tCastlevania - Aria of Sorrow (USA).gba\n"
 	"R\t103\t1\t8388608\t0\t2003\tUSA\t\tFire Emblem\tFire Emblem (USA).gba\n"
 	"R\t104\t1\t8388608\t0\t2001\tUSA\t\tGolden Sun\tGolden Sun (USA).gba\n"
 	"R\t105\t1\t8388608\t0\t2004\tUSA\t\tKirby & the Amazing Mirror\tKirby (USA).gba\n"
-	"R\t106\t1\t16777216\t0\t2003\tUSA\t\tMario & Luigi: Superstar Saga\tMario & Luigi (USA).gba\n"
+	"R\t106\t1\t16777216\t0\t2003\tUSA\t\tMario & Luigi: Superstar Saga\tMario & Luigi (USA).gba\t1288\n"
 	"R\t107\t1\t8388608\t0\t2002\tUSA\t\tMetroid Fusion\tMetroid Fusion (USA).gba\n"
 	"R\t108\t1\t16777216\t0\t2004\tUSA\t\tPok\xc3\xa9mon Emerald\tPokemon Emerald (USA).gba\n"
 	"R\t110\t1\t16777216\t0\t2004\tUSA\t\tPok\xc3\xa9mon FireRed\tPokemon FireRed (USA).gba\n"
 	"R\t111\t1\t33554432\t0\t2006\tUSA\t\tPok\xc3\xa9mon Mystery Dungeon: Red\tPMD Red (USA).gba\n"
 	"R\t109\t1\t16777216\t0\t2005\tUSA\t\tThe Legend of Zelda: The Minish Cap\tMinish Cap (USA).gba\n"
-	"R\t201\t2\t1048576\t0\t1992\tUSA\t\tThe Legend of Zelda: A Link to the Past\tZelda LttP (USA).sfc\n"
+	"R\t201\t2\t1048576\t0\t1992\tUSA\t\tThe Legend of Zelda: A Link to the Past\tZelda LttP (USA).sfc\t228\n"
 	"R\t202\t2\t4194304\t0\t1995\tUSA\t\tChrono Trigger\tChrono Trigger (USA).sfc\n"
 	"R\t601\t6\t33554432\t0\t1998\tUSA\t\tThe Legend of Zelda: Ocarina of Time\tOcarina (USA).z64\n"
 	"R\t801\t8\t1048576\t0\t1998\tUSA\t\tThe Legend of Zelda: Link's Awakening DX\tLADX (USA).gbc\n"
@@ -2638,7 +2804,14 @@ void romm_shot(app *a)
 	} else if (!strcmp(s, "paired")) {
 		paired_draw(a, NULL, 0);
 	} else if (!strcmp(s, "sync")) {
-		sync_draw(a, NULL, 0);
+		sync_ctx c = { 0, 0 };
+
+		sync_draw(a, &c, 0);
+	} else if (!strcmp(s, "syncopts")) {
+		/* The window at its foot, its last choice on the cursor */
+		sync_ctx c = { ROMMOPT_COUNT, ROMMOPT_COUNT - SYNC_SHOWN };
+
+		sync_draw(a, &c, 0);
 	} else if (!strcmp(s, "unreachable")) {
 		reach_ctx r;
 

@@ -989,18 +989,6 @@ ja = バックグラウンドで続行
 it = Continua in background
 vi = Chạy nền
 
-[romm.keep_5]
-note = The value of romm.backups: the last five are kept.
-en = Keep 5
-zh-Hans = 保留 5 个
-es = Guardar 5
-pt-BR = Manter 5
-fr = Garder 5
-de = 5 behalten
-ja = 5 件保持
-it = Tieni 5
-vi = Giữ 5 bản
-
 [romm.key_edit_search]
 note = A key's word on search results: type the search again.
 en = Edit Search
@@ -1062,7 +1050,7 @@ it = Sistema
 vi = Hệ máy
 
 [romm.later]
-note = In the Latest list on Save Sync, the time of save states: they come in a later version.
+note = In the Latest list on Save Sync, the time of save states when none has synced yet.
 en = later
 zh-Hans = 稍后
 es = más adelante
@@ -1452,7 +1440,7 @@ it = In RomM appare come “%s”
 vi = Hiện trên RomM là “%s”
 
 [romm.states]
-note = In the Latest list on Save Sync: save states, which sync in a later version.
+note = In the Latest list on Save Sync: the games' save states (their resume points), whose last sync's time follows.
 en = Save states
 zh-Hans = 即时存档
 es = Estados guardados
@@ -1464,16 +1452,16 @@ it = Stati salvati
 vi = Save state
 
 [romm.states_later]
-note = The line at the foot of Save Sync.
-en = Save states sync between your handhelds comes later
-zh-Hans = 掌机之间的即时存档同步将在以后提供
-es = La sincronización de estados entre consolas llegará más adelante
-pt-BR = A sincronização de save states entre aparelhos vem depois
-fr = La synchro des états entre consoles arrivera plus tard
-de = Abgleich von Speicherständen zwischen Geräten kommt später
-ja = 携帯機間のステート同期は今後対応予定
-it = La sincronizzazione degli stati tra console arriverà più avanti
-vi = Đồng bộ save state giữa các máy sẽ có sau
+note = The line at the foot of Save Sync: each game's resume point (its auto save state) goes between the owner's Retronos handhelds through RomM, one at a time, on the shelf with Wi-Fi. As short as the line allows on a 4:3 screen.
+en = Resume points sync between your handhelds on Wi-Fi
+zh-Hans = 续玩进度通过 Wi-Fi 在你的掌机之间同步
+es = Los puntos de reanudación se sincronizan por Wi-Fi
+pt-BR = Os pontos de retomada sincronizam pelo Wi-Fi
+fr = Les points de reprise se synchronisent en Wi-Fi
+de = Fortsetzungspunkte gleichen sich per WLAN ab
+ja = 再開ポイントは Wi-Fi で携帯機間に同期
+it = I punti di ripresa si sincronizzano col Wi-Fi
+vi = Điểm chơi tiếp đồng bộ giữa các máy qua Wi-Fi
 
 [romm.step_approve]
 note = The pairing's third step: %s is the name the handheld shows in RomM.
@@ -1798,3 +1786,153 @@ de = Einmal koppeln: Code hier, auf dem Handy bestätigen
 ja = 一度だけ：ここのコードをスマホで承認
 it = Associa una volta: codice qui, approvato sul telefono
 vi = Ghép nối một lần: mã ở đây, duyệt trên điện thoại
+
+[romm.getting_state]
+note = The line on a game's loading screen while its resume point (its auto save state) comes from RomM, played last on another handheld.
+en = Getting your resume point from RomM
+zh-Hans = 正在从 RomM 获取续玩进度
+es = Trayendo tu punto de reanudación de RomM
+pt-BR = Pegando seu ponto de retomada do RomM
+fr = Récupération du point de reprise sur RomM
+de = Fortsetzungspunkt wird von RomM geholt
+ja = RomM から再開ポイントを取得中
+it = Recupero del punto di ripresa da RomM
+vi = Đang lấy điểm chơi tiếp từ RomM
+
+[romm.states_waiting]
+note = In the Latest list on Save Sync, after "Save states": how many resume points wait to go to RomM. %d is how many.
+en.one = %d waiting
+en.other = %d waiting
+zh-Hans = %d 个待发送
+es.one = %d en espera
+es.other = %d en espera
+pt-BR.one = %d aguardando
+pt-BR.other = %d aguardando
+fr.one = %d en attente
+fr.other = %d en attente
+de.one = %d wartet
+de.other = %d warten
+ja = %d 件待機中
+it.one = %d in attesa
+it.other = %d in attesa
+vi = %d đang chờ
+
+[romm.dont_ask]
+note = The other value of romm.before_game: RomM is not asked before a game, which starts on the card's save as it is.
+en = Don't Ask RomM
+zh-Hans = 不询问 RomM
+es = No consultar RomM
+pt-BR = Não consultar RomM
+fr = Ne pas demander
+de = RomM nicht fragen
+ja = RomM に確認しない
+it = Non chiedere a RomM
+vi = Không hỏi RomM
+
+[romm.dont_send]
+note = The other value of romm.after_game: the save stays on the card and is not sent to RomM.
+en = Don't Send
+zh-Hans = 不发送
+es = No enviar
+pt-BR = Não enviar
+fr = Ne pas envoyer
+de = Nicht senden
+ja = 送信しない
+it = Non inviare
+vi = Không gửi
+
+[romm.keep_n]
+note = A value of romm.backups: how many older saves are kept aside. %d is 1, 3, 5 or 10.
+en.one = Keep %d
+en.other = Keep %d
+zh-Hans = 保留 %d 份
+es.one = Guardar %d
+es.other = Guardar %d
+pt-BR.one = Manter %d
+pt-BR.other = Manter %d
+fr.one = En garder %d
+fr.other = En garder %d
+de.one = %d behalten
+de.other = %d behalten
+ja = %d 件保持
+it.one = Tieni %d
+it.other = Tieni %d
+vi = Giữ %d bản
+
+[romm.resume_points]
+note = A row on Save Sync: whether each game's resume point (its auto save state) syncs between the owner's Retronos handhelds. Its values are romm.on and scraper.off.
+en = Resume Points
+zh-Hans = 继续游戏点
+es = Puntos de reanudación
+pt-BR = Pontos de retomada
+fr = Points de reprise
+de = Fortsetzungspunkte
+ja = 再開ポイント
+it = Punti di ripresa
+vi = Điểm chơi tiếp
+
+[romm.on_phone]
+note = A row on Save Sync: what syncs while the handheld reaches the internet through a phone's USB tethering, the owner's mobile data.
+en = On a Phone's Data
+zh-Hans = 使用手机流量时
+es = Con datos del celular
+pt-BR = Nos dados do celular
+fr = Sur les données du téléphone
+de = Über Handy-Daten
+ja = スマホの通信で
+it = Con i dati del telefono
+vi = Khi dùng mạng điện thoại
+
+[romm.saves_only]
+note = A value of romm.on_phone: only saves sync, resume points wait for Wi-Fi.
+en = Saves Only
+zh-Hans = 仅存档
+es = Solo partidas
+pt-BR = Só saves
+fr = Sauvegardes seules
+de = Nur Spielstände
+ja = セーブのみ
+it = Solo salvataggi
+vi = Chỉ save
+
+[romm.saves_and_points]
+note = A value of romm.on_phone: saves and resume points both sync.
+en = Saves and Resume Points
+zh-Hans = 存档和继续游戏点
+es = Partidas y reanudación
+pt-BR = Saves e retomada
+fr = Sauvegardes et reprise
+de = Spielstände und Fortsetzen
+ja = セーブと再開ポイント
+it = Salvataggi e ripresa
+vi = Save và điểm chơi tiếp
+
+[romm.sync_nothing]
+note = A value of romm.on_phone: nothing syncs; all of it waits for Wi-Fi.
+en = Nothing
+zh-Hans = 不同步
+es = Nada
+pt-BR = Nada
+fr = Rien
+de = Nichts
+ja = 同期しない
+it = Niente
+vi = Không đồng bộ
+
+[romm.achievements]
+note = A game's fact in the RomM library: RetroAchievements earned of how many, as RomM last had them for the account. The first %d is how many earned, the second how many there are (the plural follows the second).
+en.one = %d/%d achievement
+en.other = %d/%d achievements
+zh-Hans = %d/%d 个成就
+es.one = %d/%d logro
+es.other = %d/%d logros
+pt-BR.one = %d/%d conquista
+pt-BR.other = %d/%d conquistas
+fr.one = %d/%d succès
+fr.other = %d/%d succès
+de.one = %d/%d Erfolg
+de.other = %d/%d Erfolge
+ja = 実績 %d/%d
+it.one = %d/%d obiettivo
+it.other = %d/%d obiettivi
+vi = %d/%d thành tựu

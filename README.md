@@ -42,9 +42,10 @@ On other handheld firmwares, RomM is a separate app that you open, use and close
 - **Browse and search the whole library.** Games are grouped by system, with how many of each are already on the card. Search covers every system and updates as you type. The catalog is cached on the card, so the library still opens when the server is out of reach.
 - **Downloads go to the right folder.** Each game lands in the shelf folder its system uses, with no file moving afterwards. Downloads run one at a time in a queue under **MENU > Downloads**. A partial download continues when Wi-Fi comes back.
 - **Saves sync by themselves.** Before a game starts, the newer save on RomM is fetched, waiting at most 3 seconds. After you play, your save is sent back. When both copies changed, you pick which one to keep, and the other is kept as a backup. The last 5 saves of each game are kept on the card.
+- **Resume points between your handhelds.** Each RomM game's auto save state is sent after you play and fetched on your other Retronos handheld before the game starts, so it picks up where you stopped. It is light by design: nothing runs during a game or on a timer, one transfer at a time and only after the saves, and while offline it waits and goes when Wi-Fi is back. When both handhelds played, the newer state wins and the replaced one is kept in `.romm-backup`. States stay between Retronos handhelds, because RomM's browser player runs other builds of the cores.
 - **Clear errors, and games never wait.** If something fails, the handheld tells you which step failed: Wi-Fi, DNS, a timeout, TLS, the server, or a removed pairing. Games on the card always start, whether RomM answers or not.
 
-Open it from **MENU > Downloads > RomM Library** and **Save Sync**. It needs a RomM 5 server with device pairing, on your own network or on the Internet. Save states are not synced yet. That comes later, starting with sync between Retronos handhelds.
+Open it from **MENU > Downloads > RomM Library** and **Save Sync**. It needs a RomM 5 server with device pairing, on your own network or on the Internet.
 
 ---
 

@@ -132,6 +132,7 @@
 #include "sgdb.h"
 #include "romm.h"
 #include "rommdl.h"
+#include "rommra.h"
 #include "romm_screen.h"
 #include "snaps.h"
 #include "snapshelf.h"
@@ -3551,6 +3552,9 @@ static void on_cheevo_unlocked(int id)
 	 * button as often as by menu, and an achievement lost to a flat battery is
 	 * one the player has to earn twice. */
 	chv_earned_save();
+	/* RomM brings the account's progress again once RetroAchievements has
+	 * it, back on the shelf (src/rommra.h): only marked here, in a game */
+	if (romm_paired()) rommra_due();
 
 	/* And say so, on screen, now. This process owns no display while a game
 	 * runs, so it renders the line and Diatom composites it.
