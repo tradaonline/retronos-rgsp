@@ -694,6 +694,18 @@ ja = サインアウト
 it = Esci
 vi = Đăng xuất
 
+[downloads.progress_popups]
+note = RetroAchievements' panel's row, On or Off: whether an achievement's count moving ("74 / 100") is shown over the game, as RetroArch's progress indicator setting. Unlocks are shown either way.
+en = Progress Pop-Ups
+zh-Hans = 进度弹窗
+es = Avisos de progreso
+pt-BR = Avisos de progresso
+fr = Notifications de progression
+de = Fortschrittsanzeigen
+ja = 進捗ポップアップ
+it = Avvisi di avanzamento
+vi = Thông báo tiến độ
+
 [downloads.sign_out_ask]
 note = The question before Sign Out, under downloads.sign_out as the heading; downloads.sign_out_body follows it (panel.join).
 en = Sign out of RetroAchievements?

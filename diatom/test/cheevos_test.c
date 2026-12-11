@@ -811,6 +811,38 @@ static void test_progress_events(void)
 	g_ram[0x0020] = 0;
 }
 
+/* rc_client's progress indicator: one, for the count nearest its target,
+ * not a pop-up for each count that moved (Tetris' lines and score at once) */
+static void test_progress_one_indicator(void)
+{
+	printf("  one progress indicator, for the count nearest its target:\n");
+	console_reset();
+	diatom_cheevos_resolve(&g_core);
+	write_set("90020\tM:0xH0021=10\n90021\tM:0xH0022=100\n");
+	CHECK(diatom_cheevos_load(g_set_path) == 2, "the two measured achievements should load");
+
+	g_ram[0x0021] = 0;
+	g_ram[0x0022] = 0;
+	diatom_cheevos_frame();
+	sent_clear();
+	g_ram[0x0021] = 2;      /* 20% of its target */
+	g_ram[0x0022] = 50;     /* 50% of its */
+	diatom_cheevos_frame();
+	CHECK(sent_starting("CHEEVO\tid=90021\tstate=progress\tvalue=50\ttarget=100"),
+	      "the count nearest its target was not the one reported");
+	CHECK(!sent_starting("CHEEVO\tid=90020\tstate=progress"),
+	      "a second pop-up was reported for the other count in the same frame");
+
+	/* Inside the gap the other one moving is held, not sent */
+	sent_clear();
+	g_ram[0x0021] = 3;
+	diatom_cheevos_frame();
+	CHECK(!sent_starting("CHEEVO\tid=90020\tstate=progress"),
+	      "a count moving inside the gap was reported at once");
+	g_ram[0x0021] = 0;
+	g_ram[0x0022] = 0;
+}
+
 int main(void)
 {
 	printf("cheevos: address space and evaluation\n");
@@ -824,6 +856,7 @@ int main(void)
 	test_runtime_reset();
 	test_progress_kept();
 	test_progress_events();
+	test_progress_one_indicator();
 	test_no_game_no_questions();
 	measure_cost();
 	if (g_set_path[0]) unlink(g_set_path);

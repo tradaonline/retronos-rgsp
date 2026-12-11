@@ -31,6 +31,17 @@ static inline void progbest_clear(progbest *p)
 	memset(p, 0, sizeof *p);
 }
 
+/* Whether `value` would be past the best this achievement has shown, the
+ * best kept as it was: a candidate weighed before one is chosen to show */
+static inline bool progbest_would_beat(const progbest *p, uint32_t id, unsigned value)
+{
+	int i;
+
+	for (i = 0; i < p->n; i++)
+		if (p->id[i] == id) return value > p->best[i];
+	return true;
+}
+
 /* True when `value` is past the best this achievement has shown, which it
  * then is. An achievement past PROGBEST_MAX others is shown as before. */
 static inline bool progbest_beats(progbest *p, uint32_t id, unsigned value)

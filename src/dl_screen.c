@@ -2348,19 +2348,36 @@ static void videos_for(dl_view *v)
 }
 
 /* RetroAchievements' account: who is signed in, a sign-in again, and a
- * sign-out that asks first (there was none before, anywhere) */
-enum { RA_WHO, RA_AGAIN, RA_OUT, RA_ROWS };
-typedef struct { char who[96]; bool done; } ra_ctx;
+ * sign-out that asks first (there was none before, anywhere); and whether a
+ * count moving is shown over the game (chv_progress_popups), signed in or
+ * not, since a set fetched before plays either way */
+enum { RA_WHO, RA_POPUPS, RA_AGAIN, RA_OUT, RA_ROWS };
+typedef struct {
+	char who[96];
+	bool done;
+	unsigned char sound[RA_ROWS];
+	menu_choice choice[RA_ROWS];
+	const char *onoff[2];
+} ra_ctx;
 
 static int ra_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
 	ra_ctx *x = ctx;
+	bool in = g_fx_user || ra_signed_in();
 
 	(void)max;
 	*heading = "RetroAchievements";
-	if (!g_fx_user && !ra_signed_in()) {
-		rows[0] = (menu_row){ T(S_SYSMENU_SIGN_IN), NULL, true };
-		return 1;
+	x->onoff[0] = T(S_SCRAPER_ON);
+	x->onoff[1] = T(S_SCRAPER_OFF);
+	memset(x->sound, 0, sizeof x->sound);
+	memset(x->choice, 0, sizeof x->choice);
+	x->sound[RA_POPUPS] = MENU_SND_RING;
+	x->choice[RA_POPUPS] = (menu_choice){ .n = 2, .cur = chv_progress_popups() ? 0 : 1, .labels = x->onoff };
+	rows[RA_POPUPS] = (menu_row){ T(S_DOWNLOADS_PROGRESS_POPUPS),
+	                              chv_progress_popups() ? x->onoff[0] : x->onoff[1], true };
+	if (!in) {
+		rows[RA_WHO] = (menu_row){ T(S_SYSMENU_SIGN_IN), NULL, true };
+		return RA_POPUPS + 1;
 	}
 	snprintf(x->who, sizeof x->who, T(S_DOWNLOADS_SIGNED_IN_AS), g_fx_user ? g_fx_user : ra_user());
 	rows[RA_WHO] = (menu_row){ x->who, NULL, false };
@@ -2372,8 +2389,14 @@ static int ra_build(void *ctx, menu_row *rows, int max, const char **heading)
 static menu_result ra_key(app *a, void *ctx, in_button key, int sel)
 {
 	(void)ctx;
+	if (sel == RA_POPUPS) {
+		if (key != IN_LEFT && key != IN_RIGHT) return MENU_STAY;
+		chv_progress_popups_set(!chv_progress_popups());
+		return MENU_CHANGED;
+	}
 	if (key != IN_ACCEPT) return MENU_STAY;
 	if (!ra_signed_in()) {
+		if (sel != RA_WHO) return MENU_STAY;
 		ra_signin_screen(a);
 		return MENU_CHANGED;
 	}
@@ -2397,7 +2420,8 @@ static void ra_account(dl_view *v)
 	static ra_ctx x;
 
 	memset(&x, 0, sizeof x);
-	menu_run(v->a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(v->a), .start_sel = 1 },
+	menu_run(v->a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(v->a), .start_sel = 1,
+	                               .sound = x.sound, .choices = x.choice },
 	         ra_build, ra_key, &x);
 }
 

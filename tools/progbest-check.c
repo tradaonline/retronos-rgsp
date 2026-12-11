@@ -33,6 +33,11 @@ int main(void)
 	want(progbest_beats(&p, 7, 40), true, "percent", 40);
 	want(progbest_beats(&p, 7, 35), false, "percent down", 35);
 	want(progbest_beats(&p, 7, 41), true, "percent up", 41);
+	/* Weighed without being kept: a candidate not chosen keeps its best */
+	want(progbest_would_beat(&p, 7, 42), true, "a candidate past the best", 42);
+	want(progbest_would_beat(&p, 7, 41), false, "a candidate at the best", 41);
+	want(progbest_would_beat(&p, 7, 42), true, "the candidate weighed again", 42);
+	want(progbest_would_beat(&p, 99, 1), true, "a candidate never shown", 1);
 	/* A new game, or the set loaded again: nothing kept */
 	progbest_clear(&p);
 	want(progbest_beats(&p, 314833, 1), true, "after the set is let go", 1);

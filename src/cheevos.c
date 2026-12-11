@@ -347,6 +347,10 @@ bool chv_progress_said(int id)
 	return true;
 }
 
+#define K_PROGRESS_POPUPS "cheevos.progress_popups"
+bool chv_progress_popups(void)        { return db_get_int(db_dev(), K_PROGRESS_POPUPS, 1) != 0; }
+void chv_progress_popups_set(bool on) { db_set_int(db_dev(), K_PROGRESS_POPUPS, on ? 1 : 0); }
+
 int chv_game(void) { return g_game; }
 int chv_console(void) { return g_console; }
 const char *chv_game_title(void) { return g_title; }

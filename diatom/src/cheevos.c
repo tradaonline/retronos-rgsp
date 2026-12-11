@@ -733,20 +733,28 @@ static const char *state_name(uint8_t state)
 
 /* An achievement that counts something - coins, rings, wins - has a measured
  * value, and rcheevos says each time it moves. The launcher shows it ("74 /
- * 100"), so it is told, but not at the rate memory moves: a count that
- * changes every frame would be sixty lines a second over the socket and
- * sixty pictures rendered. At most one line per achievement every
- * PROGRESS_GAP_MS; a move inside the gap is held and sent when it ends, so
- * the last value is always the one reported. Never at 0 and never at the
- * target - the unlock says that. */
+ * 100") over the game, as RetroArch shows rc_client's progress indicator,
+ * and on rc_client's terms (rc_client.c, rc_client_do_frame_process_
+ * achievements): one indicator, not one per achievement, for the one moved
+ * that is closest to its target, and a count kept as a percent only when
+ * its percent moves. Before, each achievement that moved had its own pop-up
+ * every PROGRESS_GAP_MS, queued one after another: a game counting several
+ * things at once (Tetris' lines and score) kept them over the bottom of the
+ * screen without a break (RG SP, 2026-12-11).
+ *
+ * Not at the rate memory moves: a count that changes every frame would be
+ * sixty lines a second over the socket and sixty pictures rendered. At most
+ * one line every PROGRESS_GAP_MS (rc_client's indicator, too, stays two
+ * seconds after its last move); the closest move inside the gap is held and
+ * sent when it ends, at its value then. Never at 0 and never at the target -
+ * the unlock says that - and only past the best this game has shown
+ * (progbest.h). */
 #define PROGRESS_GAP_MS 2000
-#define PROGRESS_SLOTS  16
 
-static struct {
-	uint32_t id;
-	uint64_t at;          /* when the last line went, ms */
-	bool     held;        /* a move inside the gap, still to send */
-} g_prog[PROGRESS_SLOTS];
+static uint64_t g_prog_at;        /* when the last line went, ms; 0 none yet */
+static bool     g_prog_held;      /* a move waiting for the gap to end */
+static uint32_t g_prog_id;        /* ...the closest one's */
+static double   g_prog_near;      /* ...and how near its target, 0..1 */
 
 static uint64_t now_ms(void)
 {
@@ -760,61 +768,58 @@ static uint64_t now_ms(void)
  * nothing until it passes it (progbest.h) */
 static progbest g_best;
 
+/* The achievement's count as it would be shown, and what its best is kept
+ * in: the value, or for one rcheevos writes as a percent the percent, which
+ * is all a reader sees move. False for nothing worth showing. */
+static bool progress_now(uint32_t id, unsigned *value, unsigned *target, unsigned *kept)
+{
+	const rc_trigger_t *t = rc_runtime_get_achievement(&g_rt, id);
+
+	if (!rc_runtime_get_achievement_measured(&g_rt, id, value, target) ||
+	    *target < 2 || *value == 0 || *value >= *target)
+		return false;
+	*kept = t && t->measured_as_percent
+	      ? (unsigned)((unsigned long long)*value * 100 / *target) : *value;
+	return true;
+}
+
 /* The line, if the value is still one worth showing: a new best for the game */
 static void progress_send(uint32_t id)
 {
-	unsigned value = 0, target = 0;
+	unsigned value = 0, target = 0, kept = 0;
 	char text[32];
 
-	if (!rc_runtime_get_achievement_measured(&g_rt, id, &value, &target) ||
-	    target < 2 || value == 0 || value >= target)
+	if (!progress_now(id, &value, &target, &kept) || !progbest_beats(&g_best, id, kept))
 		return;
-	if (!progbest_beats(&g_best, id, value)) return;
 	if (rc_runtime_format_achievement_measured(&g_rt, id, text, sizeof text) <= 0)
 		snprintf(text, sizeof text, "%u/%u", value, target);
+	g_prog_at = now_ms();
 	diatom_proto_send("CHEEVO\tid=%u\tstate=progress\tvalue=%u\ttarget=%u\ttext=%s",
 	                  (unsigned)id, value, target, text);
 }
 
+/* A move: the candidate if it is a new best and nearer its target than the
+ * one already held */
 static void progress_moved(uint32_t id)
 {
-	uint64_t t = now_ms();
-	int i, slot = -1, oldest = 0;
+	unsigned value, target, kept;
+	double near;
 
-	for (i = 0; i < PROGRESS_SLOTS; i++) {
-		if (g_prog[i].id == id) { slot = i; break; }
-		if (g_prog[i].at < g_prog[oldest].at) oldest = i;
-	}
-	if (slot < 0) {
-		/* A slot of its own, the one used longest ago given up */
-		slot = oldest;
-		g_prog[slot].id = id;
-		g_prog[slot].at = 0;
-		g_prog[slot].held = false;
-	}
-	if (g_prog[slot].at && t - g_prog[slot].at < PROGRESS_GAP_MS) {
-		g_prog[slot].held = true;
+	if (!progress_now(id, &value, &target, &kept) || !progbest_would_beat(&g_best, id, kept))
 		return;
-	}
-	g_prog[slot].at = t;
-	g_prog[slot].held = false;
-	progress_send(id);
+	near = (double)value / target;
+	if (g_prog_held && near <= g_prog_near) return;
+	g_prog_held = true;
+	g_prog_id = id;
+	g_prog_near = near;
 }
 
-/* The moves held inside a gap, sent once it is over */
+/* After each frame: the move held, sent once the gap since the last is over */
 static void progress_flush(void)
 {
-	uint64_t t = 0;
-	int i;
-
-	for (i = 0; i < PROGRESS_SLOTS; i++) {
-		if (!g_prog[i].held) continue;
-		if (!t) t = now_ms();
-		if (t - g_prog[i].at < PROGRESS_GAP_MS) continue;
-		g_prog[i].at = t;
-		g_prog[i].held = false;
-		progress_send(g_prog[i].id);
-	}
+	if (!g_prog_held || (g_prog_at && now_ms() - g_prog_at < PROGRESS_GAP_MS)) return;
+	g_prog_held = false;
+	progress_send(g_prog_id);
 }
 
 /* Three events are reported, and the choice is deliberate.
@@ -822,8 +827,9 @@ static void progress_flush(void)
  * TRIGGERED is the feature. DISABLED means the achievement referenced memory
  * that is not there, which without a report is indistinguishable from one the
  * player has not earned - the silent failure this whole file is arranged to
- * avoid. PROGRESS_UPDATED, held to one line every PROGRESS_GAP_MS per
- * achievement (progress_moved), is the launcher's "74 / 100" (2026-11-05).
+ * avoid. PROGRESS_UPDATED, held to one line every PROGRESS_GAP_MS for the
+ * achievement closest to its target (progress_moved), is the launcher's
+ * "74 / 100" (2026-11-05).
  *
  * PRIMED and UNPRIMED are not reported yet. They would let a launcher show
  * "one condition away", but they are edge events on game state and can arrive
@@ -927,7 +933,8 @@ void diatom_cheevos_unload(void)
 	}
 	g_nfired = 0;
 	g_nloaded = 0;
-	memset(g_prog, 0, sizeof g_prog);
+	g_prog_at = 0;
+	g_prog_held = false;
 	progbest_clear(&g_best);
 }
 

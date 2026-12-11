@@ -3604,6 +3604,7 @@ static void on_cheevo_progress(int id, const char *text, int value, int target)
 	if (!c || c->earned || c->earned_now) return;
 	/* One pop-up for a count kept at levels: the nearest one not earned */
 	if (!chv_progress_said(id)) return;
+	if (!chv_progress_popups()) return;
 	/* "74/100" as rcheevos writes it, spaced the way the list writes counts */
 	if (strchr(text, '/') && !strchr(text, ' '))
 		snprintf(count, sizeof count, "%.*s / %s", (int)(strchr(text, '/') - text),

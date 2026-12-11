@@ -96,6 +96,13 @@ bool chv_note_progress(int id, const char *text);
  * count either way (chv_note_progress). */
 bool chv_progress_said(int id);
 
+/* Whether a count moving is shown over the game at all: MENU > Downloads >
+ * Settings > RetroAchievements' Progress Pop-Ups, On unless turned Off, as
+ * RetroArch's progress indicator setting. Unlocks are shown either way, and
+ * the list keeps every count. */
+bool chv_progress_popups(void);
+void chv_progress_popups_set(bool on);
+
 int         chv_count(void);
 const cheevo *chv_at(int i);
 int         chv_game(void);        /* RetroAchievements game id */
