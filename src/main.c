@@ -7735,7 +7735,7 @@ int main(int argc, char *argv[])
 			v->link = P2_HOTSPOT;
 			v->other = P2_NO_LINK;          /* no Y: only the network's kinds have one */
 			v->players = 2;
-			v->ssid = "ZyperOS-7A2B";
+			v->ssid = "Retronos-7A2B";
 			v->pass = "q7mx-3kpa";
 			captive_wifi_qr(qr, sizeof qr, v->ssid, v->pass);
 			v->qr = qr;

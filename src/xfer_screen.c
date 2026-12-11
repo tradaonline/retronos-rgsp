@@ -553,7 +553,7 @@ static bool pack_logs(char *path, size_t pn, char *name, size_t nn)
 
 	localtime_r(&t, &tm);
 	strftime(stamp, sizeof stamp, "%Y-%m-%d %H:%M", &tm);
-	strftime(folder, sizeof folder, "zyperos-logs-%Y-%m-%d-%H%M", &tm);
+	strftime(folder, sizeof folder, "retronos-logs-%Y-%m-%d-%H%M", &tm);
 	if ((f = fopen("/proc/uptime", "r"))) { if (fscanf(f, "%lf", &up) != 1) up = 0; fclose(f); }
 
 #define ABOUT(...) do { \
@@ -568,7 +568,7 @@ static bool pack_logs(char *path, size_t pn, char *name, size_t nn)
 			if (!strncmp(l, "version ", 8)) snprintf(sysver, sizeof sysver, "%.*s", (int)strcspn(l + 8, "\n"), l + 8);
 		fclose(f);
 	}
-	ABOUT("ZyperOS %s\n", ZYPEROS_VERSION);
+	ABOUT("Retronos %s\n", ZYPEROS_VERSION);
 	ABOUT("Device: %s (%s)\n", plat_profile()->name, plat_profile()->id);
 	ABOUT("System: %s\n", sysver);
 	ABOUT("Packed %s, up %.0f minutes\n", stamp, up / 60);

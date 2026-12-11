@@ -271,46 +271,46 @@ static void names(void)
 		link_use(NULL, "00:c0:ca:b1:7f:2a");
 	}
 	/* The model in the name and in the network's, so a joiner lists a
-	 * Brick as a Brick (1.1.1): "Pixel 2 7F2A" on ZyperOS-Link-Pixel 2 7F2A */
+	 * Brick as a Brick (1.1.1): "Pixel 2 7F2A" on Retronos-Link-Pixel 2 7F2A */
 	link_name("Pixel 2", "7F2A", name, sizeof name);
 	CHECK(!strcmp(name, "Pixel 2 7F2A"));
 	link_ssid(name, s, sizeof s);
-	CHECK(!strcmp(s, "ZyperOS-Link-Pixel 2 7F2A"));
-	CHECK(link_name_of_ssid("ZyperOS-Link-Pixel 2 7F2A", name, sizeof name) && !strcmp(name, "Pixel 2 7F2A"));
+	CHECK(!strcmp(s, "Retronos-Link-Pixel 2 7F2A"));
+	CHECK(link_name_of_ssid("Retronos-Link-Pixel 2 7F2A", name, sizeof name) && !strcmp(name, "Pixel 2 7F2A"));
 	link_name("Brick", "0C11", name, sizeof name);
 	CHECK(!strcmp(name, "Brick 0C11"));
-	CHECK(link_name_of_ssid("ZyperOS-Link-Brick 0C11", name, sizeof name) && !strcmp(name, "Brick 0C11"));
+	CHECK(link_name_of_ssid("Retronos-Link-Brick 0C11", name, sizeof name) && !strcmp(name, "Brick 0C11"));
 	/* The longest model there is still fits WPA2's 32 */
 	link_name("Smart Pro", "7F2A", name, sizeof name);
 	link_ssid(name, s, sizeof s);
-	CHECK(!strcmp(s, "ZyperOS-Link-Smart Pro 7F2A") && strlen(s) <= 32);
+	CHECK(!strcmp(s, "Retronos-Link-Smart Pro 7F2A") && strlen(s) <= 32);
 	CHECK(link_name_of_ssid(s, name, sizeof name) && !strcmp(name, "Smart Pro 7F2A"));
 	{
 		char m15[LINK_MODEL_MAX + 2];
 
 		memset(m15, 'M', sizeof m15 - 1);
 		m15[sizeof m15 - 1] = '\0';
-		link_name("ABCDEFGHIJKLMN", "7F2A", name, sizeof name);
+		link_name("ABCDEFGHIJKLM", "7F2A", name, sizeof name);
 		link_ssid(name, s, sizeof s);
 		CHECK(strlen(s) <= 32 && link_name_of_ssid(s, name, sizeof name));
-		/* A model of none, too long or with a tab: "ZyperOS" */
+		/* A model of none, too long or with a tab: "Retronos" */
 		link_name(m15, "7F2A", name, sizeof name);
-		CHECK(!strcmp(name, "ZyperOS 7F2A"));
+		CHECK(!strcmp(name, "Retronos 7F2A"));
 		link_name(NULL, "7F2A", name, sizeof name);
-		CHECK(!strcmp(name, "ZyperOS 7F2A"));
+		CHECK(!strcmp(name, "Retronos 7F2A"));
 		link_name("Pix\tel", "7F2A", name, sizeof name);
-		CHECK(!strcmp(name, "ZyperOS 7F2A"));
+		CHECK(!strcmp(name, "Retronos 7F2A"));
 	}
 	/* File Transfer's network, a home's, one with no model, a longer tail,
 	 * a lower-case one, no space, a tab: no host */
-	CHECK(!link_name_of_ssid("ZyperOS-7F2A", name, sizeof name));
-	CHECK(!link_name_of_ssid("ZyperOS-Link-7F2A", name, sizeof name));
-	CHECK(!link_name_of_ssid("ZyperOS-Link- 7F2A", name, sizeof name));
-	CHECK(!link_name_of_ssid("ZyperOS-Link-Pixel 2 7F2A9", name, sizeof name));
-	CHECK(!link_name_of_ssid("ZyperOS-Link-Pixel 2 7f2a", name, sizeof name));
-	CHECK(!link_name_of_ssid("ZyperOS-Link-Brick7F2A", name, sizeof name));
-	CHECK(!link_name_of_ssid("ZyperOS-Link-Bri\tck 7F2A", name, sizeof name));
-	CHECK(!link_name_of_ssid("ZyperOS-Link-ABCDEFGHIJKLMNO 7F2A", name, sizeof name));
+	CHECK(!link_name_of_ssid("Retronos-7F2A", name, sizeof name));
+	CHECK(!link_name_of_ssid("Retronos-Link-7F2A", name, sizeof name));
+	CHECK(!link_name_of_ssid("Retronos-Link- 7F2A", name, sizeof name));
+	CHECK(!link_name_of_ssid("Retronos-Link-Pixel 2 7F2A9", name, sizeof name));
+	CHECK(!link_name_of_ssid("Retronos-Link-Pixel 2 7f2a", name, sizeof name));
+	CHECK(!link_name_of_ssid("Retronos-Link-Brick7F2A", name, sizeof name));
+	CHECK(!link_name_of_ssid("Retronos-Link-Bri\tck 7F2A", name, sizeof name));
+	CHECK(!link_name_of_ssid("Retronos-Link-ABCDEFGHIJKLMN 7F2A", name, sizeof name));
 	CHECK(!link_name_of_ssid("Home", name, sizeof name));
 	CHECK(!link_name_of_ssid(NULL, name, sizeof name));
 	/* This handheld's model, said by its profile: a Brick names itself
@@ -460,13 +460,13 @@ static void host_side(void)
 	 * the first one was made from the name, so anyone could) */
 	g_codes = 0;
 	CHECK(link_host("Tetris"));
-	CHECK(at("hotspot ZyperOS-Link-Pixel 2 7F2A zyperlink4821") == 0);
+	CHECK(at("hotspot Retronos-Link-Pixel 2 7F2A zyperlink4821") == 0);
 	CHECK(!strcmp(link_code(), "4821"));
 	link_stop();
 	CHECK(!strcmp(link_code(), ""));
 	reset_log();
 	CHECK(link_host("Tetris"));
-	CHECK(at("hotspot ZyperOS-Link-Pixel 2 7F2A zyperlink0093") == 0);
+	CHECK(at("hotspot Retronos-Link-Pixel 2 7F2A zyperlink0093") == 0);
 	snprintf(pass, sizeof pass, "%s", link_code());
 	CHECK(!strcmp(pass, "0093"));
 	/* The radio is the link's while it hosts: nothing else listens there */
@@ -600,8 +600,8 @@ static void join_side(void)
 {
 	/* A Pixel 2 and a Brick hosting, File Transfer's, a home's, this
 	 * handheld's own network */
-	static const char *seen[] = { "Home", "ZyperOS-Link-Pixel 2 0C11", "ZyperOS-7F2A", "ZyperOS-Link-Pixel 2 0C11",
-	                              "ZyperOS-Link-Pixel 2 7F2A", "ZyperOS-Link-Brick BEEF" };
+	static const char *seen[] = { "Home", "Retronos-Link-Pixel 2 0C11", "Retronos-7F2A", "Retronos-Link-Pixel 2 0C11",
+	                              "Retronos-Link-Pixel 2 7F2A", "Retronos-Link-Brick BEEF" };
 	char want[96], pass[16];
 	int i;
 
@@ -631,7 +631,7 @@ static void join_side(void)
 	/* The code as the player typed it, as the host made it */
 	CHECK(link_join_pick(0, "73 10"));
 	snprintf(pass, sizeof pass, "%s", "zyperlink7310");
-	snprintf(want, sizeof want, "join ZyperOS-Link-Pixel 2 0C11 %s", pass);
+	snprintf(want, sizeof want, "join Retronos-Link-Pixel 2 0C11 %s", pass);
 	CHECK(at(want) >= 0);
 	CHECK(link_state_now() == LINK_JOIN_JOINING && !strcmp(link_joining_name(), "Pixel 2 0C11"));
 	/* No hello before an address, nor with the last network's still on */
@@ -820,7 +820,7 @@ static void old_peer(void)
 	/* Joining one: its welcome says nothing */
 	g_join = 1;
 	g_scan_state = 1;
-	g_scan[0] = "ZyperOS-Link-Pixel 2 0C11";
+	g_scan[0] = "Retronos-Link-Pixel 2 0C11";
 	g_nscan = 1;
 	link_join_look("Tetris");
 	run(100);

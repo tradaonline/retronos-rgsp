@@ -102,7 +102,7 @@ def run(device, tmp, menu_alone):
     logfile = tmp / f'{base.name}.log'
     log = open(logfile, 'w')
     p = subprocess.Popen([str(BINARY), '--device', device], env=env, stdout=log, stderr=subprocess.STDOUT)
-    shots = base / 'Screenshots/ZyperOS'
+    shots = base / 'Screenshots/Retronos'
 
     def step():
         said = [l for l in logfile.read_text().splitlines() if l.startswith('tour: the ') and l.endswith(' step')]

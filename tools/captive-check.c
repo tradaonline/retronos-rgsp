@@ -122,14 +122,14 @@ static void qr(void)
 	char t[160];
 
 	puts("qr text");
-	CHECK(captive_wifi_qr(t, sizeof t, "ZyperOS-7Q2K", "q7mx-3kpa") &&
-	      !strcmp(t, "WIFI:T:WPA;S:ZyperOS-7Q2K;P:q7mx-3kpa;;"), "the plain form");
+	CHECK(captive_wifi_qr(t, sizeof t, "Retronos-7Q2K", "q7mx-3kpa") &&
+	      !strcmp(t, "WIFI:T:WPA;S:Retronos-7Q2K;P:q7mx-3kpa;;"), "the plain form");
 	CHECK(captive_wifi_qr(t, sizeof t, "a;b,c:d\"e\\f", "p;w") &&
 	      !strcmp(t, "WIFI:T:WPA;S:a\\;b\\,c\\:d\\\"e\\\\f;P:p\\;w;;"), "every special escaped");
 	CHECK(captive_wifi_qr(t, sizeof t, "Zyper's Pixel 2", "x") &&
 	      !strcmp(t, "WIFI:T:WPA;S:Zyper's Pixel 2;P:x;;"), "an apostrophe and spaces as they are");
-	CHECK(!captive_wifi_qr(t, 20, "ZyperOS-7Q2K", "q7mx-3kpa") && t[0] == '\0', "too long: nothing");
-	CHECK(captive_wifi_qr(t, 40, "ZyperOS-7Q2K", "q7mx-3kpa") && strlen(t) == 39, "exactly fits");
+	CHECK(!captive_wifi_qr(t, 20, "Retronos-7Q2K", "q7mx-3kpa") && t[0] == '\0', "too long: nothing");
+	CHECK(captive_wifi_qr(t, 41, "Retronos-7Q2K", "q7mx-3kpa") && strlen(t) == 40, "exactly fits");
 }
 
 static void password(void)
