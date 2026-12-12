@@ -2128,6 +2128,23 @@ static size_t codec_write(const int16_t *frames, size_t n)
 	if (queued >= cap) return 0;
 	if (n > cap - queued) n = cap - queued;
 	w = snd_pcm_writei(g_codec, frames, n);
+	/* Run dry after the room was read: the kernel marks the stream so only
+	 * at a period's end, which can fall between the two calls. Ready again
+	 * and written, as when the room says so (ALSA's own recovery, alsa-lib's
+	 * snd_pcm_recover): returned as refused, the write's frames were dropped
+	 * for good, and the drop raised the CPU's power for the rest of the game
+	 * (diatom/src/main.c, power_trouble) - at the start of every game on the
+	 * RG SP, where the stream runs dry once before the first frame's sound
+	 * (2026-12-11). */
+	if (w == -EPIPE) {
+		g_codec_xruns++;
+		if ((r = snd_pcm_prepare(g_codec)) < 0) {
+			codec_say(DIATOM_LOG_WARN, "rgsp: the codec not ready again after running dry (%s)",
+			          snd_strerror(r));
+			return 0;
+		}
+		w = snd_pcm_writei(g_codec, frames, n);
+	}
 	if (w == -EAGAIN) return 0;
 	if (w < 0) {
 		codec_say(DIATOM_LOG_WARN, "rgsp: the codec refused a write (%s)", snd_strerror((int)w));
