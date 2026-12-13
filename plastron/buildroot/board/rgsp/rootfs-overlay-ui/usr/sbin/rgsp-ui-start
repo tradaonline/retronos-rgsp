@@ -223,6 +223,42 @@ mkfifo /tmp/zyperos_ready
 		sync
 		"$cmd" -f
 	}
+	# The launcher's tab-separated handoff (launch_port). Keep an empty game
+	# field: shell read with tab in IFS would collapse it into the next field.
+	run_port_request() (
+		IFS= read -r req < /tmp/zyperos_port || req=
+		rm -f /tmp/zyperos_port || exit 1
+		tab=$(printf '\t')
+		case $req in *"$tab"*) ;; *) exit 1 ;; esac
+		port=$(realpath "${req%%"$tab"*}") || exit 1
+		req=${req#*"$tab"}
+		case $req in *"$tab"*"$tab"*) ;; *) exit 1 ;; esac
+		game=${req%%"$tab"*}
+		case "$port" in
+			/mnt/SDCARD/Roms/Ports/*.[Ss][Hh]) ;;
+			/mnt/SDCARD/Emulators/*.[Ss][Hh]|/usr/share/retronos/ZyperOS/*.[Ss][Hh]) ;;
+			*) exit 1 ;;
+		esac
+		[ -f "$port" ] && [ -r "$port" ] || exit 1
+		if [ -n "$game" ]; then
+			game=$(realpath "$game") || exit 1
+			case "$game" in /mnt/SDCARD/Roms/*) ;; *) exit 1 ;; esac
+			[ -f "$game" ] || exit 1
+		fi
+		cd "${port%/*}" || exit 1
+		if diatom_running; then
+			kill "$dpid" 2>/dev/null || true
+			i=0
+			while diatom_running && [ "$i" -lt 30 ]; do
+				sleep 0.1
+				i=$((i + 1))
+			done
+			diatom_running && exit 1
+		fi
+		# p6 stays noexec; the port launcher stages its executable.
+		exec sh "$port" ${game:+"$game"}
+	)
+	rm -f /tmp/zyperos_port
 	while true; do
 		rm -f /tmp/zyperos_poweroff /tmp/zyperos_reboot /tmp/zyperos_restart
 		/usr/share/retronos/ZyperOS/zyperos.elf >> "$LOG" 2>&1
@@ -230,6 +266,14 @@ mkfifo /tmp/zyperos_ready
 		[ -p /tmp/zyperos_ready ] && : > /tmp/zyperos_ready &
 		printf '=== zyperos.elf exited rc=%s ===\n' "$rc" >> "$LOG"
 		sync
+		if [ "$rc" = 0 ] && [ -f /tmp/zyperos_port ] &&
+		   [ ! -f /tmp/zyperos_reboot ] && [ ! -f /tmp/zyperos_poweroff ] &&
+		   [ ! -f /tmp/zyperos_restart ]; then
+			run_port_request >> "$LOG" 2>&1
+			printf '=== port exited rc=%s ===\n' "$?" >> "$LOG"
+			/usr/share/retronos/ZyperOS/zyperos.elf --port-played >> "$LOG" 2>&1
+		fi
+		rm -f /tmp/zyperos_port
 		if [ -f /tmp/zyperos_reboot ]; then
 			clean_halt reboot
 			break
@@ -239,10 +283,6 @@ mkfifo /tmp/zyperos_ready
 		elif [ -f /tmp/zyperos_restart ]; then
 			start_diatom
 			continue
-		fi
-		if [ "$rc" = 0 ]; then
-			clean_halt poweroff
-			break
 		fi
 		sleep 1
 		start_diatom
