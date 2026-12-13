@@ -7,6 +7,7 @@
 #include "aout_route.h"
 #include "app.h"
 #include "devmode.h"
+#include "devmode_screen.h" /* dev_mode_on */
 #include "hotpanel.h"   /* hotpanel_code: the QR codes on the last page */
 #include "lastboot.h"
 #include "ingame_screen.h"
@@ -326,7 +327,7 @@ void about_refresh(about_view *v, unsigned now)
 	 * "Channels"), as Developer Mode is below */
 	if (g_up_test && up_have())
 		v->system[v->nsystem++] = (menu_row){ T(S_UPDATE_CHANNEL), T(S_UPDATE_CHANNEL_TEST), false };
-	if (devmode_unlocked(db_dev())) {
+	if (dev_mode_on()) {
 		v->system[v->nsystem++] = (menu_row){ T(S_SYSMENU_DEVELOPER), T(S_MENU_ON_TITLE), false };
 	} else if (devmode_hold_permille(&v->hold, now) > 0) {
 		/* The row comes with the hold, its bar drawn over its value (about_draw) */
@@ -452,7 +453,7 @@ void about_screen(app *a)
 		 * either, starts again; once it is on there is nothing left to hold.
 		 * What the hand holds (in_state's `held`), on every handheld alike:
 		 * the Pixel 2's L2 and R2 are taps let go, and held all the same. */
-		if (page != 0 || devmode_unlocked(db_dev())) {
+		if (page != 0 || dev_mode_on()) {
 			devmode_hold_reset(&v.hold);
 		} else if (devmode_hold_step(&v.hold,
 		                             a->in.held[IN_L2] && a->in.held[IN_R2],
@@ -460,8 +461,14 @@ void about_screen(app *a)
 			menu_row said[2] = { { T(S_DEVMODE_IS_ON), NULL, false },
 			                     { T(S_DEVMODE_WHERE), NULL, false } };
 
-			devmode_set(db_dev(), true);
-			usblink_release_dev(true);
+			/* On as Connections' row would turn it on: a development
+			 * image's own setting, a release image's unlock */
+			if (usblink_dev_image()) {
+				usblink_set_developer(db_dev(), P_USERDATA, true);
+			} else {
+				devmode_set(db_dev(), true);
+				usblink_release_dev(true);
+			}
 			fprintf(stderr, "devmode: on\n");
 			uisound_play(DS_SOUND_ACCEPT);
 			timed_message(a, T(S_SYSMENU_DEVELOPER), said, 2, 0, MENU_ZYPEROS);

@@ -28,6 +28,7 @@
 #include "clock_screen.h"
 #include "collect_screen.h"
 #include "devmode.h"
+#include "devmode_screen.h" /* dev_mode_on */
 #include "esmedia.h"
 #include "folderart.h"
 #include "homesys_screen.h"
@@ -87,13 +88,6 @@ static bool dev_offered(void)
 	return true;
 }
 
-/* MENU's Developer Mode row: on a development image the link-always-bound
- * setting (usblink.h); on a release image, where the row is there only once
- * Developer Mode is unlocked, that it is on (the row opens its page) */
-static bool dev_row_on(void)
-{
-	return usblink_dev_image() ? usblink_developer(db_dev()) : devmode_unlocked(db_dev());
-}
 
 /* MENU's USB rows: on a device where usbrole decides (or a shot that
  * says so), and USB Device while a plug waits */
@@ -1187,7 +1181,7 @@ int menu_build(app *a, screen_id screen, int sys,
 	/* A way out to the internet with no radio: a phone's tethering */
 	u.online = net_internet(NULL);
 	u.no_developer = !dev_offered();
-	u.developer  = dev_row_on();
+	u.developer  = dev_mode_on();
 	u.hotspot = hotspot_available();     /* two stats, no fork */
 	/* File Transfer behind the shelf: its row says so, under its name */
 	u.xfer = xs_row_value();

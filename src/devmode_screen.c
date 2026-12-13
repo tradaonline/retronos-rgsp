@@ -33,6 +33,11 @@
 #include <time.h>
 #include <unistd.h>
 
+bool dev_mode_on(void)
+{
+	return usblink_dev_image() ? usblink_developer(db_dev()) : devmode_unlocked(db_dev());
+}
+
 /* ---- Developer Mode's SSH, on a release image (devmode.h) -----------------
  *
  * While Developer Mode is on and a computer is on the cable, SSH runs on the

@@ -21,4 +21,9 @@ int dev_rows(menu_row rows[DEV_ROWS], char lines[DEV_LINES][DEV_LINE], bool over
              bool up, const char *ip, const char *name, const char *pw, int nkeys, const char *ssh);
 int dev_wifi_lines(app *a, char lines[4][LB_LINE], menu_row rows[5]);
 
+/* Whether Developer Mode is on, as MENU > Connections' row and About both
+ * say it: on a development image the setting its row turns over (usblink.h,
+ * "developer"), on a release image the unlock (devmode.h, "devmode") */
+bool dev_mode_on(void);
+
 #endif
