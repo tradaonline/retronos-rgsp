@@ -81,7 +81,15 @@ static uint8_t                  *g_fb;
 static size_t                    g_fb_size;
 static struct fb_var_screeninfo  g_vinfo;
 static struct fb_fix_screeninfo  g_finfo;
+static uint32_t                  g_fb_stride;
 static int                       g_pages;
+
+static uint32_t fb_effective_stride(void)
+{
+	uint32_t vw = g_vinfo.xres_virtual > g_vinfo.xres ? g_vinfo.xres_virtual : g_vinfo.xres;
+	uint32_t min_stride = vw * 4u;
+	return g_finfo.line_length >= min_stride ? g_finfo.line_length : min_stride;
+}
 /* The page on glass when a session's first frame came: the launcher's
  * front (host_page_take), where the stop parks; -1 between sessions */
 static int                       g_host_page = -1;
@@ -107,6 +115,108 @@ static rgsp_extpad_mon   g_extpad = RGSP_EXTPAD_MON_INIT;
 static int               g_ext_port = 1;
 static int               g_ext_layout = RGSP_EXT_LAYOUT_NINTENDO;
 static uint32_t          g_ext_p1_buttons;
+
+/* Non-blocking worker thread for external/Bluetooth controller rumble, so cores
+ * (e.g. flycast2021) never stall retro_run waiting on a BT HID write. */
+static pthread_mutex_t   g_ext_rmx = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t    g_ext_rcv = PTHREAD_COND_INITIALIZER;
+static pthread_t         g_ext_rthread;
+static bool              g_ext_rrunning;
+static bool              g_ext_rstop;
+static bool              g_ext_rwant;
+static uint16_t          g_ext_rs, g_ext_rw;
+static uint16_t          g_ext_sent_s, g_ext_sent_w;
+static int               g_ext_rfd = -1;
+static int               g_ext_src_rfd = -1;
+static rgsp_rumble_kind  g_ext_rkind = RGSP_RUMBLE_NONE;
+static int               g_ext_ff_id = -1;
+static bool              g_ext_rplaying;
+static bool              g_ext_active;
+
+static void *ext_rumble_worker(void *arg)
+{
+	(void)arg;
+	pthread_mutex_lock(&g_ext_rmx);
+	while (!g_ext_rstop) {
+		while (!g_ext_rstop && !g_ext_rwant)
+			pthread_cond_wait(&g_ext_rcv, &g_ext_rmx);
+		if (g_ext_rstop) break;
+		g_ext_rwant = false;
+		uint16_t s = g_ext_rs, w = g_ext_rw;
+		int fd = g_ext_rfd;
+		rgsp_rumble_kind kind = g_ext_rkind;
+		int ff_id = g_ext_ff_id;
+		bool playing = g_ext_rplaying;
+		if (s == g_ext_sent_s && w == g_ext_sent_w) continue;
+		pthread_mutex_unlock(&g_ext_rmx);
+		bool ok = rgsp_extpad_rumble_write_fd(fd, kind, &ff_id, &playing, s, w, 0);
+		pthread_mutex_lock(&g_ext_rmx);
+		if (fd == g_ext_rfd) {
+			g_ext_ff_id = ff_id;
+			g_ext_rplaying = playing;
+			if (ok) { g_ext_sent_s = s; g_ext_sent_w = w; }
+		}
+	}
+	if (g_ext_rfd >= 0 && (g_ext_sent_s || g_ext_sent_w || g_ext_rplaying)) {
+		int fd = g_ext_rfd, ff_id = g_ext_ff_id;
+		rgsp_rumble_kind kind = g_ext_rkind;
+		bool playing = g_ext_rplaying;
+		pthread_mutex_unlock(&g_ext_rmx);
+		rgsp_extpad_rumble_write_fd(fd, kind, &ff_id, &playing, 0, 0, 0);
+		pthread_mutex_lock(&g_ext_rmx);
+	}
+	pthread_mutex_unlock(&g_ext_rmx);
+	return NULL;
+}
+
+static void ext_rumble_sync(void)
+{
+	int want_src = rgsp_extpad_has_rumble(&g_extpad) ? g_extpad.rumble_fd : -1;
+
+	if (want_src == g_ext_src_rfd) return;
+	int dupfd = want_src >= 0 ? fcntl(want_src, F_DUPFD_CLOEXEC, 0) : -1;
+	pthread_mutex_lock(&g_ext_rmx);
+	if (g_ext_rfd >= 0) close(g_ext_rfd);
+	g_ext_src_rfd = want_src;
+	g_ext_rfd = dupfd;
+	g_ext_rkind = dupfd >= 0 ? g_extpad.rumble_kind : RGSP_RUMBLE_NONE;
+	g_ext_ff_id = -1;
+	g_ext_rplaying = false;
+	g_ext_sent_s = g_ext_sent_w = 0;
+	g_ext_rwant = false;
+	pthread_mutex_unlock(&g_ext_rmx);
+}
+
+static void ext_rumble_set(uint16_t strong, uint16_t weak)
+{
+	pthread_mutex_lock(&g_ext_rmx);
+	if (!g_ext_rrunning && !g_ext_rstop) {
+		if (pthread_create(&g_ext_rthread, NULL, ext_rumble_worker, NULL) == 0)
+			g_ext_rrunning = true;
+	}
+	g_ext_rs = strong;
+	g_ext_rw = weak;
+	g_ext_rwant = true;
+	pthread_cond_signal(&g_ext_rcv);
+	pthread_mutex_unlock(&g_ext_rmx);
+}
+
+static void ext_rumble_stop(void)
+{
+	pthread_mutex_lock(&g_ext_rmx);
+	g_ext_rstop = true;
+	pthread_cond_signal(&g_ext_rcv);
+	bool join = g_ext_rrunning;
+	g_ext_rrunning = false;
+	pthread_mutex_unlock(&g_ext_rmx);
+	if (join) pthread_join(g_ext_rthread, NULL);
+	if (g_ext_rfd >= 0) {
+		close(g_ext_rfd);
+		g_ext_rfd = -1;
+	}
+	g_ext_src_rfd = -1;
+	g_ext_rkind = RGSP_RUMBLE_NONE;
+}
 
 static uint32_t g_opaque;
 
@@ -447,7 +557,7 @@ static void dot_page(uint8_t *base, diatom_rect dst, bool draw)
 
 	for (dy = -DOT_R; dy <= DOT_R; dy++) {
 		const int v = DOT_R * DOT_R - dy * dy, y = cy + dy;
-		uint32_t *row = (uint32_t *)(base + (size_t)y * g_finfo.line_length);
+		uint32_t *row = (uint32_t *)(base + (size_t)y * g_fb_stride);
 		bool covered = y >= dst.y && y < dst.y + dst.h;
 		int dx = 0, x;
 
@@ -506,7 +616,7 @@ static void draw_overlay(uint8_t *base)
 	if (!g_ov || y0 < 0 || x0 < 0) return;
 
 	for (y = 0; y < g_ov_h; y++) {
-		uint32_t *row = (uint32_t *)(base + (size_t)(y0 + y) * g_finfo.line_length);
+		uint32_t *row = (uint32_t *)(base + (size_t)(y0 + y) * g_fb_stride);
 		const uint8_t *src = g_ov + (size_t)y * (size_t)g_ov_w * 4;
 		const uint32_t *under = g_ov_under ? g_ov_under + (size_t)y * (size_t)g_ov_w : NULL;
 
@@ -538,7 +648,7 @@ static void clear_overlay(uint8_t *base, diatom_rect r, diatom_rect dst)
 	int y, x;
 
 	for (y = r.y; y < r.y + r.h; y++) {
-		uint32_t *row = (uint32_t *)(base + (size_t)y * g_finfo.line_length);
+		uint32_t *row = (uint32_t *)(base + (size_t)y * g_fb_stride);
 		bool covered = y >= dst.y && y < dst.y + dst.h;
 
 		for (x = r.x; x < r.x + r.w; x++) {
@@ -631,7 +741,7 @@ static void draw_bar(uint8_t *base, diatom_rect dst)
 	int y, x;
 
 	for (y = r.y; y < r.y + r.h; y++) {
-		uint32_t *row = (uint32_t *)(base + (size_t)y * g_finfo.line_length) + r.x;
+		uint32_t *row = (uint32_t *)(base + (size_t)y * g_fb_stride) + r.x;
 		const uint32_t *src = g_bar_px + (size_t)(y - g_bar_y) * (size_t)g_bar_w + (r.x - g_bar_x);
 		const uint32_t *under = g_bar_under + (size_t)(y - r.y) * (size_t)r.w;
 		const bool covered = y >= dst.y && y < dst.y + dst.h;
@@ -734,7 +844,7 @@ static void hud_page(uint8_t *base, int page, diatom_rect dst)
 	if (r.w == 0) return;
 	clear_overlay(base, r, dst);
 	for (yy = 0; yy < r.h; yy++) {
-		uint32_t *row = (uint32_t *)(base + (size_t)(r.y + yy) * g_finfo.line_length) + r.x;
+		uint32_t *row = (uint32_t *)(base + (size_t)(r.y + yy) * g_fb_stride) + r.x;
 		const uint32_t *src = g_hudc_px + (size_t)yy * (size_t)r.w;
 
 		for (xx = 0; xx < r.w; xx++) {
@@ -760,7 +870,7 @@ static void hud_page(uint8_t *base, int page, diatom_rect dst)
 
 static uint8_t *page_base(int page)
 {
-	return g_fb + (size_t)page * g_vinfo.yres * g_finfo.line_length;
+	return g_fb + (size_t)page * g_vinfo.yres * g_fb_stride;
 }
 
 static int flip_drain(void)
@@ -841,6 +951,10 @@ static void vbl_mark(uint64_t at)
  * TCON really makes; 0 when they are missing or make no sense */
 static double panel_refresh_hz(void)
 {
+	if (g_hdmi_on) {
+		port_logf(DIATOM_LOG_INFO, "rgsp: HDMI output refreshes at 60.000 Hz");
+		return 60.0;
+	}
 	const struct fb_var_screeninfo *v = &g_vinfo;
 	double htotal = (double)v->xres + v->left_margin + v->right_margin + v->hsync_len;
 	double vtotal = (double)v->yres + v->upper_margin + v->lower_margin + v->vsync_len;
@@ -934,7 +1048,7 @@ static void clear_pages(void)
 	if (!g_bd_px) return;
 	for (pg = 0; pg < g_pages; pg++)
 		for (y = 0; y < (int)g_vinfo.yres; y++)
-			memcpy(page_base(pg) + (size_t)y * g_finfo.line_length,
+			memcpy(page_base(pg) + (size_t)y * g_fb_stride,
 			       g_bd_px + (size_t)y * g_vinfo.xres, (size_t)g_vinfo.xres * sizeof *p);
 }
 
@@ -976,13 +1090,13 @@ static void park(diatom_park park_mode, int front)
 
 	if (park_mode == DIATOM_PARK_BLANK) {
 		uint32_t *q = (uint32_t *)page_base(pg);
-		size_t n = (size_t)g_vinfo.yres * g_finfo.line_length / sizeof *q, i;
+		size_t n = (size_t)g_vinfo.yres * g_fb_stride / sizeof *q, i;
 
 		for (i = 0; i < n; i++) q[i] = g_opaque;
 	} else {
 		if (front == pg) return;
 		memcpy(page_base(pg), page_base(front),
-		       (size_t)g_vinfo.yres * g_finfo.line_length);
+		       (size_t)g_vinfo.yres * g_fb_stride);
 	}
 
 	v = g_vinfo;
@@ -1109,8 +1223,8 @@ static bool pages_start(void)
 			EGL_HEIGHT, (EGLint)g_vinfo.yres,
 			EGL_LINUX_DRM_FOURCC_EXT, (EGLint)fourcc,
 			EGL_DMA_BUF_PLANE0_FD_EXT, g_dmabuf_fd,
-			EGL_DMA_BUF_PLANE0_OFFSET_EXT, (EGLint)((size_t)i * g_vinfo.yres * g_finfo.line_length),
-			EGL_DMA_BUF_PLANE0_PITCH_EXT, (EGLint)g_finfo.line_length,
+			EGL_DMA_BUF_PLANE0_OFFSET_EXT, (EGLint)((size_t)i * g_vinfo.yres * g_fb_stride),
+			EGL_DMA_BUF_PLANE0_PITCH_EXT, (EGLint)g_fb_stride,
 			EGL_NONE
 		};
 
@@ -1748,7 +1862,7 @@ static void blit(uint8_t *page, const void *src, int w, int h, size_t pitch,
 
 	for (y = y0; y < y1; y++) {
 		diatom_tap ty = g_rowmap[y - dst.y];
-		uint32_t *row = (uint32_t *)(page + (size_t)y * g_finfo.line_length);
+		uint32_t *row = (uint32_t *)(page + (size_t)y * g_fb_stride);
 		bool band = under && y >= uy0 && y < uy0 + g_ov_h;
 		bool bar_band = bar_under && y >= g_bar_rect.y && y < g_bar_rect.y + g_bar_rect.h;
 		uint32_t *out = band || bar_band ? g_under_row : row;
@@ -1954,12 +2068,12 @@ bool diatom_port_shown(void *xrgb, int w, int h)
 	    g_vinfo.bits_per_pixel != 32)
 		return false;
 	if (ioctl(g_fb_fd, FBIOGET_VSCREENINFO, &v) != 0) return false;
-	if ((size_t)(v.yoffset + (unsigned)h) * g_finfo.line_length > g_fb_size ||
-	    (size_t)(v.xoffset + (unsigned)w) * 4 > g_finfo.line_length)
+	if ((size_t)(v.yoffset + (unsigned)h) * g_fb_stride > g_fb_size ||
+	    (size_t)(v.xoffset + (unsigned)w) * 4 > g_fb_stride)
 		return false;
 	for (y = 0; y < h; y++)
 		memcpy(out + (size_t)y * (size_t)w,
-		       g_fb + (size_t)(v.yoffset + (unsigned)y) * g_finfo.line_length + (size_t)v.xoffset * 4,
+		       g_fb + (size_t)(v.yoffset + (unsigned)y) * g_fb_stride + (size_t)v.xoffset * 4,
 		       (size_t)w * 4);
 	return true;
 }
@@ -2447,6 +2561,7 @@ void diatom_port_input_poll(void)
 
 	rgsp_extpad_poll(&g_extpad);
 	if (was_fd < 0 && g_extpad.fd >= 0) extpad_reload_cfg();
+	ext_rumble_sync();
 	g_ext_p1_buttons = (g_extpad.fd >= 0 && g_ext_port == 1)
 	                 ? ext_to_diatom_bits(g_extpad.buttons) : 0;
 
@@ -2547,11 +2662,24 @@ void diatom_port_input_reset(void)
 
 bool diatom_port_rumble(uint16_t strong, uint16_t weak, float scale)
 {
-	if (!g_rumble_ok) return false;
+	uint16_t s, w;
+
 	if (scale < 0.0f) scale = 0.0f;
 	if (scale > 1.0f) scale = 1.0f;
-	return evdev_rumble_set((uint16_t)lroundf((float)strong * scale),
-	                        (uint16_t)lroundf((float)weak * scale));
+	s = (uint16_t)lroundf((float)strong * scale);
+	w = (uint16_t)lroundf((float)weak * scale);
+	if (g_ext_port == 1 && rgsp_extpad_has_rumble(&g_extpad)) {
+		if (g_rumble_ok) evdev_rumble_set(0, 0);
+		g_ext_active = (s || w);
+		ext_rumble_set(s, w);
+		return true;
+	}
+	if (g_ext_active) {
+		g_ext_active = false;
+		ext_rumble_set(0, 0);
+	}
+	if (!g_rumble_ok) return false;
+	return evdev_rumble_set(s, w);
 }
 
 /* ---- Levels ---- */
@@ -2701,7 +2829,7 @@ static bool cpu_capture(const char *path)
 	front = flip_drain();
 	s = SDL_CreateRGBSurfaceFrom(page_base(front),
 	                             (int)g_vinfo.xres, (int)g_vinfo.yres, 32,
-	                             (int)g_finfo.line_length,
+	                             (int)g_fb_stride,
 	                             0xffu << g_vinfo.red.offset,
 	                             0xffu << g_vinfo.green.offset,
 	                             0xffu << g_vinfo.blue.offset, 0);
@@ -2808,6 +2936,10 @@ bool diatom_port_init(diatom_port_caps *out)
 		fprintf(stderr, "fb0 is %ubpp, port expects 32\n", g_vinfo.bits_per_pixel);
 		return false;
 	}
+	/* Allwinner H700 sunxi-disp2 has no fb_set_par, so fix.line_length
+	 * stays at boot's LCD stride after HDMI resize while DE2 and libmali
+	 * use xres_virtual * 4. */
+	g_fb_stride = fb_effective_stride();
 
 	/* The pages a pan can reach are yres_virtual's, not the memory's. The
 	 * disp2 driver gives fb0 two (720x960) in memory for more than five
@@ -2819,7 +2951,7 @@ bool diatom_port_init(diatom_port_caps *out)
 	 * height), as many as the memory holds up to FB_PAGES, and then counted
 	 * as the driver has them. The launcher's Mali surface, made after,
 	 * takes all of them (host_page_take). */
-	g_pages = (int)(g_finfo.smem_len / ((size_t)g_vinfo.yres * g_finfo.line_length));
+	g_pages = (int)(g_finfo.smem_len / ((size_t)g_vinfo.yres * g_fb_stride));
 	if (g_pages > FB_PAGES) g_pages = FB_PAGES;
 	if (g_pages < 1) { fprintf(stderr, "fb0 too small for one page\n"); return false; }
 	if (g_vinfo.yres_virtual < (uint32_t)g_pages * g_vinfo.yres) {
@@ -2836,6 +2968,7 @@ bool diatom_port_init(diatom_port_caps *out)
 			perror("FBIOGET_SCREENINFO");
 			return false;
 		}
+		g_fb_stride = fb_effective_stride();
 		port_logf(DIATOM_LOG_INFO, "rgsp: fb0's pannable height %u -> %u lines",
 		          was, g_vinfo.yres_virtual);
 	}
@@ -2843,7 +2976,7 @@ bool diatom_port_init(diatom_port_caps *out)
 		g_pages = (int)(g_vinfo.yres_virtual / g_vinfo.yres);
 	if (g_pages < 1) { fprintf(stderr, "fb0 pans over no whole page\n"); return false; }
 
-	g_fb_size = (size_t)g_pages * g_vinfo.yres * g_finfo.line_length;
+	g_fb_size = (size_t)g_pages * g_vinfo.yres * g_fb_stride;
 	g_fb = mmap(NULL, g_fb_size, PROT_READ | PROT_WRITE, MAP_SHARED, g_fb_fd, 0);
 	if (g_fb == MAP_FAILED) { perror("mmap fb0"); g_fb = NULL; return false; }
 
@@ -2873,6 +3006,7 @@ bool diatom_port_init(diatom_port_caps *out)
 	pad_resync();
 	extpad_reload_cfg();
 	rgsp_extpad_init(&g_extpad, g_ext_layout);
+	ext_rumble_sync();
 	g_ext_p1_buttons = (g_extpad.fd >= 0 && g_ext_port == 1)
 	                 ? ext_to_diatom_bits(g_extpad.buttons) : 0;
 	/* The GPU path last: it needs the pages and the flip thread */
@@ -2880,7 +3014,7 @@ bool diatom_port_init(diatom_port_caps *out)
 
 	port_logf(DIATOM_LOG_INFO,
 	          "rgsp: fb %ux%u stride %u, %d page(s), audio %d Hz, gamepad %s, rumble %s",
-	          g_vinfo.xres, g_vinfo.yres, g_finfo.line_length, g_pages,
+	          g_vinfo.xres, g_vinfo.yres, g_fb_stride, g_pages,
 	          AUDIO_RATE, g_pad_fd >= 0 ? "found" : "none", g_rumble_ok ? "ok" : "none");
 
 	out->surface_w           = (int)g_vinfo.xres;
@@ -2919,6 +3053,7 @@ void diatom_port_shutdown(void)
 	if (g_fb)            munmap(g_fb, g_fb_size);
 	if (g_fb_fd >= 0)    close(g_fb_fd);
 	if (g_pad_fd >= 0)   close(g_pad_fd);
+	ext_rumble_stop();
 	rgsp_extpad_close(&g_extpad);
 	rgsp_jack_close(&g_jack_mon);
 	heat_fds_close();

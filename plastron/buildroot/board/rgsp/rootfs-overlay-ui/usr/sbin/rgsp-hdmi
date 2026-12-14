@@ -40,6 +40,9 @@ case "${1:-}" in
 		# DISP_OUTPUT_TYPE_HDMI (4), DISP_TV_MOD_720P_60HZ (5), RGB (0),
 		# SDR (0x4), BT.709 (0x101), dvi_hdmi=2
 		dispdbg_switch "4 5 0 0 0x4 0x101 2 0 0 8"
+		if [ -x /usr/sbin/rgsp-fbmode ]; then
+			/usr/sbin/rgsp-fbmode 1280 720 2>/dev/null || true
+		fi
 		: > "$HDMI_FLAG"
 		if grep -q 'ahubhdmi' /proc/asound/cards 2>/dev/null; then
 			cat > "$ASOUND_HDMI" <<'EOF'
@@ -55,6 +58,9 @@ EOF
 	off)
 		# DISP_OUTPUT_TYPE_LCD (1), mode 0
 		dispdbg_switch "1 0 0 0 0x4 0x101 0 0 0 8"
+		if [ -x /usr/sbin/rgsp-fbmode ]; then
+			/usr/sbin/rgsp-fbmode 720 480 2>/dev/null || true
+		fi
 		rm -f "$HDMI_FLAG" "$ASOUND_HDMI"
 		;;
 	*)

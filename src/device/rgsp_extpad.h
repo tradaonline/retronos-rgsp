@@ -96,9 +96,15 @@ static inline void rgsp_extpad_cfg_read(int *port, int *layout)
 	rgsp_extpad_cfg_read_at(RGSP_EXTPAD_CFG, port, layout);
 }
 
+typedef enum {
+	RGSP_HID_STD = 0,       /* Standard Linux gamepad (!BTN_C || !BTN_Z) */
+	RGSP_HID_COMPACT10 = 1, /* 10-button sequential HID + analog L2/R2 (045e:02e0) */
+	RGSP_HID_COMPACT12 = 2  /* 12..14-button sequential HID with digital L2/R2 (Switch Pro 0x3f) */
+} rgsp_hid_kind;
+
 /* Pure evdev key code mapper using numeric Linux constants so host checks
  * do not require <linux/input-event-codes.h>. */
-static inline int rgsp_extpad_map_key(int code, bool compact_hid, int layout)
+static inline int rgsp_extpad_map_key(int code, rgsp_hid_kind kind, int layout)
 {
 	bool nintendo = (layout != RGSP_EXT_LAYOUT_XBOX);
 
@@ -107,9 +113,27 @@ static inline int rgsp_extpad_map_key(int code, bool compact_hid, int layout)
 	case 0x221: return RGSP_EXT_DOWN;   /* BTN_DPAD_DOWN */
 	case 0x222: return RGSP_EXT_LEFT;   /* BTN_DPAD_LEFT */
 	case 0x223: return RGSP_EXT_RIGHT;  /* BTN_DPAD_RIGHT */
+	case 139:                           /* KEY_MENU (System Main Menu, e.g. 045e:02e0 Xbox Home) */
+	case 172:   return RGSP_EXT_MENU;   /* KEY_HOMEPAGE */
 	default: break;
 	}
-	if (compact_hid) {
+	if (kind == RGSP_HID_COMPACT10) {
+		switch (code) {
+		case 0x130: return nintendo ? RGSP_EXT_B : RGSP_EXT_A; /* BTN_SOUTH */
+		case 0x131: return nintendo ? RGSP_EXT_A : RGSP_EXT_B; /* BTN_EAST */
+		case 0x132: return nintendo ? RGSP_EXT_Y : RGSP_EXT_X; /* BTN_C */
+		case 0x133: return nintendo ? RGSP_EXT_X : RGSP_EXT_Y; /* BTN_NORTH */
+		case 0x134: return RGSP_EXT_L1;     /* BTN_WEST */
+		case 0x135: return RGSP_EXT_R1;     /* BTN_Z */
+		case 0x136: return RGSP_EXT_SELECT; /* BTN_TL -> View/Select */
+		case 0x137: return RGSP_EXT_START;  /* BTN_TR -> Menu/Start */
+		case 0x138: return RGSP_EXT_L3;     /* BTN_TL2 -> L3 */
+		case 0x139: return RGSP_EXT_R3;     /* BTN_TR2 -> R3 */
+		case 0x13c: return RGSP_EXT_MENU;   /* BTN_MODE */
+		default: return -1;
+		}
+	}
+	if (kind == RGSP_HID_COMPACT12) {
 		switch (code) {
 		case 0x130: return nintendo ? RGSP_EXT_B : RGSP_EXT_A; /* BTN_SOUTH */
 		case 0x131: return nintendo ? RGSP_EXT_A : RGSP_EXT_B; /* BTN_EAST */
@@ -139,8 +163,7 @@ static inline int rgsp_extpad_map_key(int code, bool compact_hid, int layout)
 	case 0x13a:                         /* BTN_SELECT */
 	case 158:   return RGSP_EXT_SELECT; /* KEY_BACK */
 	case 0x13b: return RGSP_EXT_START;  /* BTN_START */
-	case 0x13c:                         /* BTN_MODE */
-	case 172:   return RGSP_EXT_MENU;   /* KEY_HOMEPAGE */
+	case 0x13c: return RGSP_EXT_MENU;   /* BTN_MODE */
 	case 0x13d: return RGSP_EXT_L3;     /* BTN_THUMBL */
 	case 0x13e: return RGSP_EXT_R3;     /* BTN_THUMBR */
 	default: return -1;
@@ -168,28 +191,75 @@ static inline bool rgsp_extpad_trig_down(int val, int minv, int maxv)
 	return maxv > minv && (long long)(val - minv) * 4LL > (long long)(maxv - minv);
 }
 
+/* HID Usage Page: Physical Interface (0x05 0x0f), Usage PID Set Effect (0x09 0x21),
+ * Report ID 3 (0x85 0x03) — used by Xbox Wireless BT PID rumble over hidraw. */
+static inline bool rgsp_extpad_has_pid_report3(const uint8_t *desc, size_t len)
+{
+	static const uint8_t sig[6] = { 0x05, 0x0f, 0x09, 0x21, 0x85, 0x03 };
+
+	if (!desc || len < sizeof sig) return false;
+	for (size_t i = 0; i <= len - sizeof sig; i++) {
+		if (memcmp(desc + i, sig, sizeof sig) == 0)
+			return true;
+	}
+	return false;
+}
+
+static inline void rgsp_extpad_rumble_report(uint16_t strong, uint16_t weak,
+                                             uint8_t duration_10ms, uint8_t out[9])
+{
+	uint8_t s = (uint8_t)(((unsigned)strong * 100u + 32767u) / 65535u);
+	uint8_t w = (uint8_t)(((unsigned)weak   * 100u + 32767u) / 65535u);
+
+	if (strong > 0 && s == 0) s = 1;
+	if (weak > 0 && w == 0) w = 1;
+	out[0] = 0x03; /* Report ID 3: PID Set Effect */
+	out[1] = 0x03; /* Enable left/weak (0x01) + right/strong (0x02) actuators */
+	out[2] = 0x00; /* Left trigger actuator magnitude */
+	out[3] = 0x00; /* Right trigger actuator magnitude */
+	out[4] = s;    /* Strong / low-frequency actuator (0..100) */
+	out[5] = w;    /* Weak / high-frequency actuator (0..100) */
+	if (s || w) {
+		out[6] = duration_10ms ? duration_10ms : 0xFF;
+		out[7] = 0x00;
+		out[8] = duration_10ms ? 0x00 : 0xEB;
+	} else {
+		out[6] = 0x00;
+		out[7] = 0x00;
+		out[8] = 0x00;
+	}
+}
+
 #ifdef __linux__
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/hidraw.h>
 #include <linux/input.h>
 #include <linux/netlink.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
+
+typedef enum {
+	RGSP_RUMBLE_NONE = 0,
+	RGSP_RUMBLE_EVFF = 1,
+	RGSP_RUMBLE_HIDRAW3 = 2
+} rgsp_rumble_kind;
 
 #define RGSP_EXT_BPL   (8 * (int)sizeof(long))
 #define RGSP_EXT_NLONGS(m) (((m) + RGSP_EXT_BPL) / RGSP_EXT_BPL)
 #define RGSP_EXT_BSET(a, b) (((a)[(b) / RGSP_EXT_BPL] >> ((b) % RGSP_EXT_BPL)) & 1UL)
 
 typedef struct {
-	int      fd;
-	int      nl_fd;
-	bool     nl_tried;
-	bool     need_scan;
-	char     path[32];
-	char     name[64];
-	bool     compact_hid;
-	int      layout;
+	int           fd;
+	int           nl_fd;
+	bool          nl_tried;
+	bool          need_scan;
+	char          path[32];
+	char          name[64];
+	rgsp_hid_kind hid_kind;
+	int           layout;
 	uint32_t buttons;
 	uint32_t key_bits;
 	uint32_t hat_bits;
@@ -201,16 +271,21 @@ typedef struct {
 	int      hat_y;
 	int      code_lx, min_lx, max_lx;
 	int      code_ly, min_ly, max_ly;
-	int      code_rx, min_rx, max_rx;
-	int      code_ry, min_ry, max_ry;
-	int      code_l2, min_l2, max_l2;
-	int      code_r2, min_r2, max_r2;
+	int              code_rx, min_rx, max_rx;
+	int              code_ry, min_ry, max_ry;
+	int              code_l2, min_l2, max_l2;
+	int              code_r2, min_r2, max_r2;
+	rgsp_rumble_kind rumble_kind;
+	int              rumble_fd;
+	int              rumble_ff_id;
+	bool             rumble_playing;
 } rgsp_extpad_mon;
 
 #define RGSP_EXTPAD_MON_INIT { \
-	-1, -1, false, false, "", "", false, RGSP_EXT_LAYOUT_NINTENDO, \
+	-1, -1, false, false, "", "", RGSP_HID_STD, RGSP_EXT_LAYOUT_NINTENDO, \
 	0, 0, 0, 0, { 0, 0, 0, 0 }, false, false, 0, 0, \
-	-1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0 \
+	-1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, \
+	RGSP_RUMBLE_NONE, -1, -1, false \
 }
 
 static inline bool rgsp_extpad_builtin_name(const char *name)
@@ -238,11 +313,135 @@ static inline void rgsp_extpad_disconnect(rgsp_extpad_mon *m)
 		close(m->fd);
 		m->fd = -1;
 	}
+	if (m->rumble_fd >= 0) {
+		close(m->rumble_fd);
+		m->rumble_fd = -1;
+	}
+	m->rumble_kind = RGSP_RUMBLE_NONE;
+	m->rumble_ff_id = -1;
+	m->rumble_playing = false;
 	m->path[0] = '\0';
 	m->name[0] = '\0';
-	m->compact_hid = false;
+	m->hid_kind = RGSP_HID_STD;
 	m->buttons = m->key_bits = m->hat_bits = m->trig_bits = 0;
 	rgsp_extpad_reset_axes(m);
+}
+
+static inline bool rgsp_extpad_probe_hidraw_dir(rgsp_extpad_mon *m, const char *dir)
+{
+	DIR *d = opendir(dir);
+	struct dirent *de;
+
+	if (!d) return false;
+	while ((de = readdir(d))) {
+		char dev[64];
+		struct hidraw_report_descriptor rd;
+		int rfd, sz = 0;
+
+		if (strncmp(de->d_name, "hidraw", 6)) continue;
+		snprintf(dev, sizeof dev, "/dev/%s", de->d_name);
+		rfd = open(dev, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+		if (rfd < 0) continue;
+		if (ioctl(rfd, HIDIOCGRDESCSIZE, &sz) == 0 && sz > 0 && sz <= HID_MAX_DESCRIPTOR_SIZE) {
+			memset(&rd, 0, sizeof rd);
+			rd.size = (unsigned)sz;
+			if (ioctl(rfd, HIDIOCGRDESC, &rd) == 0 &&
+			    rgsp_extpad_has_pid_report3(rd.value, rd.size)) {
+				m->rumble_fd = rfd;
+				m->rumble_kind = RGSP_RUMBLE_HIDRAW3;
+				closedir(d);
+				return true;
+			}
+		}
+		close(rfd);
+	}
+	closedir(d);
+	return false;
+}
+
+static inline void rgsp_extpad_rumble_probe(rgsp_extpad_mon *m, const char *evname)
+{
+	unsigned long ff[RGSP_EXT_NLONGS(FF_MAX)];
+	char dir[96];
+
+	memset(ff, 0, sizeof ff);
+	if (ioctl(m->fd, EVIOCGBIT(EV_FF, sizeof ff), ff) >= 0 && RGSP_EXT_BSET(ff, FF_RUMBLE)) {
+		int rfd = open(m->path, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+		if (rfd >= 0) {
+			m->rumble_fd = rfd;
+			m->rumble_kind = RGSP_RUMBLE_EVFF;
+			m->rumble_ff_id = -1;
+			m->rumble_playing = false;
+			return;
+		}
+	}
+	snprintf(dir, sizeof dir, "/sys/class/input/%s/device/device/hidraw", evname);
+	if (rgsp_extpad_probe_hidraw_dir(m, dir)) return;
+	snprintf(dir, sizeof dir, "/sys/class/input/%s/device/hidraw", evname);
+	rgsp_extpad_probe_hidraw_dir(m, dir);
+}
+
+static inline bool rgsp_extpad_has_rumble(const rgsp_extpad_mon *m)
+{
+	return m->fd >= 0 && m->rumble_fd >= 0 && m->rumble_kind != RGSP_RUMBLE_NONE;
+}
+
+static inline bool rgsp_extpad_rumble_write_fd(int fd, rgsp_rumble_kind kind, int *ff_id,
+                                               bool *playing, uint16_t strong, uint16_t weak,
+                                               uint16_t ms)
+{
+	if (fd < 0 || kind == RGSP_RUMBLE_NONE) return false;
+	if (kind == RGSP_RUMBLE_HIDRAW3) {
+		uint8_t rep[9];
+		uint8_t dur = 0;
+
+		if (ms > 0) {
+			unsigned d = ((unsigned)ms + 9u) / 10u;
+			dur = (uint8_t)(d > 255u ? 255u : d);
+		}
+		rgsp_extpad_rumble_report(strong, weak, dur, rep);
+		return write(fd, rep, sizeof rep) == (ssize_t)sizeof rep;
+	}
+	if (kind == RGSP_RUMBLE_EVFF) {
+		struct ff_effect e;
+		struct input_event ev;
+
+		if (!strong && !weak) {
+			if (*playing && *ff_id >= 0) {
+				memset(&ev, 0, sizeof ev);
+				ev.type = EV_FF;
+				ev.code = (uint16_t)*ff_id;
+				ev.value = 0;
+				if (write(fd, &ev, sizeof ev) != (ssize_t)sizeof ev) return false;
+			}
+			*playing = false;
+			return true;
+		}
+		memset(&e, 0, sizeof e);
+		e.type = FF_RUMBLE;
+		e.id = (int16_t)*ff_id;
+		e.replay.length = ms;
+		e.u.rumble.strong_magnitude = strong;
+		e.u.rumble.weak_magnitude = weak;
+		if (ioctl(fd, EVIOCSFF, &e) < 0) return false;
+		*ff_id = e.id;
+		memset(&ev, 0, sizeof ev);
+		ev.type = EV_FF;
+		ev.code = (uint16_t)*ff_id;
+		ev.value = 1;
+		if (write(fd, &ev, sizeof ev) != (ssize_t)sizeof ev) return false;
+		*playing = true;
+		return true;
+	}
+	return false;
+}
+
+static inline bool rgsp_extpad_rumble_write(rgsp_extpad_mon *m, uint16_t strong, uint16_t weak, uint16_t ms)
+{
+	if (!rgsp_extpad_has_rumble(m)) return false;
+	return rgsp_extpad_rumble_write_fd(m->rumble_fd, m->rumble_kind,
+	                                   &m->rumble_ff_id, &m->rumble_playing,
+	                                   strong, weak, ms);
 }
 
 static inline void rgsp_extpad_apply_hat(rgsp_extpad_mon *m, int code, int val)
@@ -297,21 +496,25 @@ static inline void rgsp_extpad_resync(rgsp_extpad_mon *m)
 		for (c = BTN_MISC; c <= BTN_THUMBR; c++) {
 			int b;
 			if (!RGSP_EXT_BSET(keys, c)) continue;
-			b = rgsp_extpad_map_key(c, m->compact_hid, m->layout);
+			b = rgsp_extpad_map_key(c, m->hid_kind, m->layout);
+			if (b >= 0) m->key_bits |= RGSP_EXT_BIT(b);
+		}
+		if (RGSP_EXT_BSET(keys, KEY_MENU)) {
+			int b = rgsp_extpad_map_key(KEY_MENU, m->hid_kind, m->layout);
 			if (b >= 0) m->key_bits |= RGSP_EXT_BIT(b);
 		}
 		if (RGSP_EXT_BSET(keys, KEY_BACK)) {
-			int b = rgsp_extpad_map_key(KEY_BACK, m->compact_hid, m->layout);
+			int b = rgsp_extpad_map_key(KEY_BACK, m->hid_kind, m->layout);
 			if (b >= 0) m->key_bits |= RGSP_EXT_BIT(b);
 		}
 		if (RGSP_EXT_BSET(keys, KEY_HOMEPAGE)) {
-			int b = rgsp_extpad_map_key(KEY_HOMEPAGE, m->compact_hid, m->layout);
+			int b = rgsp_extpad_map_key(KEY_HOMEPAGE, m->hid_kind, m->layout);
 			if (b >= 0) m->key_bits |= RGSP_EXT_BIT(b);
 		}
 		for (c = BTN_DPAD_UP; c <= BTN_DPAD_RIGHT; c++) {
 			int b;
 			if (!RGSP_EXT_BSET(keys, c)) continue;
-			b = rgsp_extpad_map_key(c, m->compact_hid, m->layout);
+			b = rgsp_extpad_map_key(c, m->hid_kind, m->layout);
 			if (b >= 0) m->key_bits |= RGSP_EXT_BIT(b);
 		}
 	}
@@ -341,7 +544,7 @@ static inline void rgsp_extpad_scan(rgsp_extpad_mon *m)
 {
 	unsigned long keys[RGSP_EXT_NLONGS(KEY_MAX)];
 	unsigned long abs[RGSP_EXT_NLONGS(ABS_MAX)];
-	char path[32], name[64];
+	char path[32], name[64], evname[16];
 	int i, fd;
 
 	if (m->fd >= 0) {
@@ -350,7 +553,8 @@ static inline void rgsp_extpad_scan(rgsp_extpad_mon *m)
 		rgsp_extpad_disconnect(m);
 	}
 	for (i = 0; i < 32; i++) {
-		snprintf(path, sizeof path, "/dev/input/event%d", i);
+		snprintf(evname, sizeof evname, "event%d", i);
+		snprintf(path, sizeof path, "/dev/input/%s", evname);
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
 		memset(name, 0, sizeof name);
 		if (ioctl(fd, EVIOCGNAME(sizeof name - 1), name) < 0 || rgsp_extpad_builtin_name(name)) {
@@ -365,7 +569,11 @@ static inline void rgsp_extpad_scan(rgsp_extpad_mon *m)
 		m->fd = fd;
 		snprintf(m->path, sizeof m->path, "%s", path);
 		snprintf(m->name, sizeof m->name, "%s", name);
-		m->compact_hid = RGSP_EXT_BSET(keys, BTN_C) && RGSP_EXT_BSET(keys, BTN_Z);
+		if (RGSP_EXT_BSET(keys, BTN_C) && RGSP_EXT_BSET(keys, BTN_Z))
+			m->hid_kind = (RGSP_EXT_BSET(keys, BTN_SELECT) || RGSP_EXT_BSET(keys, BTN_START))
+			            ? RGSP_HID_COMPACT12 : RGSP_HID_COMPACT10;
+		else
+			m->hid_kind = RGSP_HID_STD;
 		m->key_bits = m->hat_bits = m->trig_bits = m->buttons = 0;
 		rgsp_extpad_reset_axes(m);
 
@@ -374,6 +582,7 @@ static inline void rgsp_extpad_scan(rgsp_extpad_mon *m)
 			bool has_rx = RGSP_EXT_BSET(abs, ABS_RX) && RGSP_EXT_BSET(abs, ABS_RY);
 			bool has_zz = RGSP_EXT_BSET(abs, ABS_Z) && RGSP_EXT_BSET(abs, ABS_RZ);
 			bool has_brg = RGSP_EXT_BSET(abs, ABS_BRAKE) || RGSP_EXT_BSET(abs, ABS_GAS);
+			bool rstick_uses_zz = false;
 
 			if (RGSP_EXT_BSET(abs, ABS_X) && RGSP_EXT_BSET(abs, ABS_Y)) {
 				if (rgsp_extpad_probe_abs(fd, ABS_X, &m->code_lx, &m->min_lx, &m->max_lx) &&
@@ -386,23 +595,31 @@ static inline void rgsp_extpad_scan(rgsp_extpad_mon *m)
 					m->has_rstick = true;
 			} else if (has_zz && has_brg) {
 				if (rgsp_extpad_probe_abs(fd, ABS_Z, &m->code_rx, &m->min_rx, &m->max_rx) &&
-				    rgsp_extpad_probe_abs(fd, ABS_RZ, &m->code_ry, &m->min_ry, &m->max_ry))
+				    rgsp_extpad_probe_abs(fd, ABS_RZ, &m->code_ry, &m->min_ry, &m->max_ry)) {
 					m->has_rstick = true;
+					rstick_uses_zz = true;
+				}
 			}
 			if (has_brg) {
 				if (RGSP_EXT_BSET(abs, ABS_BRAKE))
 					rgsp_extpad_probe_abs(fd, ABS_BRAKE, &m->code_l2, &m->min_l2, &m->max_l2);
 				if (RGSP_EXT_BSET(abs, ABS_GAS))
 					rgsp_extpad_probe_abs(fd, ABS_GAS, &m->code_r2, &m->min_r2, &m->max_r2);
-			} else if (has_zz && !has_rx) {
+			} else if (has_zz && !rstick_uses_zz) {
 				rgsp_extpad_probe_abs(fd, ABS_Z, &m->code_l2, &m->min_l2, &m->max_l2);
 				rgsp_extpad_probe_abs(fd, ABS_RZ, &m->code_r2, &m->min_r2, &m->max_r2);
 			}
 		}
 		rgsp_extpad_resync(m);
-		fprintf(stderr, "extpad: opened %s (%s, %s, sticks=%d/%d)\n",
-		        m->path, m->name, m->compact_hid ? "compact" : "std",
-		        m->has_lstick ? 1 : 0, m->has_rstick ? 1 : 0);
+		rgsp_extpad_rumble_probe(m, evname);
+		fprintf(stderr, "extpad: opened %s (%s, %s, sticks=%d/%d, triggers=%d/%d, rumble=%s)\n",
+		        m->path, m->name,
+		        m->hid_kind == RGSP_HID_COMPACT10 ? "compact10" :
+		        m->hid_kind == RGSP_HID_COMPACT12 ? "compact12" : "std",
+		        m->has_lstick ? 1 : 0, m->has_rstick ? 1 : 0,
+		        m->code_l2 >= 0 ? 1 : 0, m->code_r2 >= 0 ? 1 : 0,
+		        m->rumble_kind == RGSP_RUMBLE_EVFF ? "evff" :
+		        m->rumble_kind == RGSP_RUMBLE_HIDRAW3 ? "hidraw" : "none");
 		return;
 	}
 }
@@ -497,7 +714,7 @@ static inline void rgsp_extpad_poll(rgsp_extpad_mon *m)
 			} else if (ev[i].type == EV_ABS) {
 				rgsp_extpad_apply_abs(m, ev[i].code, ev[i].value);
 			} else if (ev[i].type == EV_KEY && ev[i].value != 2) {
-				int b = rgsp_extpad_map_key(ev[i].code, m->compact_hid, m->layout);
+				int b = rgsp_extpad_map_key(ev[i].code, m->hid_kind, m->layout);
 				if (b >= 0) {
 					if (ev[i].value) m->key_bits |= RGSP_EXT_BIT(b);
 					else             m->key_bits &= ~RGSP_EXT_BIT(b);

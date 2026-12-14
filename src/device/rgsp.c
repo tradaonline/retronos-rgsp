@@ -588,8 +588,12 @@ bool plat_rumble_buzz(float scale, int ms)
 	struct input_event ev;
 	uint16_t mag;
 
-	if (!plat_has_rumble() || !pad_path[0]) return false;
+	if (!plat_has_rumble()) return false;
 	if (scale <= 0.0f || ms <= 0) return true;
+	mag = scale >= 1.0f ? 0xffff : (uint16_t)(scale * 65535.0f);
+	if (ext_port == 1 && rgsp_extpad_has_rumble(&extpad))
+		return rgsp_extpad_rumble_write(&extpad, mag, mag, (uint16_t)(ms > 2500 ? 2500 : ms));
+	if (!pad_path[0]) return false;
 	if (ff_fd < 0) {
 		unsigned long ff[NLONGS(FF_MAX)];
 
@@ -600,7 +604,6 @@ bool plat_rumble_buzz(float scale, int ms)
 		ff_fd = open(pad_path, O_RDWR | O_CLOEXEC);
 		if (ff_fd < 0) return false;
 	}
-	mag = scale >= 1.0f ? 0xffff : (uint16_t)(scale * 65535.0f);
 	memset(&eff, 0, sizeof eff);
 	eff.type = FF_RUMBLE;
 	eff.id = ff_id;
