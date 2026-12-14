@@ -60,8 +60,8 @@ const device_profile device_profile_rgsp = {
 	.buttons = rgsp_buttons,
 	.n_buttons = (int)(sizeof rgsp_buttons / sizeof rgsp_buttons[0]),
 	.model = NULL,
-	.bluetooth = false,
-	.gpu_shaders = false,
+	.bluetooth = true,
+	.gpu_shaders = true,
 	/* Diatom's GPU path (diatom/port/rgsp.c, the Brick's): fb0's pages as
 	 * dma-buf images drawn on a surfaceless Mali-G31 context, so the cores
 	 * that draw with the GPU (the Dreamcast's flycast2021, the N64's, the

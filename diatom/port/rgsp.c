@@ -24,7 +24,9 @@
 #include <linux/fb.h>
 #include <linux/input.h>
 #include "padmap.h"
+#include "../../src/device/rgsp_extpad.h"
 #include "../../src/device/rgsp_input.h"
+#include "../../src/device/rgsp_jack.h"
 #include "../../src/device/rgsp_levels.h"
 #include "../../src/pcm_attach.h"
 #include "pcm_holders.h"
@@ -49,6 +51,7 @@
 #include "panelgamma_sunxi.h"
 #include "port_clock.h"
 #include "port_cpufreq.h"
+#include "port_power.h"
 #include "rumble_evdev.h"
 #include "themefile.h"
 
@@ -100,6 +103,10 @@ static bool              g_quit;
 static uint32_t          g_buttons;
 static uint32_t          g_pressed;
 static bool              g_input_debug;
+static rgsp_extpad_mon   g_extpad = RGSP_EXTPAD_MON_INIT;
+static int               g_ext_port = 1;
+static int               g_ext_layout = RGSP_EXT_LAYOUT_NINTENDO;
+static uint32_t          g_ext_p1_buttons;
 
 static uint32_t g_opaque;
 
@@ -156,6 +163,7 @@ static int g_disp_fd = -1;
 static int g_mixer_fd = -1;
 static int g_level = -1;
 static bool g_muted;
+static bool g_hdmi_on;
 
 static panelgamma_color g_gamma_color;
 static panelgamma_night g_gamma_night;
@@ -193,7 +201,7 @@ static void display_gamma(bool take)
 		g_gamma_color.night = w;
 	}
 	g_night_looked = now;
-	if (g_disp_fd < 0) return;
+	if (g_hdmi_on || g_disp_fd < 0) return;
 	panelgamma_sunxi_apply(g_disp_fd, &g_gamma_color);
 }
 
@@ -259,29 +267,11 @@ static void input_scan(void)
 	}
 }
 
+static rgsp_jack_mon g_jack_mon = RGSP_JACK_MON_INIT;
+
 static int jack_present(void)
 {
-	char buf[64] = "";
-	int fd = open("/sys/class/switch/extcon0/state", O_RDONLY | O_CLOEXEC);
-
-	if (fd >= 0) {
-		ssize_t n = read(fd, buf, sizeof buf - 1);
-		close(fd);
-		if (n > 0) {
-			buf[n] = '\0';
-			return strstr(buf, "HEADPHONE=1") != NULL ? 1 : 0;
-		}
-	}
-	fd = open("/sys/module/snd_soc_sunxi_component_jack/parameters/jack_state", O_RDONLY | O_CLOEXEC);
-	if (fd >= 0) {
-		ssize_t n = read(fd, buf, sizeof buf - 1);
-		close(fd);
-		if (n > 0) {
-			buf[n] = '\0';
-			return atoi(buf) != 0 ? 1 : 0;
-		}
-	}
-	return 0;
+	return rgsp_jack_poll(&g_jack_mon, (unsigned long long)(diatom_port_now_us() / 1000u));
 }
 
 static int att_top(void) { return jack_present() ? HP_ATT_TOP    : SPK_ATT_TOP; }
@@ -346,7 +336,7 @@ static void gain_apply(void)
 	long v = cut ? 0 : level_to_raw(g_level);
 
 	g_jack_was = jack_present();
-	ctl_io(GAIN_CTL, &v, 1);
+	if (!g_hdmi_on) ctl_io(GAIN_CTL, &v, 1);
 }
 
 static void gain_jack_poll(void)
@@ -411,6 +401,7 @@ static void bright_apply(int pos)
 {
 	unsigned long a[4] = { 0, 0, 0, 0 };
 
+	if (g_hdmi_on || g_disp_fd < 0) return;
 	if (pos < 0)             pos = 0;
 	if (pos > BRIGHT_LEVELS) pos = BRIGHT_LEVELS;
 	a[1] = bright_ladder[pos];
@@ -1320,13 +1311,13 @@ static bool gl_ensure(void)
 	return true;
 }
 
-/* A pixel frame wanted from the GPU: only when told to (DIATOM_PRESENT=gpu).
- * No old screens' shaders here (the profile's gpu_shaders is off), and a DS
- * frame's planes stay the CPU's largest-plane blit, as before. */
+/* A pixel frame wanted from the GPU: whenever a shader filter or multi-plane
+ * layout (DS two-screen) is active, or when DIATOM_PRESENT=gpu. */
 static bool gl_wanted(diatom_filter filter)
 {
-	(void)filter;
-	return g_gl_all && gl_ensure();
+	return (g_gl_all || g_nplanes > 0 ||
+	        (filter != DIATOM_FILTER_NEAREST && filter != DIATOM_FILTER_SHARP)) &&
+	       gl_ensure();
 }
 
 /* A core that draws with the GPU: the GPU path first */
@@ -1411,16 +1402,37 @@ static struct {
 	int           cool_max[2], temp_max;
 } g_heat;
 
-static long sysfs_long(const char *path)
+static const char *const g_heat_paths[5] = {
+	"/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq",
+	"/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq",
+	"/sys/class/thermal/cooling_device0/cur_state",
+	"/sys/class/thermal/cooling_device1/cur_state",
+	"/sys/class/thermal/thermal_zone0/temp",
+};
+static int g_heat_fds[5] = { -1, -1, -1, -1, -1 };
+static bool g_heat_opened;
+
+static long sysfs_fd_long(int idx)
 {
 	char b[32];
-	FILE *f = fopen(path, "r");
-	long v = -1;
+	ssize_t n;
 
-	if (!f) return -1;
-	if (fgets(b, sizeof b, f)) v = strtol(b, NULL, 10);
-	fclose(f);
-	return v;
+	if (g_heat_fds[idx] < 0) return -1;
+	n = pread(g_heat_fds[idx], b, sizeof b - 1, 0);
+	if (n <= 0) return -1;
+	b[n] = '\0';
+	return strtol(b, NULL, 10);
+}
+
+static void heat_fds_close(void)
+{
+	for (int i = 0; i < 5; i++) {
+		if (g_heat_fds[i] >= 0) {
+			close(g_heat_fds[i]);
+			g_heat_fds[i] = -1;
+		}
+	}
+	g_heat_opened = false;
 }
 
 static void heat_sample(void)
@@ -1430,11 +1442,16 @@ static void heat_sample(void)
 
 	if (now < g_heat.next_us) return;
 	g_heat.next_us = now + 1000000;
-	khz = sysfs_long("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq");
-	cap = sysfs_long("/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq");
-	c0  = sysfs_long("/sys/class/thermal/cooling_device0/cur_state");
-	c1  = sysfs_long("/sys/class/thermal/cooling_device1/cur_state");
-	t   = sysfs_long("/sys/class/thermal/thermal_zone0/temp");
+	if (!g_heat_opened) {
+		g_heat_opened = true;
+		for (int i = 0; i < 5; i++)
+			g_heat_fds[i] = open(g_heat_paths[i], O_RDONLY | O_CLOEXEC);
+	}
+	khz = sysfs_fd_long(0);
+	cap = sysfs_fd_long(1);
+	c0  = sysfs_fd_long(2);
+	c1  = sysfs_fd_long(3);
+	t   = sysfs_fd_long(4);
 	if (khz < 0 || cap < 0) return;
 	if (!g_heat.n || (unsigned long)cap < g_heat.cap_min_khz) g_heat.cap_min_khz = (unsigned long)cap;
 	if (!g_heat.n) g_heat.cool_max[0] = g_heat.cool_max[1] = g_heat.temp_max = -1;
@@ -2378,18 +2395,60 @@ static void pad_resync(void)
 	if (ioctl(g_pad_fd, EVIOCGABS(ABS_HAT0Y), &ax) == 0) apply_hat(ABS_HAT0Y, ax.value, false);
 }
 
+static uint32_t ext_to_diatom_bits(uint32_t ext)
+{
+	static const int map[RGSP_EXT_COUNT] = {
+		[RGSP_EXT_UP]     = DIATOM_BTN_UP,
+		[RGSP_EXT_DOWN]   = DIATOM_BTN_DOWN,
+		[RGSP_EXT_LEFT]   = DIATOM_BTN_LEFT,
+		[RGSP_EXT_RIGHT]  = DIATOM_BTN_RIGHT,
+		[RGSP_EXT_A]      = DIATOM_BTN_A,
+		[RGSP_EXT_B]      = DIATOM_BTN_B,
+		[RGSP_EXT_X]      = DIATOM_BTN_X,
+		[RGSP_EXT_Y]      = DIATOM_BTN_Y,
+		[RGSP_EXT_L1]     = DIATOM_BTN_L1,
+		[RGSP_EXT_R1]     = DIATOM_BTN_R1,
+		[RGSP_EXT_L2]     = DIATOM_BTN_L2,
+		[RGSP_EXT_R2]     = DIATOM_BTN_R2,
+		[RGSP_EXT_SELECT] = DIATOM_BTN_SELECT,
+		[RGSP_EXT_START]  = DIATOM_BTN_START,
+		[RGSP_EXT_MENU]   = DIATOM_BTN_MENU,
+		[RGSP_EXT_L3]     = DIATOM_BTN_L3,
+		[RGSP_EXT_R3]     = DIATOM_BTN_R3,
+	};
+	uint32_t out = 0;
+
+	for (int b = 0; b < RGSP_EXT_COUNT; b++) {
+		if (ext & RGSP_EXT_BIT(b))
+			out |= DIATOM_BIT(map[b]);
+	}
+	return out;
+}
+
+static void extpad_reload_cfg(void)
+{
+	rgsp_extpad_cfg_read(&g_ext_port, &g_ext_layout);
+	rgsp_extpad_set_layout(&g_extpad, g_ext_layout);
+}
+
 void diatom_port_input_poll(void)
 {
 	heat_sample();
 	struct input_event ev[32];
 	SDL_Event sev;
-	const uint32_t before = g_buttons;
+	const uint32_t before = g_buttons | g_ext_p1_buttons;
+	int was_fd = g_extpad.fd;
 	ssize_t n;
 	size_t i, k;
 
 	gain_jack_poll();
 	while (SDL_PollEvent(&sev))
 		if (sev.type == SDL_QUIT) g_quit = true;
+
+	rgsp_extpad_poll(&g_extpad);
+	if (was_fd < 0 && g_extpad.fd >= 0) extpad_reload_cfg();
+	g_ext_p1_buttons = (g_extpad.fd >= 0 && g_ext_port == 1)
+	                 ? ext_to_diatom_bits(g_extpad.buttons) : 0;
 
 	g_pressed = 0;
 	while (g_pad_fd >= 0 && (n = read(g_pad_fd, ev, sizeof ev)) > 0) {
@@ -2426,13 +2485,47 @@ void diatom_port_input_poll(void)
 			}
 		}
 	}
-	g_pressed |= g_buttons & ~before;
+	g_pressed |= (g_buttons | g_ext_p1_buttons) & ~before;
 }
 
-uint32_t diatom_port_input_state(void)   { return g_buttons; }
+uint32_t diatom_port_input_state(void)   { return g_buttons | g_ext_p1_buttons; }
 uint32_t diatom_port_input_pressed(void) { return g_pressed; }
-bool diatom_port_input_axes(int16_t axes[4]) { (void)axes; return false; }
-bool diatom_port_input_lstick(int16_t *x, int16_t *y) { (void)x; (void)y; return false; }
+
+bool diatom_port_input_axes(int16_t axes[4])
+{
+	if (g_extpad.fd < 0 || g_ext_port != 1 || (!g_extpad.has_lstick && !g_extpad.has_rstick))
+		return false;
+	memcpy(axes, g_extpad.axes, sizeof g_extpad.axes);
+	return true;
+}
+
+bool diatom_port_input_lstick(int16_t *x, int16_t *y)
+{
+	if (g_extpad.fd < 0 || g_ext_port != 1 || !g_extpad.has_lstick)
+		return false;
+	*x = g_extpad.axes[0];
+	*y = g_extpad.axes[1];
+	return true;
+}
+
+bool diatom_port_input_p2_present(void)
+{
+	return g_extpad.fd >= 0 && g_ext_port == 2;
+}
+
+uint32_t diatom_port_input_p2_state(void)
+{
+	if (g_extpad.fd < 0 || g_ext_port != 2) return 0;
+	return ext_to_diatom_bits(g_extpad.buttons) & ~DIATOM_BIT(DIATOM_BTN_MENU);
+}
+
+bool diatom_port_input_p2_axes(int16_t axes[4])
+{
+	if (g_extpad.fd < 0 || g_ext_port != 2 || (!g_extpad.has_lstick && !g_extpad.has_rstick))
+		return false;
+	memcpy(axes, g_extpad.axes, sizeof g_extpad.axes);
+	return true;
+}
 
 void diatom_port_input_reset(void)
 {
@@ -2444,6 +2537,10 @@ void diatom_port_input_reset(void)
 	memset(g_vol_key, 0, sizeof g_vol_key);
 	g_pressed = 0;
 	pad_resync();
+	extpad_reload_cfg();
+	rgsp_extpad_flush(&g_extpad);
+	g_ext_p1_buttons = (g_extpad.fd >= 0 && g_ext_port == 1)
+	                 ? ext_to_diatom_bits(g_extpad.buttons) : 0;
 }
 
 /* ---- Rumble ---- */
@@ -2469,7 +2566,7 @@ int diatom_port_level_positions(diatom_level_kind kind)
 {
 	switch (kind) {
 	case DIATOM_LEVEL_VOLUME:     return g_mixer_fd >= 0 ? GAIN_LEVELS + 1 : 0;
-	case DIATOM_LEVEL_BRIGHTNESS: return g_disp_fd >= 0 ? BRIGHT_LEVELS + 1 : 0;
+	case DIATOM_LEVEL_BRIGHTNESS: return (!g_hdmi_on && g_disp_fd >= 0) ? BRIGHT_LEVELS + 1 : 0;
 	default:                      return 0;
 	}
 }
@@ -2551,7 +2648,7 @@ void diatom_port_level_lift(int lift)
 	if (lift == g_gamma_lift) return;
 	g_gamma_lift = lift;
 	g_gamma_color.lift = lift;
-	if (g_disp_fd < 0 || !g_presented) return;
+	if (g_hdmi_on || g_disp_fd < 0 || !g_presented) return;
 	panelgamma_sunxi_apply(g_disp_fd, &g_gamma_color);
 }
 
@@ -2656,14 +2753,38 @@ void diatom_port_fast_clock(bool cpu, bool gpu)
 	diatom_cpufreq_hold_top(cpu);
 }
 
-void diatom_port_power(int level) { (void)level; }
-void diatom_port_power_invalidate(void) { }
+/* Allwinner H700 CPU OPPs proven across all speedbins in reference/rgsp.dts:
+ * 1008 MHz (LIGHT) and 1200 MHz (MEDIUM) exist in every speedbin mask, and
+ * FULL copies cpuinfo_max_freq. GPU floor stays NULL (79d22dbf). */
+static const diatom_power_profile RGSP_POWER = {
+	.clock = {
+		{
+			.path = "/sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq",
+			.at   = { NULL, "1200000", "1008000" },
+			.top  = "/sys/devices/system/cpu/cpufreq/policy0/cpuinfo_max_freq",
+		},
+	},
+	.n             = 1,
+	.gpu_floor     = NULL,
+	.gpu_floor_top = NULL,
+};
+
+static diatom_power_memo g_power_memo = { -1 };
+
+void diatom_port_power(int level)
+{
+	if (!diatom_power_say(&g_power_memo, &RGSP_POWER, level))
+		diatom_port_log(DIATOM_LOG_WARN, "rgsp: power ceiling write failed");
+}
+
+void diatom_port_power_invalidate(void) { diatom_power_forget(&g_power_memo); }
 
 
 /* ---- Init & Shutdown ---- */
 
 bool diatom_port_init(diatom_port_caps *out)
 {
+	g_hdmi_on  = access("/tmp/rgsp_hdmi", F_OK) == 0;
 	g_mixer_fd = open("/dev/snd/controlC0", O_RDWR);
 	g_disp_fd  = open("/dev/disp", O_RDWR);
 	mixer_defaults();
@@ -2750,6 +2871,10 @@ bool diatom_port_init(diatom_port_caps *out)
 
 	input_scan();
 	pad_resync();
+	extpad_reload_cfg();
+	rgsp_extpad_init(&g_extpad, g_ext_layout);
+	g_ext_p1_buttons = (g_extpad.fd >= 0 && g_ext_port == 1)
+	                 ? ext_to_diatom_bits(g_extpad.buttons) : 0;
 	/* The GPU path last: it needs the pages and the flip thread */
 	gl_init();
 
@@ -2794,6 +2919,9 @@ void diatom_port_shutdown(void)
 	if (g_fb)            munmap(g_fb, g_fb_size);
 	if (g_fb_fd >= 0)    close(g_fb_fd);
 	if (g_pad_fd >= 0)   close(g_pad_fd);
+	rgsp_extpad_close(&g_extpad);
+	rgsp_jack_close(&g_jack_mon);
+	heat_fds_close();
 	pthread_mutex_lock(&g_audio_mx);
 	sdl_close();
 	codec_stop();

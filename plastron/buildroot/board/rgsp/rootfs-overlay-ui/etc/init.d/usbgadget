@@ -1,0 +1,25 @@
+#!/bin/sh
+# Set up the H700 configfs USB gadget for RG SP (unbound until ZyperOS
+# probes a plug or usbdrive exports p6). Never touches /sys/.../usbc0 role files.
+start() {
+	mountpoint -q /sys/kernel/config || mount -t configfs configfs /sys/kernel/config 2>/dev/null || return 1
+	g=/sys/kernel/config/usb_gadget/rgsp
+	mkdir -p "$g/strings/0x409" "$g/configs/c.1/strings/0x409" "$g/functions/mass_storage.0/lun.0" || return 1
+	printf '0x1d6b\n' > "$g/idVendor"
+	printf '0x0104\n' > "$g/idProduct"
+	printf '0x0200\n' > "$g/bcdUSB"
+	printf '0x0201\n' > "$g/bcdDevice"
+	printf 'Retronos\n' > "$g/strings/0x409/manufacturer"
+	printf 'Anbernic RG SP\n' > "$g/strings/0x409/product"
+	printf 'Mass Storage\n' > "$g/configs/c.1/strings/0x409/configuration"
+	printf '1\n' > "$g/functions/mass_storage.0/lun.0/removable"
+	printf '0\n' > "$g/functions/mass_storage.0/lun.0/ro"
+	printf 'Retronos RG SP card\n' > "$g/functions/mass_storage.0/lun.0/inquiry_string"
+	[ -e "$g/configs/c.1/mass_storage.0" ] || \
+		ln -s "$g/functions/mass_storage.0" "$g/configs/c.1/mass_storage.0"
+}
+
+case "${1:-}" in
+	start) start ;;
+	*) echo "usage: $0 start" >&2; exit 1 ;;
+esac

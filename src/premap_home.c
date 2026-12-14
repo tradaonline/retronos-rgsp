@@ -10,14 +10,30 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
+
+/* Cores at or above 8 MiB (e.g. FBNeo, MAME, Flycast, PPSSPP, Genesis Plus GX)
+ * stay unmapped at Home start to keep idle RAM low and boot fast; they are
+ * added to PREMAP when their system folder is opened (premap_system_say). */
+#define PREMAP_HEAVY_BYTES (8ULL * 1024ULL * 1024ULL)
 
 /* Gathered again at the next pass after any change to the home (a scan,
  * Home Systems, a core chosen), and said when it is not what the Diatom of
  * this connection was last told */
 static bool        g_dirty = true;
-static premap_list g_want, g_said;
+static premap_list g_want, g_said, g_opened;
 static bool        g_said_ok;
 static unsigned    g_said_gen;
+
+static bool core_is_heavy(const char *core)
+{
+	char path[512];
+	struct stat st;
+
+	if (!core || !core[0]) return false;
+	snprintf(path, sizeof path, "%s/cores/%s_libretro.so", P_ROOT, core);
+	return stat(path, &st) == 0 && (unsigned long long)st.st_size >= PREMAP_HEAVY_BYTES;
+}
 
 void premap_home_changed(void)
 {
@@ -122,16 +138,71 @@ static void gather(app *a, premap_list *out)
 	}
 	nfirst = group_games(a, HOMESYS_RECENT, first, nfirst, (int)(sizeof first / sizeof first[0]));
 	nfirst = group_games(a, HOMESYS_FAV, first, nfirst, (int)(sizeof first / sizeof first[0]));
+	premap_list full;
+	int deferred = 0;
+
 	for (i = 0; i < g_nown; i++) own[i] = (premap_game){ g_own[i].sys, g_own[i].core };
-	premap_build(out, sys, n, first, nfirst, own, g_nown);
+	premap_build(&full, sys, n, first, nfirst, own, g_nown);
+	premap_clear(out);
+	{
+		const char *p = full.names;
+
+		while (*p) {
+			const char *c = strchr(p, ',');
+			size_t len = c ? (size_t)(c - p) : strlen(p);
+			char name[CFG_STR];
+
+			if (len > 0 && len < sizeof name) {
+				memcpy(name, p, len);
+				name[len] = '\0';
+				if (!core_is_heavy(name) || premap_has(&g_opened, name))
+					premap_add(out, name);
+				else
+					deferred++;
+			}
+			if (!c) break;
+			p = c + 1;
+		}
+	}
 	fprintf(stderr, "premap: %s (%d core%s for the %d system%s on the home)\n",
 	        out->n ? out->names : "none", out->n, out->n == 1 ? "" : "s", homes, homes == 1 ? "" : "s");
+	if (deferred)
+		fprintf(stderr, "premap: deferred %d heavy core%s until folder open\n",
+		        deferred, deferred == 1 ? "" : "s");
+}
+
+static bool open_if_heavy(const char *core)
+{
+	if (!core || !core[0] || !core_is_heavy(core) || premap_has(&g_opened, core))
+		return false;
+	return premap_add(&g_opened, core);
+}
+
+void premap_system_say(app *a, int sys_idx)
+{
+	const system_cfg *s;
+	bool added = false;
+
+	if (!a || sys_idx < 0 || sys_idx >= a->sys.count) return;
+	if (a->view[sys_idx].owner) return;
+	s = &a->sys.systems[sys_idx];
+	if (is_mp4(s)) return;
+	if (open_if_heavy(s->core)) added = true;
+	for (int i = 0; i < g_nown; i++)
+		if (g_own[i].sys == sys_idx && open_if_heavy(g_own[i].core)) added = true;
+	if (!added) return;
+	g_dirty = true;
+	premap_home_say(a);
 }
 
 void premap_home_say(app *a)
 {
 	unsigned gen = plat_resident_generation();
 
+	if (g_said_ok && gen != g_said_gen) {
+		premap_clear(&g_opened);
+		g_dirty = true;
+	}
 	if (g_dirty) {
 		gather(a, &g_want);
 		g_dirty = false;

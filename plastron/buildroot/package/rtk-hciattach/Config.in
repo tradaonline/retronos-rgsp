@@ -1,0 +1,5 @@
+config BR2_PACKAGE_RTK_HCIATTACH
+	bool "rtk_hciattach"
+	help
+	  Realtek UART Bluetooth HCI attach utility (H4/H5 + rtl8821c
+	  firmware/config download) built natively for the target CPU.

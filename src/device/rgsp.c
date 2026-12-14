@@ -11,6 +11,7 @@
 #include "db.h"
 #include "device.h"
 #include "fileio.h"
+#include "gadget.h"
 #include "levels.h"
 #include "nightkeep.h"
 #include "panelgamma.h"
@@ -24,18 +25,23 @@
 #include "keymap.h"
 #include "spawn.h"
 #include "stickcal.h"
+#include "usbpeer.h"
 
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
 #ifdef __linux__
+#include <linux/fb.h>
 #include <linux/input.h>
 #include <pthread.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include "evcode_linux.h"
+#include "rgsp_extpad.h"
+#include "rgsp_hdmi.h"
+#include "rgsp_jack.h"
 #endif
 #include <signal.h>
 #include <stdio.h>
@@ -60,6 +66,60 @@ static void lid_read(void);
 static int fd_pad = -1;
 static int fd_power = -1;
 static int dbg_input;
+static bool hdmi_active;
+#ifdef __linux__
+static rgsp_extpad_mon extpad = RGSP_EXTPAD_MON_INIT;
+static rgsp_hdmi_mon hdmi_mon = RGSP_HDMI_MON_INIT;
+static uint32_t ext_prev_buttons;
+static uint32_t ext_stick_dir;
+static int ext_port = 1;
+static int ext_layout = RGSP_EXT_LAYOUT_NINTENDO;
+
+static in_button ext_to_in_button(int b)
+{
+	switch (b) {
+	case RGSP_EXT_UP:     return IN_UP;
+	case RGSP_EXT_DOWN:   return IN_DOWN;
+	case RGSP_EXT_LEFT:   return IN_LEFT;
+	case RGSP_EXT_RIGHT:  return IN_RIGHT;
+	case RGSP_EXT_A:      return IN_ACCEPT;
+	case RGSP_EXT_B:      return IN_BACK;
+	case RGSP_EXT_X:      return IN_X;
+	case RGSP_EXT_Y:      return IN_Y;
+	case RGSP_EXT_L1:     return IN_L1;
+	case RGSP_EXT_R1:     return IN_R1;
+	case RGSP_EXT_L2:     return IN_L2;
+	case RGSP_EXT_R2:     return IN_R2;
+	case RGSP_EXT_SELECT: return IN_SELECT;
+	case RGSP_EXT_START:  return IN_START;
+	case RGSP_EXT_MENU:   return IN_MENU;
+	case RGSP_EXT_L3:     return IN_L3;
+	case RGSP_EXT_R3:     return IN_R3;
+	default:              return IN_NONE;
+	}
+}
+#endif
+
+bool plat_extpad_connected(void)
+{
+#ifdef __linux__
+	return extpad.fd >= 0;
+#else
+	return false;
+#endif
+}
+
+void plat_extpad_config(int port, int layout)
+{
+#ifdef __linux__
+	ext_port = (port == 2) ? 2 : 1;
+	ext_layout = (layout == RGSP_EXT_LAYOUT_XBOX) ? RGSP_EXT_LAYOUT_XBOX : RGSP_EXT_LAYOUT_NINTENDO;
+	rgsp_extpad_cfg_write(ext_port, ext_layout);
+	rgsp_extpad_set_layout(&extpad, ext_layout);
+#else
+	(void)port; (void)layout;
+#endif
+}
 
 const char *P_ROOT = "/mnt/SDCARD/ZyperOS";
 const char *P_CARD = "/mnt/SDCARD";
@@ -230,7 +290,49 @@ void plat_video_under(SDL_Texture *tex, const SDL_Rect *src, const SDL_Rect *dst
 }
 
 bool plat_save_screen(const char *path) { (void)path; return false; }
-bool plat_save_screen_hidden(const char *path) { (void)path; return false; }
+
+#define SAVE_W (ZYPEROS_SCREEN_W * 5 / 8)
+#define SAVE_H 480
+bool plat_save_screen_hidden(const char *path)
+{
+#ifdef __linux__
+	const int w = ZYPEROS_SCREEN_W, h = ZYPEROS_SCREEN_H;
+	uint32_t *in = malloc((size_t)w * h * 4), *out = malloc((size_t)SAVE_W * SAVE_H * 4);
+	bool ok = false;
+	FILE *f;
+	int x, y;
+
+	if (in && out && ren &&
+	    SDL_RenderReadPixels(ren, NULL, SDL_PIXELFORMAT_XRGB8888, in, w * 4) == 0) {
+		for (y = 0; y < SAVE_H; y++) {
+			int y0 = y * h / SAVE_H, y1 = ((y + 1) * h - 1) / SAVE_H;
+
+			for (x = 0; x < SAVE_W; x++) {
+				int x0 = x * w / SAVE_W, x1 = ((x + 1) * w - 1) / SAVE_W;
+				uint32_t a = in[(size_t)y0 * w + x0], b = in[(size_t)y0 * w + x1];
+				uint32_t c = in[(size_t)y1 * w + x0], d = in[(size_t)y1 * w + x1];
+				uint32_t v = 0;
+				int k;
+
+				for (k = 0; k < 24; k += 8)
+					v |= (((a >> k & 255) + (b >> k & 255) +
+					       (c >> k & 255) + (d >> k & 255) + 2) / 4) << k;
+				out[(size_t)y * SAVE_W + x] = v;
+			}
+		}
+		if ((f = fopen(path, "wb"))) {
+			ok = fwrite(out, 4, (size_t)SAVE_W * SAVE_H, f) == (size_t)SAVE_W * SAVE_H;
+			if (fclose(f) != 0) ok = false;
+		}
+	}
+	free(in);
+	free(out);
+	return ok;
+#else
+	(void)path;
+	return false;
+#endif
+}
 
 static void panel_seen(int *w, int *h)
 {
@@ -289,6 +391,20 @@ bool plat_video_init(void)
 	bool headless = getenv("ZYPEROS_HEADLESS") != NULL;
 	int pw, ph;
 	panel_seen(&pw, &ph);
+#ifdef __linux__
+	hdmi_active = access("/tmp/rgsp_hdmi", F_OK) == 0;
+	if (!headless) {
+		int fb_fd = open("/dev/fb0", O_RDONLY | O_CLOEXEC);
+		if (fb_fd >= 0) {
+			struct fb_var_screeninfo vi;
+			if (ioctl(fb_fd, FBIOGET_VSCREENINFO, &vi) == 0 && vi.xres > 0 && vi.yres > 0) {
+				pw = (int)vi.xres;
+				ph = (int)vi.yres;
+			}
+			close(fb_fd);
+		}
+	}
+#endif
 	bool scaled = !headless && (pw != ZYPEROS_SCREEN_W || ph != ZYPEROS_SCREEN_H);
 	int ww = scaled ? pw : ZYPEROS_SCREEN_W;
 	int wh = scaled ? ph : ZYPEROS_SCREEN_H;
@@ -313,10 +429,19 @@ bool plat_video_init(void)
 			fprintf(stderr, "screen texture: %s\n", SDL_GetError());
 			return false;
 		}
-		screen_dst = (SDL_Rect){ 0, 0, ww, wh };
+		if (ww * ZYPEROS_SCREEN_H > wh * ZYPEROS_SCREEN_W) {
+			int dw = wh * ZYPEROS_SCREEN_W / ZYPEROS_SCREEN_H;
+			screen_dst = (SDL_Rect){ (ww - dw) / 2, 0, dw, wh };
+		} else if (ww * ZYPEROS_SCREEN_H < wh * ZYPEROS_SCREEN_W) {
+			int dh = ww * ZYPEROS_SCREEN_H / ZYPEROS_SCREEN_W;
+			screen_dst = (SDL_Rect){ 0, (wh - dh) / 2, ww, dh };
+		} else {
+			screen_dst = (SDL_Rect){ 0, 0, ww, wh };
+		}
 		SDL_SetRenderTarget(ren, screen_tex);
-		fprintf(stderr, "video: the %dx%d canvas scaled onto a %dx%d panel\n",
-		        ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H, ww, wh);
+		fprintf(stderr, "video: the %dx%d canvas scaled onto %dx%d (dst %d,%d %dx%d)\n",
+		        ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H, ww, wh,
+		        screen_dst.x, screen_dst.y, screen_dst.w, screen_dst.h);
 	}
 	SDL_RendererInfo info;
 	if (SDL_GetRendererInfo(ren, &info) == 0)
@@ -394,6 +519,13 @@ bool plat_input_init(void)
 	snprintf(marker, sizeof marker, "%s/.input_debug", P_ROOT);
 	dbg_input = getenv("ZYPEROS_INPUT_DEBUG") != NULL || access(marker, F_OK) == 0;
 #ifdef __linux__
+	ext_port = db_get_int(db_dev(), "bt_pad_port", 1);
+	if (ext_port != 1 && ext_port != 2) ext_port = 1;
+	ext_layout = db_get_int(db_dev(), "bt_pad_layout", RGSP_EXT_LAYOUT_NINTENDO);
+	if (ext_layout != RGSP_EXT_LAYOUT_NINTENDO && ext_layout != RGSP_EXT_LAYOUT_XBOX)
+		ext_layout = RGSP_EXT_LAYOUT_NINTENDO;
+	rgsp_extpad_cfg_write(ext_port, ext_layout);
+	rgsp_extpad_init(&extpad, ext_layout);
 	if (fd_pad < 0 || fd_power < 0) input_scan();
 	lid_read();
 	if (fd_pad < 0)   fprintf(stderr, "input: no gamepad found\n");
@@ -414,6 +546,9 @@ void plat_input_flush(void)
 		int fds[2] = { fd_power, fd_pad }, i;
 		for (i = 0; i < 2; i++)
 			while (fds[i] >= 0 && read(fds[i], &ev, sizeof ev) == (ssize_t)sizeof ev) { }
+		rgsp_extpad_flush(&extpad);
+		ext_prev_buttons = extpad.buttons;
+		ext_stick_dir = 0;
 	}
 #endif
 	plat_menu_forget();
@@ -425,7 +560,13 @@ void plat_input_settle(in_state *st)
 	memset(st, 0, sizeof *st);
 }
 
-void plat_input_quit(void) { }
+void plat_input_quit(void)
+{
+#ifdef __linux__
+	rgsp_extpad_close(&extpad);
+	rgsp_hdmi_close(&hdmi_mon);
+#endif
+}
 
 void plat_input_alone(void)
 {
@@ -507,6 +648,10 @@ bool plat_rumble_buzz(float scale, int ms)
 static bool lid_event(const struct input_event *ev)
 {
 	if (ev->type != EV_KEY || (ev->code != LID_CLOSED_KEY && ev->code != LID_OPENED_KEY)) return false;
+	if (hdmi_active) {
+		plat_lid_set(false);
+		return true;
+	}
 	if (ev->value == 1) plat_lid_set(ev->code == LID_CLOSED_KEY);
 	return true;
 }
@@ -542,6 +687,10 @@ static void lid_read(void)
 	}
 	fprintf(stderr, "lid: at start, the hall line %s, hallkey %c\n",
 	        line < 0 ? "not read" : line ? "lo (shut)" : "hi (open)", buf[0] ? buf[0] : '?');
+	if (hdmi_active) {
+		plat_lid_set(false);
+		return;
+	}
 	if (line >= 0) plat_lid_set(line == 1);
 	else if (buf[0] == '0' || buf[0] == '1') plat_lid_set(buf[0] == '0');
 }
@@ -588,16 +737,54 @@ static in_button map_key(SDL_Scancode sc) { return keymap_button(sc); }
 
 void plat_input_wait(unsigned ms)
 {
-	struct pollfd p[2];
+	struct pollfd p[5];
 	nfds_t n = 0;
 
-	if (fd_pad >= 0)   p[n++] = (struct pollfd){ .fd = fd_pad,   .events = POLLIN };
-	if (fd_power >= 0) p[n++] = (struct pollfd){ .fd = fd_power, .events = POLLIN };
+	if (fd_pad >= 0)         p[n++] = (struct pollfd){ .fd = fd_pad,        .events = POLLIN };
+	if (fd_power >= 0)       p[n++] = (struct pollfd){ .fd = fd_power,      .events = POLLIN };
+#ifdef __linux__
+	if (extpad.fd >= 0)      p[n++] = (struct pollfd){ .fd = extpad.fd,     .events = POLLIN };
+	if (extpad.nl_fd >= 0)   p[n++] = (struct pollfd){ .fd = extpad.nl_fd,  .events = POLLIN };
+	if (rgsp_hdmi_nl_fd(&hdmi_mon) >= 0)
+		p[n++] = (struct pollfd){ .fd = rgsp_hdmi_nl_fd(&hdmi_mon), .events = POLLIN };
+#endif
 	wdog_feed();
 	ms = plat_input_wait_hook(plat_power_wait(ms));
 	if (!n) { SDL_Delay(ms); return; }
 	poll(p, n, (int)ms);
 }
+
+#ifdef __linux__
+static void extpad_launcher_poll(in_state *st)
+{
+	uint32_t cur, diff;
+	int16_t lx, ly;
+
+	rgsp_extpad_poll(&extpad);
+	if (extpad.fd >= 0 && extpad.has_lstick) {
+		lx = extpad.axes[0];
+		ly = extpad.axes[1];
+		if (lx < -18000)      ext_stick_dir = (ext_stick_dir & ~RGSP_EXT_BIT(RGSP_EXT_RIGHT)) | RGSP_EXT_BIT(RGSP_EXT_LEFT);
+		else if (lx > 18000)  ext_stick_dir = (ext_stick_dir & ~RGSP_EXT_BIT(RGSP_EXT_LEFT)) | RGSP_EXT_BIT(RGSP_EXT_RIGHT);
+		else if (lx > -12000 && lx < 12000) ext_stick_dir &= ~(RGSP_EXT_BIT(RGSP_EXT_LEFT) | RGSP_EXT_BIT(RGSP_EXT_RIGHT));
+
+		if (ly < -18000)      ext_stick_dir = (ext_stick_dir & ~RGSP_EXT_BIT(RGSP_EXT_DOWN)) | RGSP_EXT_BIT(RGSP_EXT_UP);
+		else if (ly > 18000)  ext_stick_dir = (ext_stick_dir & ~RGSP_EXT_BIT(RGSP_EXT_UP)) | RGSP_EXT_BIT(RGSP_EXT_DOWN);
+		else if (ly > -12000 && ly < 12000) ext_stick_dir &= ~(RGSP_EXT_BIT(RGSP_EXT_UP) | RGSP_EXT_BIT(RGSP_EXT_DOWN));
+	} else {
+		ext_stick_dir = 0;
+	}
+	cur = extpad.buttons | ext_stick_dir;
+	diff = cur ^ ext_prev_buttons;
+	if (diff) {
+		for (int b = 0; b < RGSP_EXT_COUNT; b++) {
+			if (diff & RGSP_EXT_BIT(b))
+				plat_key(st, ext_to_in_button(b), (cur >> b) & 1u);
+		}
+		ext_prev_buttons = cur;
+	}
+}
+#endif
 
 void plat_input_poll(in_state *st)
 {
@@ -623,6 +810,19 @@ void plat_input_poll(in_state *st)
 	}
 	poll_fd(fd_pad, st);
 	poll_fd(fd_power, st);
+#ifdef __linux__
+	extpad_launcher_poll(st);
+	{
+		int hdmi_now = rgsp_hdmi_poll(&hdmi_mon);
+		if (hdmi_now >= 0 && (hdmi_now != 0) != hdmi_active) {
+			int fd = open("/tmp/zyperos_hdmi_switch", O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
+			if (fd >= 0) close(fd);
+			fprintf(stderr, "hdmi: state changed (%d -> %d); restarting display\n",
+			        hdmi_active ? 1 : 0, hdmi_now ? 1 : 0);
+			st->quit_requested = true;
+		}
+	}
+#endif
 	plat_power_poll(st);
 	plat_menu_after(st);
 }
@@ -719,22 +919,11 @@ static void mixer_defaults(void)
 	ctl_set("digital volume", 63);
 }
 
+static rgsp_jack_mon jack_mon = RGSP_JACK_MON_INIT;
+
 static int jack_present(void)
 {
-	char buf[64] = "";
-	int fd = open("/sys/class/switch/extcon0/state", O_RDONLY | O_CLOEXEC);
-
-	if (fd >= 0) {
-		ssize_t n = read(fd, buf, sizeof buf - 1);
-		close(fd);
-		if (n > 0) {
-			buf[n] = '\0';
-			return strstr(buf, "HEADPHONE=1") != NULL ? 1 : 0;
-		}
-	}
-	if (file_head("/sys/module/snd_soc_sunxi_component_jack/parameters/jack_state", buf, sizeof buf) > 0)
-		return atoi(buf) != 0 ? 1 : 0;
-	return 0;
+	return rgsp_jack_poll(&jack_mon, (unsigned long long)plat_now_ms());
 }
 
 static void apply_volume(int v)
@@ -794,7 +983,7 @@ static void bright_write(void)
 {
 	unsigned long a[4] = { 0, 0, 0, 0 };
 
-	if (disp_fd < 0 || cur_bright < 0) return;
+	if (hdmi_active || disp_fd < 0 || cur_bright < 0) return;
 	a[1] = bl_dark ? 0 : bright_ladder[bl_dim ? 0 : cur_bright];
 	ioctl(disp_fd, DISP_LCD_SET_BRIGHTNESS, a);
 }
@@ -818,7 +1007,7 @@ static Uint32 screen_loaded_at;
 
 static void display_gamma(const char *when)
 {
-	if (disp_fd < 0) return;
+	if (hdmi_active || disp_fd < 0) return;
 	if (panelgamma_sunxi_apply(disp_fd, &screen_color) != 0)
 		fprintf(stderr, "video: could not set gamma table, %s\n", when);
 }
@@ -960,7 +1149,7 @@ static void screen_colors_init(void)
 void plat_display_plain(void)
 {
 	screen_saturation_apply(0);
-	if (disp_fd >= 0) panelgamma_sunxi_apply(disp_fd, NULL);
+	if (!hdmi_active && disp_fd >= 0) panelgamma_sunxi_apply(disp_fd, NULL);
 }
 
 void plat_settings_init(void)
@@ -1041,6 +1230,92 @@ void plat_brightness_set(int level)
 /* ---- cable / Wi-Fi / thermal / battery ---- */
 
 const char *plat_cable_addr(void) { return "10.42.0.1"; }
+
+#ifdef __linux__
+#define CABLE_UDC    "/sys/class/udc/5100000.udc-controller"
+#define CABLE_GADGET "/sys/kernel/config/usb_gadget/rgsp/UDC"
+#define CABLE_ONLINE "/sys/class/power_supply/axp2202-usb/online"
+#define USB_PROBE_MS 3000u
+
+enum { PLUG_OUT, PLUG_PROBING, PLUG_COMPUTER, PLUG_CHARGER };
+static int plug_state = PLUG_OUT;
+static unsigned plug_t0;
+static bool link_on;
+
+static bool file_starts(const char *path, const char *word)
+{
+	char buf[32] = "";
+	int fd = open(path, O_RDONLY | O_CLOEXEC);
+
+	if (fd < 0) return false;
+	if (read(fd, buf, sizeof buf - 1) < 0) buf[0] = '\0';
+	close(fd);
+	return strncmp(buf, word, strlen(word)) == 0;
+}
+
+static void link_setup(void)
+{
+	static bool done;
+
+	if (done) return;
+	done = true;
+	gadget_init(&(gadget_cfg){ CABLE_UDC, NULL, CABLE_GADGET, NULL, NULL, NULL,
+	                           false, NULL, plat_now_ms });
+}
+
+static bool host_seen(void)
+{
+	return file_starts(CABLE_UDC "/state", "default") ||
+	       file_starts(CABLE_UDC "/state", "addressed") ||
+	       file_starts(CABLE_UDC "/state", "configured");
+}
+
+usb_peer plat_usb_peer(void)
+{
+	link_setup();
+	gadget_pump();
+	if (access(CABLE_GADGET, F_OK) != 0) return USB_PEER_UNKNOWN;
+	if (!file_starts(CABLE_ONLINE, "1")) {
+		if (plug_state != PLUG_OUT && !link_on) gadget_link(0);
+		if (plug_state == PLUG_COMPUTER) fprintf(stderr, "usb: the cable came out\n");
+		plug_state = PLUG_OUT;
+		return USB_PEER_NONE;
+	}
+	switch (plug_state) {
+	case PLUG_OUT:
+		plug_t0 = plat_now_ms();
+		plug_state = PLUG_PROBING;
+		if (!gadget_link(1)) fprintf(stderr, "usb: the gadget would not bind to probe the cable\n");
+		return USB_PEER_NONE;
+	case PLUG_PROBING:
+		if (host_seen()) {
+			plug_state = PLUG_COMPUTER;
+			fprintf(stderr, "usb: a computer on the cable (reset in %u ms)\n",
+			        plat_now_ms() - plug_t0);
+			return USB_PEER_COMPUTER;
+		}
+		if (plat_now_ms() - plug_t0 < USB_PROBE_MS) return USB_PEER_NONE;
+		plug_state = PLUG_CHARGER;
+		if (!link_on) gadget_link(0);
+		fprintf(stderr, "usb: a charger on the cable (no reset in %u ms)\n", USB_PROBE_MS);
+		return USB_PEER_CHARGER;
+	case PLUG_COMPUTER:
+		return USB_PEER_COMPUTER;
+	default:
+		return USB_PEER_CHARGER;
+	}
+}
+
+bool plat_usb_link(int op)
+{
+	link_setup();
+	if (op < 0) return link_on;
+	link_on = gadget_link(op);
+	return link_on;
+}
+
+int plat_usb_configured(void) { return -1; }
+#endif
 
 bool plat_has_wifi(void) { return true; }
 

@@ -34,6 +34,7 @@ typedef struct {
 	char name[BT_NAME_MAX];
 	bool bonded;         /* trusted and keyed, so it reconnects on its own at boot */
 	bool connected;
+	bool hid;            /* HID/HOGP peripheral (gamepad), not audio sink */
 } bt_device;
 
 typedef enum { BT_NO_ADAPTER, BT_POWERED_OFF, BT_READY } bt_state;
@@ -44,6 +45,9 @@ typedef enum { BT_NO_ADAPTER, BT_POWERED_OFF, BT_READY } bt_state;
  * arbitrary bytes chosen by whoever owns the headset, arriving over the air
  * into a process running as root - it is never passed to anything. */
 bool bt_mac_valid(const char *mac);
+bool bt_info_has_key(const char *info_text);
+bool bt_info_is_hid(const char *info_text);
+bool bt_is_hid(const char *mac);
 
 /* "Device AA:BB:CC:DD:EE:FF Some Name", one per line, as `bluetoothctl
  * devices` prints it. Returns how many were understood; anything else on a

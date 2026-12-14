@@ -66,7 +66,13 @@ ROOTFS_SQUASHFS_ARGS += -sort $(BR2_EXTERNAL_PX2_PATH)/board/brick/squashfs-sort
 else ifeq ($(BR2_PACKAGE_RETRONOS_TG5050_UI),y)
 ROOTFS_SQUASHFS_ARGS += -sort $(BR2_EXTERNAL_PX2_PATH)/board/tg5050/squashfs-sort.txt
 else ifeq ($(BR2_PACKAGE_RETRONOS_RGSP_UI),y)
-ROOTFS_SQUASHFS_ARGS += -sort $(BR2_EXTERNAL_PX2_PATH)/board/rgsp/squashfs-sort.txt
+RGSP_BOOT_SORT = $(FS_DIR)/squashfs-boot-sort.txt
+define RGSP_BOOT_SORT_MAKE
+	sh $(BR2_EXTERNAL_PX2_PATH)/board/zyperos/boot-sort.sh $(TARGET_DIR) \
+		$(BR2_EXTERNAL_PX2_PATH)/board/rgsp/boot-order.txt $(TARGET_READELF) > $(RGSP_BOOT_SORT)
+endef
+ROOTFS_SQUASHFS_PRE_GEN_HOOKS += RGSP_BOOT_SORT_MAKE
+ROOTFS_SQUASHFS_ARGS += -Xhc -sort $(RGSP_BOOT_SORT)
 else ifeq ($(BR2_PACKAGE_USBROLE),y)
 PX2_BOOT_SORT = $(FS_DIR)/squashfs-boot-sort.txt
 define PX2_BOOT_SORT_MAKE

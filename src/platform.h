@@ -701,6 +701,11 @@ bool plat_muted(void);   /* optional: false */
  * the hardware rather than one telling the other something it could get wrong. */
 bool plat_headphones_present(void);   /* optional: false */
 
+/* External/Bluetooth gamepad status and configuration (Player 1/2, button
+ * layout Nintendo/Xbox). */
+bool plat_extpad_connected(void);               /* optional: false */
+void plat_extpad_config(int port, int layout);  /* optional: nothing */
+
 /* A USB sound card is plugged in: a USB-C DAC, where the port can be a host.
  * False on a device whose port can't be one safely (the Brick). */
 bool plat_usb_audio_present(void);   /* optional: false */

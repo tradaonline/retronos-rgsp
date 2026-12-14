@@ -59,11 +59,8 @@ exec </dev/console >/dev/console 2>&1
 WORK_LED=/sys/class/power_supply/axp2202-battery/work_led
 LOWPWR_LED=/sys/class/power_supply/axp2202-battery/lowpwr_led
 
-# Immediate proof Linux + initramfs started: 2 short green LED pulses
-for s in 1 0 1 0; do
-\t[ -w "$WORK_LED" ] && echo "$s" > "$WORK_LED" 2>/dev/null || true
-\tusleep 150000 2>/dev/null || true
-done
+# Immediate proof Linux + initramfs started (no blocking blink sleep)
+[ -w "$WORK_LED" ] && echo 1 > "$WORK_LED" 2>/dev/null || true
 
 ROOT_DEV=/dev/mmcblk0p5
 i=0
@@ -279,7 +276,11 @@ def android_image_id(parts: list[bytes]) -> bytes:
     return d.digest() + bytes(12)
 
 
-def repack_boot_img(boot_img: bytes, new_ramdisk: bytes, cmdline: bytes = b'loglevel=7') -> bytes:
+def repack_boot_img(
+    boot_img: bytes,
+    new_ramdisk: bytes,
+    cmdline: bytes = b'loglevel=1 rcupdate.rcu_expedited=1 rcupdate.rcu_normal_after_boot=1',
+) -> bytes:
     """Replace only the ramdisk inside Android v2 boot.img, keeping kernel & DTB untouched."""
     require(len(boot_img) >= ANDROID_PAGE and boot_img[:8] == b'ANDROID!', 'rgsp-boot.img is not ANDROID!')
     require(struct.unpack_from('<I', boot_img, 36)[0] == ANDROID_PAGE, 'Unexpected Android page size')

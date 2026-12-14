@@ -61,6 +61,10 @@
 #include "hostport.h"
 #include "panel.h"
 
+#if defined(USBDRIVE_BRICK) || defined(USBDRIVE_RGSP)
+#define USBDRIVE_DISP2_FB 1
+#endif
+
 #define CARD       "/mnt/SDCARD"
 #define PART       DEV_PART
 #define GADGET     DEV_GADGET
@@ -151,10 +155,10 @@ static void show(const char *name)
 
 	if (still > 0) { kill(still, SIGTERM); waitpid(still, NULL, 0); still = 0; }
 	snprintf(path, sizeof path, "%s/%s", frames, name);
-#ifdef USBDRIVE_BRICK
-	/* The Brick's splash holds no picture: its panel does (panel_fb.c). A
-	 * picture is 480 rows of ZyperOS's canvas at 0.625: 640 wide on a 4:3
-	 * one, wider on the Smart Pro's 16:9, so its width is its file's size */
+#ifdef USBDRIVE_DISP2_FB
+	/* The Brick/RG SP disp2 path holds no splash picture: panel_fb.c draws
+	 * into fb0's top page directly. A picture is 480 rows of ZyperOS's canvas
+	 * at 0.625: 640 wide on 4:3, 720 wide on 3:2, wider on 16:9, from file size. */
 	{
 		struct stat st;
 		int w = stat(path, &st) == 0 && st.st_size > 0 && st.st_size % (480 * 4) == 0
@@ -271,10 +275,10 @@ static void bright_set(int level, unsigned now)
 	char text[16];
 
 	snprintf(text, sizeof text, "%d\n", bri.b.ladder[level]);
-#ifdef USBDRIVE_BRICK
+#ifdef USBDRIVE_DISP2_FB
 	{
 		/* The disp2 engine's DISP_LCD_SET_BRIGHTNESS, screen 0, as
-		 * ZyperOS's Brick file sets it (no /sys/class/backlight) */
+		 * ZyperOS's Brick/RG SP file sets it (no /sys/class/backlight) */
 		unsigned long a[4] = { 0, (unsigned long)bri.b.ladder[level], 0, 0 };
 		int fd = open("/dev/disp", O_RDWR | O_CLOEXEC);
 
@@ -640,10 +644,20 @@ static void export_off(void)
 	unlink(GADGET "/configs/c.1/mass_storage.0");
 	rmdir(LUN);
 	rmdir(MS);
-	put(GADGET "/bcdDevice", "0x0201");
-	put(GADGET "/configs/c.1/strings/0x409/configuration", "NCM");
-	if (symlink(GADGET "/functions/ncm.usb0", GADGET "/configs/c.1/ncm.usb0") && errno != EEXIST)
-		say("usbdrive: NCM not linked back\n", NULL);
+	if (access(GADGET "/functions/ncm.usb0", F_OK) == 0) {
+		put(GADGET "/bcdDevice", "0x0201");
+		put(GADGET "/configs/c.1/strings/0x409/configuration", "NCM");
+		if (symlink(GADGET "/functions/ncm.usb0", GADGET "/configs/c.1/ncm.usb0") && errno != EEXIST)
+			say("usbdrive: NCM not linked back\n", NULL);
+	} else {
+		mkdir(MS, 0755);
+		put(LUN "/removable", "1");
+		put(LUN "/ro", "0");
+		put(LUN "/inquiry_string", DEV_INQUIRY);
+		if (symlink(MS, GADGET "/configs/c.1/mass_storage.0") && errno != EEXIST)
+			say("usbdrive: empty mass_storage not restored\n", NULL);
+		put(GADGET "/bcdDevice", "0x0201");
+	}
 	if (cfg_back(GADGET, &aside))
 		say("usbdrive: a configuration set aside did not come back whole\n", NULL);
 	/* Unbound: ZyperOS binds it when it is asked to (its usblink.h) */
@@ -810,9 +824,9 @@ int main(int argc, char **argv)
 	bright_start();
 	pfd = power_open();
 	pad = input_with(DEV_KEY_A);
-#ifdef USBDRIVE_BRICK
-	/* The Brick's volume keys are its gamepad's (brick-pad): a second
-	 * reader of the same device would see each press twice */
+#ifdef USBDRIVE_DISP2_FB
+	/* The Brick / RG SP volume keys are on the same evdev gamepad device:
+	 * a second reader of the same device would see each press twice */
 	vol = -1;
 #else
 	vol = input_with(KEY_VOLUMEUP);

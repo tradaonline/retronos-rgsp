@@ -73,6 +73,8 @@ PLAT_DEFAULT void plat_audio_jack_poll(void) { }
 PLAT_DEFAULT bool plat_mute_poll(bool own_volume) { (void)own_volume; return false; }
 PLAT_DEFAULT bool plat_muted(void) { return false; }
 PLAT_DEFAULT bool plat_headphones_present(void) { return false; }
+PLAT_DEFAULT bool plat_extpad_connected(void) { return false; }
+PLAT_DEFAULT void plat_extpad_config(int port, int layout) { (void)port; (void)layout; }
 PLAT_DEFAULT bool plat_usb_audio_present(void) { return false; }
 /* No clock of its own changes under its sound */
 PLAT_DEFAULT void plat_sound_clocks(bool playing) { (void)playing; }

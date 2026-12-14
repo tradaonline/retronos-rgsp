@@ -1,0 +1,64 @@
+#!/bin/sh
+# Retronos Anbernic RG SP (Allwinner H700 sunxi-disp) HDMI display + audio switcher.
+set -eu
+
+DISPDB=/sys/kernel/debug/dispdbg
+HDMI_FLAG=/tmp/rgsp_hdmi
+ASOUND_HDMI=/tmp/asound-hdmi.conf
+
+hdmi_connected() {
+	for p in /sys/class/extcon/hdmi/state /sys/class/switch/hdmi/state; do
+		[ -r "$p" ] || continue
+		read -r st < "$p" 2>/dev/null || st=""
+		case "$st" in
+			1|HDMI=1|*HDMI=1*) return 0 ;;
+		esac
+		return 1
+	done
+	for p in /sys/class/extcon/*/state /sys/class/switch/*/state; do
+		[ -r "$p" ] || continue
+		if grep -q 'HDMI=1' "$p" 2>/dev/null; then
+			return 0
+		fi
+	done
+	return 1
+}
+
+dispdbg_switch() {
+	[ -w "$DISPDB/start" ] || return 0
+	printf 'disp0\n' > "$DISPDB/name" 2>/dev/null || true
+	printf 'switch1\n' > "$DISPDB/command" 2>/dev/null || true
+	printf '%s\n' "$1" > "$DISPDB/param" 2>/dev/null || true
+	printf '1\n' > "$DISPDB/start" 2>/dev/null || true
+}
+
+case "${1:-}" in
+	connected)
+		hdmi_connected
+		;;
+	on)
+		# DISP_OUTPUT_TYPE_HDMI (4), DISP_TV_MOD_720P_60HZ (5), RGB (0),
+		# SDR (0x4), BT.709 (0x101), dvi_hdmi=2
+		dispdbg_switch "4 5 0 0 0x4 0x101 2 0 0 8"
+		: > "$HDMI_FLAG"
+		if grep -q 'ahubhdmi' /proc/asound/cards 2>/dev/null; then
+			cat > "$ASOUND_HDMI" <<'EOF'
+pcm.!default {
+	type plug
+	slave.pcm "hw:ahubhdmi,0"
+}
+EOF
+		else
+			rm -f "$ASOUND_HDMI"
+		fi
+		;;
+	off)
+		# DISP_OUTPUT_TYPE_LCD (1), mode 0
+		dispdbg_switch "1 0 0 0 0x4 0x101 0 0 0 8"
+		rm -f "$HDMI_FLAG" "$ASOUND_HDMI"
+		;;
+	*)
+		echo "usage: $0 {connected|on|off}" >&2
+		exit 2
+		;;
+esac

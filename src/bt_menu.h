@@ -15,13 +15,20 @@
 #include "bt.h"
 #include "menu.h"
 
+#define BT_CURSOR_TOGGLE (-1)
+#define BT_CURSOR_PORT   (-2)
+#define BT_CURSOR_LAYOUT (-3)
+
 typedef struct {
 	bt_device dev[BT_MAX];
 	int       n;
-	int       cursor;      /* index into dev, not into the built rows */
+	int       cursor;      /* index into dev, or BT_CURSOR_* */
 	int       top;         /* first device shown, for a list that scrolls */
 	bt_state  state;
 	bool      scanning;
+	bool      pad_shown;
+	int       pad_port;    /* 1 = Player 1, 2 = Player 2 */
+	int       pad_layout;  /* 0 = Nintendo, 1 = Xbox */
 	char      note[96];    /* what just happened; empty for the key legend */
 	char      vals[BT_MAX][32];
 } bt_ui;

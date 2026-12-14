@@ -39,6 +39,7 @@ void enter_system(app *a)
 	 * own A - see update_games. */
 	if (v->list.count == 0) return;
 	a->screen = SCREEN_GAMES;
+	premap_system_say(a, a->sys_cursor);
 	cf_reset(&v->cf, v->cursor);
 	games_reset(&v->row, v->cursor, v->list.count, plat_now_ms());
 	prime_window(a, a->sys_cursor);

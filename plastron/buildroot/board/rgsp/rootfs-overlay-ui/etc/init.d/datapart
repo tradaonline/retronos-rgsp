@@ -1,0 +1,75 @@
+#!/bin/sh
+# Mount verified removable SD FAT32 data partition (p6, or legacy p1) at
+# /mnt/SDCARD and bind-mount /usr/share/retronos/ZyperOS.
+# Shared between rgsp-ui-start and usbdrive (card_on).
+SDCARD=/mnt/SDCARD
+MARKER_A="RETRONOS-RGSP-PLASTRON-BASE-1"
+MARKER_B="RETRONOS-RGSP"
+
+verify_and_mount() {
+	dev=$1
+	mkdir -p "$SDCARD"
+	if ! mount -t vfat -o ro,nosuid,nodev,noexec,noatime "$dev" "$SDCARD" 2>/dev/null; then
+		if command -v fsck.fat >/dev/null 2>&1; then
+			fsck.fat -a "$dev" >>/tmp/datapart-fsck.log 2>&1 || true
+		fi
+		mount -t vfat -o ro,nosuid,nodev,noexec,noatime "$dev" "$SDCARD" 2>/dev/null || return 1
+	fi
+	marker=""
+	read -r marker < "$SDCARD/RETROLOG.ID" 2>/dev/null || true
+	if { [ "$marker" = "$MARKER_A" ] || [ "$marker" = "$MARKER_B" ]; } &&
+	   mount -o remount,rw,noatime "$SDCARD" 2>/dev/null; then
+		return 0
+	fi
+	umount "$SDCARD" 2>/dev/null || true
+	return 1
+}
+
+start() {
+	if mountpoint -q "$SDCARD"; then
+		marker=""
+		read -r marker < "$SDCARD/RETROLOG.ID" 2>/dev/null || true
+		if [ "$marker" = "$MARKER_A" ] || [ "$marker" = "$MARKER_B" ]; then
+			mkdir -p "$SDCARD/ZyperOS"
+			mountpoint -q "$SDCARD/ZyperOS" || \
+				mount --bind /usr/share/retronos/ZyperOS "$SDCARD/ZyperOS"
+			return 0
+		fi
+		umount "$SDCARD" 2>/dev/null || true
+	fi
+
+	for blk in /sys/class/block/mmcblk*; do
+		disk=${blk##*/}
+		case "$disk" in *p*) continue ;; esac
+		read -r kind < "$blk/device/type" 2>/dev/null || continue
+		[ "$kind" = SD ] || continue
+
+		p6="$blk/${disk}p6"
+		if [ -r "$p6/partition" ]; then
+			if verify_and_mount "/dev/${disk}p6"; then
+				mkdir -p "$SDCARD/ZyperOS"
+				mountpoint -q "$SDCARD/ZyperOS" || \
+					mount --bind /usr/share/retronos/ZyperOS "$SDCARD/ZyperOS"
+				return 0
+			fi
+		fi
+
+		p1="$blk/${disk}p1"
+		if [ -r "$p1/partition" ]; then
+			read -r start < "$p1/start" 2>/dev/null || continue
+			[ "$start" = 73728 ] || continue
+			if verify_and_mount "/dev/${disk}p1"; then
+				mkdir -p "$SDCARD/ZyperOS"
+				mountpoint -q "$SDCARD/ZyperOS" || \
+					mount --bind /usr/share/retronos/ZyperOS "$SDCARD/ZyperOS"
+				return 0
+			fi
+		fi
+	done
+	return 1
+}
+
+case "${1:-}" in
+	start) start ;;
+	*) echo "usage: $0 start" >&2; exit 1 ;;
+esac

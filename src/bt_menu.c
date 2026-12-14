@@ -29,11 +29,14 @@ const char *bt_menu_footer(const bt_ui *u)
 	if (u->state == BT_NO_ADAPTER)  return legend(T(S_KEYHINT_TURN_ON), NULL, NULL);
 	if (u->state == BT_POWERED_OFF) return legend(T(S_KEYHINT_TURN_ON), NULL, NULL);
 	if (u->scanning)                return T(S_BTMENU_SEARCHING);
+	if (u->cursor == BT_CURSOR_PORT || u->cursor == BT_CURSOR_LAYOUT)
+		return legend(T(S_KEYHINT_CHANGE), T(S_KEYHINT_SEARCH), NULL);
 	if (u->n == 0)                  return legend(NULL, T(S_KEYHINT_SEARCH), NULL);
 	/* On the toggle row rather than a device. */
 	/* Not "turn Bluetooth off": the heading and the row it is under both
 	 * say Bluetooth already, and a footer repeating it is noise. */
-	if (u->cursor < 0) return legend(T(S_KEYHINT_TURN_OFF), T(S_KEYHINT_SEARCH), NULL);
+	if (u->cursor == BT_CURSOR_TOGGLE || u->cursor < 0)
+		return legend(T(S_KEYHINT_TURN_OFF), T(S_KEYHINT_SEARCH), NULL);
 	if (u->cursor >= u->n) return legend(NULL, T(S_KEYHINT_SEARCH), NULL);
 	if (u->dev[u->cursor].connected)
 		return legend(T(S_KEYHINT_DISCONNECT), T(S_KEYHINT_SEARCH), T(S_KEYHINT_UNPAIR));
@@ -58,6 +61,14 @@ int bt_menu_build(const bt_ui *u, menu_row *out, int max, int visible)
 	out[nrows++] = (menu_row){ "Bluetooth",
 	                           u->state == BT_READY ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE),
 	                           true };
+	if (u->pad_shown && nrows + 2 <= max - 2) {
+		out[nrows++] = (menu_row){ "Controller",
+		                           u->pad_port == 2 ? "Player 2" : "Player 1",
+		                           true };
+		out[nrows++] = (menu_row){ "Buttons",
+		                           u->pad_layout == 1 ? "Xbox" : "Nintendo",
+		                           true };
+	}
 
 	for (i = u->top; i < u->n && nrows < max - 2 && i < u->top + visible; i++)
 		out[nrows++] = (menu_row){ u->dev[i].name, u->vals[i], true };

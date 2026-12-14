@@ -1438,6 +1438,10 @@ bool diatom_port_input_lstick(int16_t *x, int16_t *y)
 	return true;
 }
 
+bool     diatom_port_input_p2_present(void) { return false; }
+uint32_t diatom_port_input_p2_state(void)   { return 0; }
+bool     diatom_port_input_p2_axes(int16_t axes[4]) { (void)axes; return false; }
+
 /* The pad's keys as they are right now, for a start or after the kernel
  * dropped events (SYN_DROPPED): the held-at-entry rule needs to know about a
  * key that was already down. */

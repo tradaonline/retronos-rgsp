@@ -3725,6 +3725,11 @@ static int run_session_inner(const diatom_session *sn)
 		diatom_levels_frame();
 		levels_tick();
 		audio_tick();
+		if (!g_guest_port_set[0] && diatom_port_input_p2_present()) {
+			if (g_core->ports <= 0 || g_core->ports > 1)
+				g_core->set_controller_port_device(1, RETRO_DEVICE_JOYPAD);
+			g_guest_port_set[0] = true;
+		}
 
 		/* The pad, and Diatom's own keys pressed at any poll since the last
 		 * turn: MENU, the stick's turn and the DS's screens act on a press

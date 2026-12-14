@@ -37,6 +37,15 @@ bt_pcm_name() {
 	echo "bt_$(echo "$1" | tr ':' '_')"
 }
 
+# Gamepads / HID peripherals (00001124/00001812 or Peripheral class 0x05xx)
+# do not expose an A2DP audio stream unless they explicitly advertise 0000110b.
+bt_is_audio_bond() {
+	grep -qi '0000110b-' "$1" 2> /dev/null && return 0
+	grep -qiE '00001124-|00001812-' "$1" 2> /dev/null && return 1
+	grep -qiE '^Class=0x[0-9a-f]*05[0-9a-f]{2}$' "$1" 2> /dev/null && return 1
+	return 0
+}
+
 bt_write_asoundrc() {
 	rc=$USERDATA_PATH/.asoundrc
 	: > "$rc.tmp"
@@ -44,6 +53,7 @@ bt_write_asoundrc() {
 		[ -d "$d" ] || continue
 		grep -q '^Trusted=true' "$d/info" 2> /dev/null || continue
 		grep -q '^\[LinkKey\]' "$d/info" 2> /dev/null || continue   # see bt_reconnect
+		bt_is_audio_bond "$d/info" || continue
 		mac=$(basename "$d")
 		cat >> "$rc.tmp" <<-EOF
 		pcm.$(bt_pcm_name "$mac") {
@@ -117,6 +127,7 @@ bt_reconnect() {
 			# every pass connected it for four seconds at a time and published
 			# a sink each time. See bond_name in src/bt.c.
 			grep -q '^\[LinkKey\]' "$d/info" 2> /dev/null || continue
+			bt_is_audio_bond "$d/info" || continue
 			bonds="$bonds $(basename "$d")"
 		done
 		# Whoever is already connected first, and nobody dialed while one is:

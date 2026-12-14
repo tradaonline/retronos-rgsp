@@ -481,6 +481,7 @@ void core_game_step(const system_cfg *s, const char *file, int d, char *out, int
  * first frame is up, again whenever the list or the Diatom is new */
 void premap_home_changed(void);
 void premap_home_say(app *a);
+void premap_system_say(app *a, int sys_idx);
 bool is_mp4(const system_cfg *s);
 void gm_quit(void);
 /* A pop-up over the running game, as the quick slot's (main.c's popup_now):

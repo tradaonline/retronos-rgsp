@@ -1,0 +1,18 @@
+# Retronos RG SP boot read order (resolved by board/zyperos/boot-sort.sh
+# into real files and their transitive NEEDED libraries).
+bin/busybox
+etc/inittab
+etc/fstab
+etc/hostname
+usr/sbin/rgsp-ui-start
+etc/init.d/datapart
+lib/modules/4.9.170/mali_kbase.ko
+usr/lib/libmali.so.0.20.0
+usr/lib/libEGL.so.1.4.0
+usr/lib/libGLESv2.so.2.1.0
+usr/share/retronos/ZyperOS/diatom
+usr/share/retronos/ZyperOS/zyperos.elf
+usr/share/retronos/ZyperOS/systems.cfg
+usr/share/retronos/ZyperOS/menu.ttf
+usr/share/retronos/ZyperOS/title.ttf
+usr/share/retronos/ZyperOS/singles.png

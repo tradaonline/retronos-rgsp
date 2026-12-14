@@ -72,8 +72,9 @@ define RETRONOS_RGSP_UI_INSTALL_TARGET_CMDS
 	$(INSTALL) -m 0755 $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/zyperos-update "$$P/zyperos-update"; \
 	printf '%s\n' "$(RETRONOS_RGSP_VER)" > "$$P/VERSION"; \
 	mkdir -p "$(TARGET_DIR)/etc/zyperos"; \
-	printf 'version %s\nupdate %s\ndevice rgsp\nhas hostapd\n' "$(RETRONOS_RGSP_VER)" "$(RETRONOS_RGSP_VER)" > "$(TARGET_DIR)/etc/zyperos/system"; \
+	printf 'version %s\nupdate %s\ndevice rgsp\nhas hostapd usbdrive\n' "$(RETRONOS_RGSP_VER)" "$(RETRONOS_RGSP_VER)" > "$(TARGET_DIR)/etc/zyperos/system"; \
 	$(INSTALL) -m 0755 $(@D)/diatom/build/rgsp/diatom "$$P/diatom"; \
+	$(INSTALL) -m 0644 $(@D)/sd/zyperos/bt-alsa.sh "$$P/bt-alsa.sh"; \
 	cp /zyperos-vendor/cores/*_libretro.so "$$P/cores/"; \
 	if [ -d /zyperos-vendor/ppsspp ]; then mkdir -p "$$P/ppsspp" && cp -R /zyperos-vendor/ppsspp/* "$$P/ppsspp/"; fi; \
 	cp $(@D)/config/systems.cfg "$$P/"; \

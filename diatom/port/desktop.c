@@ -897,6 +897,10 @@ bool diatom_port_input_lstick(int16_t *x, int16_t *y)
 	return true;
 }
 
+bool     diatom_port_input_p2_present(void) { return false; }
+uint32_t diatom_port_input_p2_state(void)   { return 0; }
+bool     diatom_port_input_p2_axes(int16_t axes[4]) { (void)axes; return false; }
+
 /* The pretend motor writes down what a motor of the Pixel 2's kind would
  * run at: each strength times the scale, rounded (test/rumble.py) */
 static unsigned rumble_times(uint16_t v, float scale)

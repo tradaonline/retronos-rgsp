@@ -862,11 +862,42 @@ uint32_t diatom_env_pressed(void)
 	return p;
 }
 
+static uint32_t diatom_bits_to_retropad_mask(uint32_t bits)
+{
+	static const int to_rp[DIATOM_BTN_COUNT] = {
+		[DIATOM_BTN_UP]     = RETRO_DEVICE_ID_JOYPAD_UP,
+		[DIATOM_BTN_DOWN]   = RETRO_DEVICE_ID_JOYPAD_DOWN,
+		[DIATOM_BTN_LEFT]   = RETRO_DEVICE_ID_JOYPAD_LEFT,
+		[DIATOM_BTN_RIGHT]  = RETRO_DEVICE_ID_JOYPAD_RIGHT,
+		[DIATOM_BTN_A]      = RETRO_DEVICE_ID_JOYPAD_A,
+		[DIATOM_BTN_B]      = RETRO_DEVICE_ID_JOYPAD_B,
+		[DIATOM_BTN_X]      = RETRO_DEVICE_ID_JOYPAD_X,
+		[DIATOM_BTN_Y]      = RETRO_DEVICE_ID_JOYPAD_Y,
+		[DIATOM_BTN_L1]     = RETRO_DEVICE_ID_JOYPAD_L,
+		[DIATOM_BTN_R1]     = RETRO_DEVICE_ID_JOYPAD_R,
+		[DIATOM_BTN_L2]     = RETRO_DEVICE_ID_JOYPAD_L2,
+		[DIATOM_BTN_R2]     = RETRO_DEVICE_ID_JOYPAD_R2,
+		[DIATOM_BTN_SELECT] = RETRO_DEVICE_ID_JOYPAD_SELECT,
+		[DIATOM_BTN_START]  = RETRO_DEVICE_ID_JOYPAD_START,
+		[DIATOM_BTN_MENU]   = -1,
+		[DIATOM_BTN_L3]     = RETRO_DEVICE_ID_JOYPAD_L3,
+		[DIATOM_BTN_R3]     = RETRO_DEVICE_ID_JOYPAD_R3,
+		[DIATOM_BTN_HOME]   = -1,
+	};
+	uint32_t mask = 0;
+
+	for (int b = 0; b < DIATOM_BTN_COUNT; b++) {
+		if ((bits & DIATOM_BIT(b)) && to_rp[b] >= 0)
+			mask |= 1u << to_rp[b];
+	}
+	return mask;
+}
+
 uint32_t diatom_env_p2_pad(void)
 {
-	uint32_t any = 0;
+	uint32_t any = diatom_bits_to_retropad_mask(diatom_port_input_p2_state());
 
-	if (!p2_on()) return 0;
+	if (!p2_on()) return any;
 	for (unsigned k = 0; k < P2S_GUESTS; k++) any |= g_p2_pad[k];
 	return any;
 }
@@ -1355,15 +1386,24 @@ static int16_t cb_input_state(unsigned port, unsigned device,
 		}
 		return id == RETRO_DEVICE_ID_ANALOG_X ? x : id == RETRO_DEVICE_ID_ANALOG_Y ? y : 0;
 	}
-	/* Ports 1 to 3 are the guests' joypads, as p2d wrote them: no map, no
-	 * turbo, no chord, since their buttons are the system's alone and none
-	 * of them is Diatom's. 0 past the system's players. Nothing else on
-	 * those ports. While player 2 is off they are 0, as below, and what
-	 * the pads held when it went off is never read again: the first poll
-	 * once it is on again reads them afresh. */
-	if (port >= 1 && port <= P2S_GUESTS && device == RETRO_DEVICE_JOYPAD && p2_on()) {
-		const uint32_t pad = g_p2_pad[port - 1];
+	/* Local hardware Player 2 analog sticks (when an external controller is
+	 * assigned to Player 2). */
+	if (port == 1 && device == RETRO_DEVICE_ANALOG &&
+	    index <= RETRO_DEVICE_INDEX_ANALOG_RIGHT) {
+		int16_t axes[4];
 
+		if (diatom_port_input_p2_axes(axes))
+			return id == RETRO_DEVICE_ID_ANALOG_X ? axes[index * 2]
+			     : id == RETRO_DEVICE_ID_ANALOG_Y ? axes[index * 2 + 1] : 0;
+		return 0;
+	}
+	/* Ports 1 to 3 are the guests' joypads, as p2d wrote them, plus optional
+	 * local hardware Player 2 merged onto port 1. */
+	if (port >= 1 && port <= P2S_GUESTS && device == RETRO_DEVICE_JOYPAD &&
+	    (p2_on() || (port == 1 && diatom_port_input_p2_present()))) {
+		uint32_t pad = p2_on() ? g_p2_pad[port - 1] : 0;
+
+		if (port == 1) pad |= diatom_bits_to_retropad_mask(diatom_port_input_p2_state());
 		if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return (int16_t)pad;
 		return id <= 15 && ((pad >> id) & 1u);
 	}

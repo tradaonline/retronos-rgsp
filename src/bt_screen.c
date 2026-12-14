@@ -69,22 +69,38 @@ static bool bt_forget_asked(app *a, const bt_device *d)
 void bt_screen(app *a)
 {
 	bt_ui u = { 0 };
-	menu_row rows[BT_VISIBLE + 4];
+	menu_row rows[BT_VISIBLE + 6];
 	unsigned next_refresh = 0, scan_until = 0, note_until = 0;
-	int sel = 0;                  /* ROW space: 0 is the toggle, then devices */
-	bool done = false;
+	int sel = 0;                  /* row cursor across header + devices */
+	bool done = false, was_pad = false;
 	int lv = panel_open();
 	float k;
 
+	u.pad_port = db_get_int(db_dev(), "bt_pad_port", 1);
+	if (u.pad_port != 1 && u.pad_port != 2) u.pad_port = 1;
+	u.pad_layout = db_get_int(db_dev(), "bt_pad_layout", 0);
+	if (u.pad_layout != 0 && u.pad_layout != 1) u.pad_layout = 0;
+
 	while (!done && !want_quit && a->running) {
 		unsigned now = plat_now_ms();
-		int nrows, i;
+		int nrows, i, dev_row0, total_sel, draw_sel;
 
 		if (next_refresh == 0 || now >= next_refresh) {
+			bool any_hid = false;
 			u.state = bt_status();
 			u.n = u.state == BT_READY ? bt_visible(u.dev, BT_MAX) : 0;
-			for (i = 0; i < u.n; i++)
+			for (i = 0; i < u.n; i++) {
 				bt_label(&u.dev[i], u.vals[i], sizeof u.vals[0]);
+				if (u.dev[i].hid && (u.dev[i].bonded || u.dev[i].connected))
+					any_hid = true;
+			}
+			u.pad_shown = u.state == BT_READY && (plat_extpad_connected() || any_hid);
+			if (u.pad_shown != was_pad) {
+				if (u.pad_shown && sel >= 1) sel += 2;
+				else if (!u.pad_shown && sel >= 3) sel -= 2;
+				else if (!u.pad_shown && sel >= 1) sel = 0;
+				was_pad = u.pad_shown;
+			}
 			next_refresh = now + 2000;
 		}
 		if (scan_until && now >= scan_until) scan_until = 0;
@@ -95,10 +111,21 @@ void bt_screen(app *a)
 		if (note_until && now >= note_until) { note_until = 0; u.note[0] = '\0'; }
 		u.scanning = scan_until != 0;
 
-		if (sel > u.n) sel = u.n;
+		dev_row0 = u.pad_shown ? 3 : 1;
+		total_sel = dev_row0 + u.n;
+		if (sel >= total_sel) sel = total_sel - 1;
 		if (sel < 0) sel = 0;
-		u.cursor = sel == 0 ? -1 : u.top + sel - 1;
-		if (u.cursor >= u.n) u.cursor = u.n - 1;
+		if (sel == 0) u.cursor = BT_CURSOR_TOGGLE;
+		else if (u.pad_shown && sel == 1) u.cursor = BT_CURSOR_PORT;
+		else if (u.pad_shown && sel == 2) u.cursor = BT_CURSOR_LAYOUT;
+		else u.cursor = sel - dev_row0;
+		if (u.cursor >= 0) {
+			if (u.cursor < u.top) u.top = u.cursor;
+			if (u.cursor >= u.top + BT_VISIBLE) u.top = u.cursor - BT_VISIBLE + 1;
+		} else if (u.top > 0 && u.top + BT_VISIBLE > u.n) {
+			u.top = u.n > BT_VISIBLE ? u.n - BT_VISIBLE : 0;
+		}
+		draw_sel = sel < dev_row0 ? sel : dev_row0 + (u.cursor - u.top);
 		nrows = bt_menu_build(&u, rows, (int)(sizeof rows / sizeof rows[0]),
 		                      BT_VISIBLE);
 
@@ -110,14 +137,24 @@ void bt_screen(app *a)
 		if (menu_leaving(a)) done = true;
 		if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
 
-		/* sel runs 0 to u.n: the devices, then the row after them */
-		if (in_repeat(&a->in, IN_DOWN)) sel = list_step_heard(a, IN_DOWN, u.n + 1, sel);
-		if (in_repeat(&a->in, IN_UP))   sel = list_step_heard(a, IN_UP, u.n + 1, sel);
-		/* The window follows the cursor, so a long list scrolls a row at a
-		 * time from either end. */
-		if (u.cursor >= 0) {
-			if (u.cursor < u.top) u.top = u.cursor;
-			if (u.cursor >= u.top + BT_VISIBLE) u.top = u.cursor - BT_VISIBLE + 1;
+		if (in_repeat(&a->in, IN_DOWN)) sel = list_step_heard(a, IN_DOWN, total_sel, sel);
+		if (in_repeat(&a->in, IN_UP))   sel = list_step_heard(a, IN_UP, total_sel, sel);
+		if (u.cursor == BT_CURSOR_PORT &&
+		    (a->in.pressed[IN_LEFT] || a->in.pressed[IN_RIGHT] || a->in.pressed[IN_ACCEPT])) {
+			uisound_play(DS_SOUND_ACCEPT);
+			u.pad_port = (u.pad_port == 1) ? 2 : 1;
+			db_set_int(db_dev(), "bt_pad_port", u.pad_port);
+			plat_extpad_config(u.pad_port, u.pad_layout);
+			u.note[0] = '\0';
+			note_until = 0;
+		} else if (u.cursor == BT_CURSOR_LAYOUT &&
+		           (a->in.pressed[IN_LEFT] || a->in.pressed[IN_RIGHT] || a->in.pressed[IN_ACCEPT])) {
+			uisound_play(DS_SOUND_ACCEPT);
+			u.pad_layout = (u.pad_layout == 0) ? 1 : 0;
+			db_set_int(db_dev(), "bt_pad_layout", u.pad_layout);
+			plat_extpad_config(u.pad_port, u.pad_layout);
+			u.note[0] = '\0';
+			note_until = 0;
 		}
 
 		if (a->in.pressed[IN_Y])
@@ -140,11 +177,12 @@ void bt_screen(app *a)
 			note_until = 0;
 		}
 
-		if (a->in.pressed[IN_ACCEPT]) {
+		if (a->in.pressed[IN_ACCEPT] &&
+		    u.cursor != BT_CURSOR_PORT && u.cursor != BT_CURSOR_LAYOUT) {
 			char err[64];
 
 			uisound_play(DS_SOUND_ACCEPT);
-			if (u.cursor < 0) {
+			if (u.cursor == BT_CURSOR_TOGGLE) {
 				bool want = u.state != BT_READY;
 
 				/* The preference either way: launch.sh reads it at boot and
@@ -220,19 +258,19 @@ void bt_screen(app *a)
 						/* Chosen again: the loop may keep it connected */
 						bt_hold_edit(BT_HOLD_FILE, d->mac, false);
 						if (bt_connect(d->mac, err, sizeof err)) {
-							/* Connecting one here is choosing it, so any other
-							 * goes back to paired: "connected" on this screen then
-							 * means "where the sound is", and switching back is one
-							 * press rather than a disconnect and a connect. Eric's
-							 * call, 2026-09-26. Only from here: a headset that
-							 * connects by itself does not bump another, or two that
-							 * both do could knock each other off forever. Neither
-							 * headset reconnected by itself within a minute of the
-							 * Brick disconnecting it, so paired stays paired. */
-							int bumped;
+							int bumped = 0;
 
-							bt_await_route(d->mac);
-							bumped = bt_disconnect_others(d->mac);
+							if (bt_is_hid(d->mac)) {
+								d->hid = true;
+								u.pad_shown = true;
+								if (!was_pad) {
+									if (sel >= 1) sel += 2;
+									was_pad = true;
+								}
+							} else {
+								bt_await_route(d->mac);
+								bumped = bt_disconnect_others(d->mac);
+							}
 
 							d->connected = true;
 							snprintf(u.note, sizeof u.note, "%s",
@@ -277,7 +315,7 @@ void bt_screen(app *a)
 		tick_theme(a);
 		draw_shelf(a);
 		ui_scrim_k(a->r, 0, k);
-		menu_draw(a, "Bluetooth", rows, nrows, sel, menu_std_width(a),
+		menu_draw(a, "Bluetooth", rows, nrows, draw_sel, menu_std_width(a),
 		          MENU_ZYPEROS);
 		plat_draw_osd(a->r);
 		plat_present();

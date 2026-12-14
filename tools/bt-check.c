@@ -382,6 +382,42 @@ static void hold(void)
 	ck(bt_hold_edit(path, "11:22:33:44:55:66", false), "taking out of no file is fine");
 }
 
+static void controller_rows_and_bonds(void)
+{
+	bt_ui u = { 0 };
+	menu_row r[16];
+	int n;
+
+	printf("Bluetooth HID detection, BLE keys, and controller rows:\n");
+	ck(bt_info_has_key("[General]\nTrusted=true\n[LinkKey]\nKey=1234\n"), "classic LinkKey");
+	ck(bt_info_has_key("[General]\nTrusted=true\n[LongTermKey]\nKey=abcd\n"), "BLE LongTermKey");
+	ck(bt_info_has_key("[PeripheralLongTermKey]\nKey=abcd\n"), "BLE PeripheralLongTermKey");
+	ck(!bt_info_has_key("[General]\nTrusted=true\nName=Pad\n"), "no key section");
+
+	ck(bt_info_is_hid("Services=00001124-0000-1000-8000-00805f9b34fb;\n"), "classic HID UUID");
+	ck(bt_info_is_hid("Services=00001812-0000-1000-8000-00805f9b34fb;\n"), "BLE HOGP UUID");
+	ck(bt_info_is_hid("Class=0x002508\n"), "Peripheral class 0x05");
+	ck(!bt_info_is_hid("Services=0000110b-0000-1000-8000-00805f9b34fb;00001124-0000-1000-8000-00805f9b34fb;\n"),
+	   "A2DP sink outranks HID");
+	ck(!bt_info_is_hid("Class=0x240404\nServices=0000110b-0000-1000-8000-00805f9b34fb;\n"),
+	   "audio headset is not HID");
+
+	u.state = BT_READY;
+	u.pad_shown = true;
+	u.pad_port = 2;
+	u.pad_layout = 1;
+	u.n = 1;
+	snprintf(u.dev[0].name, BT_NAME_MAX, "8BitDo");
+	u.cursor = BT_CURSOR_PORT;
+	n = bt_menu_build(&u, r, 16, 7);
+	ck(n == 6, "toggle, Controller, Buttons, one device, rule, note");
+	ck(!strcmp(r[1].label, "Controller") && !strcmp(r[1].value, "Player 2"), "Controller Player 2 row");
+	ck(!strcmp(r[2].label, "Buttons") && !strcmp(r[2].value, "Xbox"), "Buttons Xbox row");
+	ck(!strcmp(legend_text(bt_menu_footer(&u)), "A: Change   Y: Search"), "footer on Controller row");
+	u.cursor = BT_CURSOR_LAYOUT;
+	ck(!strcmp(legend_text(bt_menu_footer(&u)), "A: Change   Y: Search"), "footer on Buttons row");
+}
+
 int main(void)
 {
 	addresses();
@@ -392,6 +428,7 @@ int main(void)
 	footers_are_legends();
 	sweep();
 	hold();
+	controller_rows_and_bonds();
 	if (fails) { printf("\n%d FAILED\n", fails); return 1; }
 	printf("\nok: addresses are validated and names are only ever data\n");
 	return 0;

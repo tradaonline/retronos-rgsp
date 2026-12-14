@@ -1,0 +1,127 @@
+#!/bin/sh
+# Retronos RG SP Bluetooth control script (RTL8821CS over ttyS1 + BlueZ + bluealsa).
+# Follows ZyperOS's /etc/init.d/bluetooth contract (src/bt.c).
+RUN=/var/run
+STATE=/tmp/bt-state
+BACKUP=/mnt/SDCARD/.userdata/rgsp/bt-state.tar
+KMOD=/lib/modules/4.9.170/rtl_btlpm.ko
+
+running() {
+	p=$(cat "$1" 2>/dev/null)
+	[ -n "$p" ] && [ -d "/proc/$p" ]
+}
+
+daemon() {
+	n=$1
+	shift
+	running "$RUN/$n.pid" && return 0
+	"$@" >/dev/null 2>&1 &
+	echo $! > "$RUN/$n.pid"
+}
+
+stopd() {
+	p=$(cat "$RUN/$1.pid" 2>/dev/null)
+	if [ -n "$p" ]; then
+		kill "$p" 2>/dev/null || true
+		i=0
+		while [ "$i" -lt 20 ]; do
+			[ -d "/proc/$p" ] || break
+			sleep 0.1
+			i=$((i + 1))
+		done
+	fi
+	rm -f "$RUN/$1.pid"
+}
+
+restore_state() {
+	mkdir -p "$STATE/bluetooth" "$STATE/bluealsa"
+	if [ -f "$BACKUP" ]; then
+		tar -xf "$BACKUP" -C "$STATE" 2>/dev/null || true
+	fi
+}
+
+save_state() {
+	if [ -d "$STATE/bluetooth" ] && [ -d /mnt/SDCARD/.userdata/rgsp ]; then
+		tar -cf "$BACKUP.tmp" -C "$STATE" bluetooth bluealsa 2>/dev/null && \
+			mv -f "$BACKUP.tmp" "$BACKUP" 2>/dev/null || rm -f "$BACKUP.tmp"
+	fi
+}
+
+attach() {
+	if [ -f "$KMOD" ] && ! grep -q "^rtl_btlpm " /proc/modules; then
+		insmod "$KMOD" 2>/dev/null || true
+	fi
+	for r in /sys/class/rfkill/rfkill*; do
+		[ -r "$r/name" ] || continue
+		case "$(cat "$r/name" 2>/dev/null)" in
+		sunxi-bt|bluetooth)
+			printf '1\n' > "$r/state" 2>/dev/null || true
+			;;
+		esac
+	done
+	[ -w /proc/bluetooth/sleep/lpm ] && printf '1\n' > /proc/bluetooth/sleep/lpm 2>/dev/null || true
+	[ -w /proc/bluetooth/sleep/btwrite ] && printf '1\n' > /proc/bluetooth/sleep/btwrite 2>/dev/null || true
+
+	daemon hciattach /usr/bin/rtk_hciattach -n -s 115200 ttyS1 rtk_h5
+	i=0
+	while [ "$i" -lt 40 ]; do
+		[ -d /sys/class/bluetooth/hci0 ] && return 0
+		sleep 0.25
+		i=$((i + 1))
+	done
+	stopd hciattach
+	return 1
+}
+
+start() {
+	mkdir -p "$RUN" /run/dbus
+	daemon syslogd syslogd -n -C64
+	restore_state
+	if ! running "$RUN/dbus.pid"; then
+		dbus-uuidgen --ensure >/dev/null 2>&1 || true
+		daemon dbus dbus-daemon --system --nofork --nopidfile
+	fi
+	[ -d /sys/class/bluetooth/hci0 ] || attach || return 1
+	hciconfig hci0 up || return 1
+	daemon bluetoothd /usr/libexec/bluetooth/bluetoothd
+	i=0
+	while [ "$i" -lt 25 ]; do
+		bluetoothctl list 2>/dev/null | grep -q '^Controller ' && break
+		sleep 0.2
+		i=$((i + 1))
+	done
+	daemon bluealsa bluealsa -S -p a2dp-source -p hfp-ag --a2dp-volume
+	if [ -f /usr/share/retronos/ZyperOS/bt-alsa.sh ]; then
+		USERDATA_PATH=/mnt/SDCARD/.userdata/rgsp
+		export USERDATA_PATH
+		. /usr/share/retronos/ZyperOS/bt-alsa.sh
+		bt_write_asoundrc 2>/dev/null || true
+		( sleep 2; bt_reconnect ) >/dev/null 2>&1 &
+	fi
+}
+
+stop() {
+	save_state
+	stopd bluealsa
+	stopd bluetoothd
+	stopd hciattach
+	rm -f /tmp/zyperos_btsink
+	[ -w /proc/bluetooth/sleep/btwrite ] && printf '0\n' > /proc/bluetooth/sleep/btwrite 2>/dev/null || true
+	[ -w /proc/bluetooth/sleep/lpm ] && printf '0\n' > /proc/bluetooth/sleep/lpm 2>/dev/null || true
+	for r in /sys/class/rfkill/rfkill*; do
+		[ -r "$r/name" ] || continue
+		case "$(cat "$r/name" 2>/dev/null)" in
+		sunxi-bt|bluetooth)
+			printf '0\n' > "$r/state" 2>/dev/null || true
+			;;
+		esac
+	done
+	stopd syslogd
+}
+
+case "${1:-}" in
+	start) start ;;
+	stop) stop ;;
+	restart) stop; start ;;
+	*) echo "usage: $0 start|stop|restart" >&2; exit 1 ;;
+esac

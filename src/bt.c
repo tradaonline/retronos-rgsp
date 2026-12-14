@@ -105,6 +105,7 @@ int bt_parse_devices(const char *text, bt_device *out, int max)
 		snprintf(out[n].name, BT_NAME_MAX, "%.*s", BT_NAME_MAX - 1, line + 25);
 		out[n].bonded = false;
 		out[n].connected = false;
+		out[n].hid = false;
 		n++;
 	}
 	return n;
@@ -253,6 +254,66 @@ bool bt_hold_edit(const char *path, const char *mac, bool on)
 	return rename(tmp, path) == 0;
 }
 
+bool bt_info_has_key(const char *info_text)
+{
+	static const char *const keys[] = {
+		"[LinkKey]",
+		"[LongTermKey]",
+		"[PeripheralLongTermKey]",
+		"[SlaveLongTermKey]",
+	};
+	const char *p = info_text;
+
+	if (!p) return false;
+	while (*p) {
+		const char *eol = strchr(p, '\n');
+		size_t len = eol ? (size_t)(eol - p) : strlen(p);
+
+		while (len && (p[len - 1] == '\r' || p[len - 1] == ' ' || p[len - 1] == '\t'))
+			len--;
+		for (size_t i = 0; i < sizeof keys / sizeof keys[0]; i++) {
+			size_t klen = strlen(keys[i]);
+			if (len == klen && !strncmp(p, keys[i], klen))
+				return true;
+		}
+		p = eol ? eol + 1 : p + len;
+	}
+	return false;
+}
+
+static bool contains_ci(const char *hay, const char *needle)
+{
+	size_t nlen;
+
+	if (!hay || !needle) return false;
+	nlen = strlen(needle);
+	for (; *hay; hay++)
+		if (!strncasecmp(hay, needle, nlen)) return true;
+	return false;
+}
+
+bool bt_info_is_hid(const char *info_text)
+{
+	const char *p;
+
+	if (!info_text) return false;
+	if (contains_ci(info_text, "0000110b-")) return false;
+	if (contains_ci(info_text, "00001124-") || contains_ci(info_text, "00001812-"))
+		return true;
+	p = info_text;
+	while (*p) {
+		const char *eol = strchr(p, '\n');
+		size_t len = eol ? (size_t)(eol - p) : strlen(p);
+
+		if (len > 6 && !strncmp(p, "Class=", 6)) {
+			unsigned long cls = strtoul(p + 6, NULL, 0);
+			if (((cls >> 8) & 0x1Fu) == 0x05u) return true;
+		}
+		p = eol ? eol + 1 : p + len;
+	}
+	return false;
+}
+
 #ifdef __linux__
 
 #include <dirent.h>
@@ -307,37 +368,41 @@ bt_state bt_status(void)
 	return strstr(out, "Powered: yes") ? BT_READY : BT_POWERED_OFF;
 }
 
-/* Read Name= out of a bond's info file. */
-static bool bond_name(const char *dir, const char *mac, char *out, size_t n)
+/* Read Name=, key presence, and HID class out of a bond's info file. */
+static bool bond_name(const char *dir, const char *mac, char *out, size_t n, bool *hid)
 {
-	char path[600], line[256];
+	char path[600], buf[4096];
 	FILE *f;
-	bool trusted = false, named = false, keyed = false;
+	size_t nr;
+	const char *p;
+	bool trusted = false;
 
+	if (hid) *hid = false;
 	snprintf(path, sizeof path, "%s/%s/info", dir, mac);
 	if (!(f = fopen(path, "r"))) return false;
-	snprintf(out, n, "%s", mac);
-	while (fgets(line, sizeof line, f)) {
-		line[strcspn(line, "\r\n")] = '\0';
-		if (!strncmp(line, "Name=", 5) && line[5]) {
-			/* Truncated on purpose: a headset can advertise a name far
-			 * longer than a menu row, and a short one is what the screen
-			 * wants anyway. Bounded explicitly so it is not a warning. */
-			snprintf(out, n, "%.*s", (int)n - 1, line + 5);
-			named = true;
-		} else if (!strcmp(line, "Trusted=true")) {
-			trusted = true;
-		} else if (!strcmp(line, "[LinkKey]")) {
-			keyed = true;
-		}
-	}
+	nr = fread(buf, 1, sizeof buf - 1, f);
 	fclose(f);
-	(void)named;
-	/* Trusted AND keyed. Trust alone is what a memory-only pairing leaves on
-	 * the card after bluetoothd restarts: a record that connects and drops
-	 * every 25 seconds, which this listed as paired and bt_reconnect kept
-	 * dialing. Without the key it is a device to pair, not one that is. */
-	return trusted && keyed;
+	buf[nr] = '\0';
+
+	snprintf(out, n, "%s", mac);
+	p = buf;
+	while (*p) {
+		const char *eol = strchr(p, '\n');
+		size_t len = eol ? (size_t)(eol - p) : strlen(p);
+		char line[256];
+
+		snprintf(line, sizeof line, "%.*s",
+		         (int)(len < sizeof line ? len : sizeof line - 1), p);
+		line[strcspn(line, "\r")] = '\0';
+		if (!strncmp(line, "Name=", 5) && line[5])
+			snprintf(out, n, "%.*s", (int)n - 1, line + 5);
+		else if (!strcmp(line, "Trusted=true"))
+			trusted = true;
+		p = eol ? eol + 1 : p + len;
+	}
+	if (hid) *hid = bt_info_is_hid(buf);
+	/* Trusted AND keyed (Classic LinkKey or BLE LTK). */
+	return trusted && bt_info_has_key(buf);
 }
 
 int bt_bonded(bt_device *out, int max)
@@ -357,12 +422,14 @@ int bt_bonded(bt_device *out, int max)
 		snprintf(adapter, sizeof adapter, "%s/%s", BONDS, a->d_name);
 		if (!(dd = opendir(adapter))) continue;
 		while ((d = readdir(dd)) && n < max) {
+			bool hid = false;
 			if (!bt_mac_valid(d->d_name)) continue;
-			if (!bond_name(adapter, d->d_name, out[n].name, BT_NAME_MAX))
-				continue;                     /* bonded but not trusted */
+			if (!bond_name(adapter, d->d_name, out[n].name, BT_NAME_MAX, &hid))
+				continue;                     /* bonded but not trusted/keyed */
 			snprintf(out[n].mac, BT_MAC_MAX, "%s", d->d_name);
 			out[n].bonded = true;
 			out[n].connected = false;
+			out[n].hid = hid;
 			n++;
 		}
 		closedir(dd);
@@ -388,6 +455,7 @@ int bt_visible(bt_device *out, int max)
 		for (j = 0; j < nb; j++)
 			if (!strcasecmp(out[i].mac, bond[j].mac)) {
 				out[i].bonded = true;
+				out[i].hid = bond[j].hid;
 				if (bond[j].name[0]) snprintf(out[i].name, BT_NAME_MAX, "%s", bond[j].name);
 				break;
 			}
@@ -444,9 +512,7 @@ static bool info_says(const char *mac, const char *needle)
 	return strstr(out, needle) != NULL;
 }
 
-/* Whether BlueZ wrote a link key for this device, which is the only thing
- * that makes a bond survive bluetoothd restarting. `Paired: yes` does not say
- * so: it is true of a key held in memory too. */
+/* Whether BlueZ wrote a Classic or BLE link key for this device. */
 static bool bond_has_key(const char *mac)
 {
 	DIR *ad;
@@ -455,18 +521,45 @@ static bool bond_has_key(const char *mac)
 
 	if (!(ad = opendir(BONDS))) return false;
 	while (!found && (a = readdir(ad))) {
-		char path[700], line[64];
+		char path[700], buf[4096];
 		FILE *f;
+		size_t nr;
 
 		if (a->d_name[0] == '.') continue;
 		snprintf(path, sizeof path, "%s/%s/%.17s/info", BONDS, a->d_name, mac);
 		if (!(f = fopen(path, "r"))) continue;
-		while (fgets(line, sizeof line, f))
-			if (!strncmp(line, "[LinkKey]", 9)) { found = true; break; }
+		nr = fread(buf, 1, sizeof buf - 1, f);
 		fclose(f);
+		buf[nr] = '\0';
+		if (bt_info_has_key(buf)) found = true;
 	}
 	closedir(ad);
 	return found;
+}
+
+bool bt_is_hid(const char *mac)
+{
+	DIR *ad;
+	struct dirent *a;
+	bool hid = false;
+
+	if (!bt_mac_valid(mac) || !(ad = opendir(BONDS))) return false;
+	while ((a = readdir(ad))) {
+		char path[700], buf[4096];
+		FILE *f;
+		size_t nr;
+
+		if (a->d_name[0] == '.') continue;
+		snprintf(path, sizeof path, "%s/%s/%.17s/info", BONDS, a->d_name, mac);
+		if (!(f = fopen(path, "r"))) continue;
+		nr = fread(buf, 1, sizeof buf - 1, f);
+		fclose(f);
+		buf[nr] = '\0';
+		hid = bt_info_is_hid(buf);
+		break;
+	}
+	closedir(ad);
+	return hid;
 }
 
 /* What bluetoothctl said when a pair or a connect failed, into the
@@ -601,11 +694,15 @@ bool bt_disconnect(const char *mac)
 int bt_disconnect_others(const char *keep)
 {
 	bt_device bonded[BT_MAX];
-	int n = bt_bonded(bonded, BT_MAX), i, gone = 0;
+	int n, i, gone = 0;
 
+	/* Gamepads never displace connected audio headsets or other controllers. */
+	if (bt_is_hid(keep)) return 0;
+	n = bt_bonded(bonded, BT_MAX);
 	bt_mark_connected_now(bonded, n);
 	for (i = 0; i < n; i++)
-		if (bonded[i].connected && strcasecmp(bonded[i].mac, keep) &&
+		if (bonded[i].connected && !bonded[i].hid &&
+		    strcasecmp(bonded[i].mac, keep) &&
 		    bt_disconnect(bonded[i].mac))
 			gone++;
 	return gone;
@@ -743,5 +840,6 @@ int  bt_disconnect_others(const char *k) { (void)k; return 0; }
 bool bt_forget(const char *m) { (void)m; return false; }
 bool bt_asoundrc(const char *t, const char *d) { (void)t; (void)d; return false; }
 bool bt_loop_start(const char *d) { (void)d; return false; }
+bool bt_is_hid(const char *m) { (void)m; return false; }
 
 #endif

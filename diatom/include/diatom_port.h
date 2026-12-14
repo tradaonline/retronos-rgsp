@@ -419,6 +419,12 @@ bool diatom_port_input_axes(int16_t axes[4]);
  * written, on a handheld with no left stick. */
 bool diatom_port_input_lstick(int16_t *x, int16_t *y);
 
+/* Local hardware Player 2 (e.g. Bluetooth controller configured as Player 2).
+ * Unused ports return false / 0. */
+bool     diatom_port_input_p2_present(void);
+uint32_t diatom_port_input_p2_state(void);
+bool     diatom_port_input_p2_axes(int16_t axes[4]);
+
 /* The buttons that went down during the last poll, whether they are held now
  * or were let go again before it ended: a tap that went down and up between
  * two polls is here and not in diatom_port_input_state. A slow game polls

@@ -104,6 +104,8 @@ static bool take(int w, int h)
 	    P.v.bits_per_pixel != 32 || !P.v.yres || !P.f.line_length)
 		goto fail;
 	pages = (int)(P.f.smem_len / ((size_t)P.v.yres * P.f.line_length));
+	if (P.v.yres_virtual >= P.v.yres && (uint32_t)pages * P.v.yres > P.v.yres_virtual)
+		pages = (int)(P.v.yres_virtual / P.v.yres);
 	if (pages < 1) goto fail;
 	P.size = (size_t)pages * P.v.yres * P.f.line_length;
 	P.map = mmap(NULL, P.size, PROT_READ | PROT_WRITE, MAP_SHARED, P.fd, 0);

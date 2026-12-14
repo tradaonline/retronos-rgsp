@@ -2,11 +2,11 @@
 # Retronos Anbernic RG SP Stage-2 UI launcher startup.
 # Critical path:
 #   1. Ensure /dev/input mtime > 0 for SDL2 evdev scan, boost CPU clocks for fast boot
-#   2. Load mali_kbase.ko (Mali-G31 MP2 fbdev/EGL)
+#   2. Load mali_kbase.ko in background while mounting / expanding p6 Roms
 #   3. Auto-expand last partition (p6 Roms) to fill the SD card on first boot,
 #      then mount verified removable SD FAT32 (p6, or legacy p1) at /mnt/SDCARD
 #   4. Bind-mount /usr/share/retronos/ZyperOS -> /mnt/SDCARD/ZyperOS
-#   5. Initialize audiocodec mixer, start Diatom + zyperos.elf
+#   5. Wait for Mali driver if still loading, start Diatom + zyperos.elf
 
 # Avoid SDL2 evdev skipping /dev/input when kernel RTC starts at epoch 0
 touch -c -d @1 /dev/input 2>/dev/null || true
@@ -17,13 +17,27 @@ for g in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
 done
 [ -w /sys/kernel/rcu_expedited ] && printf '1\n' > /sys/kernel/rcu_expedited 2>/dev/null || true
 
-# Load Mali-G31 MP2 GPU driver (needed by zyperos.elf malifb/EGL)
-[ -f /lib/modules/4.9.170/mali_kbase.ko ] && insmod /lib/modules/4.9.170/mali_kbase.ko 2>/dev/null || true
+# Load Mali-G31 MP2 GPU driver in background to overlap SD expansion/mount
+mali_pid=""
+if [ ! -e /dev/mali0 ] && [ -f /lib/modules/4.9.170/mali_kbase.ko ]; then
+	insmod /lib/modules/4.9.170/mali_kbase.ko 2>/dev/null &
+	mali_pid=$!
+fi
 
 # Expand last partition (p6 Roms) on first boot to fill the whole card, then
 # mount verified removable SD FAT32 (p6, or legacy p1 start=73728) at /mnt/SDCARD.
 mounted=0
+if mountpoint -q /mnt/SDCARD; then
+	marker=""
+	read -r marker < /mnt/SDCARD/RETROLOG.ID 2>/dev/null || true
+	if [ "$marker" = "RETRONOS-RGSP-PLASTRON-BASE-1" ] || [ "$marker" = "RETRONOS-RGSP" ]; then
+		mounted=1
+	else
+		umount /mnt/SDCARD 2>/dev/null || true
+	fi
+fi
 for blk in /sys/class/block/mmcblk*; do
+	[ "$mounted" = 1 ] && break
 	disk=${blk##*/}
 	case "$disk" in *p*) continue ;; esac
 	read -r kind < "$blk/device/type" 2>/dev/null || continue
@@ -48,7 +62,13 @@ for blk in /sys/class/block/mmcblk*; do
 				fi
 			fi
 		fi
-		if mount -t vfat -o ro,nosuid,nodev,noexec,noatime "/dev/${disk}p6" /mnt/SDCARD 2>/dev/null; then
+		if ! mount -t vfat -o ro,nosuid,nodev,noexec,noatime "/dev/${disk}p6" /mnt/SDCARD 2>/dev/null; then
+			if command -v fsck.fat >/dev/null 2>&1; then
+				fsck.fat -a "/dev/${disk}p6" >/tmp/datapart-fsck.log 2>&1 || true
+			fi
+			mount -t vfat -o ro,nosuid,nodev,noexec,noatime "/dev/${disk}p6" /mnt/SDCARD 2>/dev/null || true
+		fi
+		if mountpoint -q /mnt/SDCARD; then
 			marker=""
 			read -r marker < /mnt/SDCARD/RETROLOG.ID 2>/dev/null || true
 			if { [ "$marker" = "RETRONOS-RGSP-PLASTRON-BASE-1" ] || [ "$marker" = "RETRONOS-RGSP" ]; } &&
@@ -84,7 +104,7 @@ mkdir -p /mnt/SDCARD/ZyperOS /mnt/SDCARD/.userdata/rgsp /mnt/SDCARD/.userdata/rg
          /mnt/SDCARD/Roms /mnt/SDCARD/Bios /mnt/SDCARD/Saves \
          /mnt/SDCARD/Music /mnt/SDCARD/Audiobooks "/mnt/SDCARD/Menu Music"
 
-mount --bind /usr/share/retronos/ZyperOS /mnt/SDCARD/ZyperOS
+mountpoint -q /mnt/SDCARD/ZyperOS || mount --bind /usr/share/retronos/ZyperOS /mnt/SDCARD/ZyperOS
 # A boot image (p4) the OTA staged: written now, used from the next boot
 # (usr/sbin/rgsp-boot-update, .dev/boot-update.log)
 /usr/sbin/rgsp-boot-update
@@ -94,18 +114,24 @@ export USERDATA_PATH=/mnt/SDCARD/.userdata/rgsp
 [ -f "$USERDATA_PATH/.asoundrc" ] || : > "$USERDATA_PATH/.asoundrc"
 export ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$USERDATA_PATH/.asoundrc
 
-# Enable H700 audiocodec playback path synchronously before UI/Diatom open ALSA
-if command -v amixer >/dev/null 2>&1; then
-	{
-		amixer -q -c 0 sset 'digital volume' 63 || true
-		amixer -q -c 0 sset 'lineout volume' 24 || true
-		amixer -q -c 0 sset 'OutputL Mixer DACL' on || true
-		amixer -q -c 0 sset 'OutputR Mixer DACR' on || true
-		amixer -q -c 0 sset 'LINEOUT' on || true
-		amixer -q -c 0 sset 'SPK' on || true
-		amixer -c 0 contents
-	} >/tmp/audio-init.log 2>&1 || true
-fi
+apply_hdmi() {
+	if [ -x /usr/sbin/rgsp-hdmi ] && /usr/sbin/rgsp-hdmi connected; then
+		/usr/sbin/rgsp-hdmi on
+		if [ -f /tmp/asound-hdmi.conf ]; then
+			export ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$USERDATA_PATH/.asoundrc:/tmp/asound-hdmi.conf
+		else
+			export ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$USERDATA_PATH/.asoundrc
+		fi
+	else
+		[ -f /tmp/rgsp_hdmi ] && [ -x /usr/sbin/rgsp-hdmi ] && /usr/sbin/rgsp-hdmi off
+		rm -f /tmp/rgsp_hdmi /tmp/asound-hdmi.conf
+		export ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$USERDATA_PATH/.asoundrc
+	fi
+}
+
+# Ensure Mali GPU module finished loading before Diatom / zyperos.elf open fb0/EGL
+[ -n "$mali_pid" ] && wait "$mali_pid" 2>/dev/null || true
+apply_hdmi
 
 # Loopback only. SSH is not started at boot: MENU > Developer Mode starts it
 # (SSH over Wi-Fi, keys only) once the launcher is up and Wi-Fi has an
@@ -148,30 +174,35 @@ mkfifo /tmp/zyperos_ready
 		fi
 	fi
 
+	if [ -r "$USERDATA_PATH/boot.env" ] && grep -q "^BLUETOOTH='1'" "$USERDATA_PATH/boot.env" 2>/dev/null; then
+		if [ -x /etc/init.d/bluetooth ]; then
+			/etc/init.d/bluetooth start >/tmp/bt-boot.log 2>&1 &
+		fi
+	fi
+
+	[ -x /etc/init.d/usbgadget ] && /etc/init.d/usbgadget start >/dev/null 2>&1 || true
+
 	[ -w /sys/class/power_supply/axp2202-battery/work_led ] && \
 		printf '1\n' > /sys/class/power_supply/axp2202-battery/work_led 2>/dev/null || true
 	[ -w /sys/class/power_supply/axp2202-battery/lowpwr_led ] && \
 		printf '0\n' > /sys/class/power_supply/axp2202-battery/lowpwr_led 2>/dev/null || true
 
-	sleep 5
-	{
-		echo "=== uname / uptime ==="
-		uname -a; cat /proc/uptime
-		echo "=== expand-storage.log ==="
-		cat /tmp/expand-storage.log 2>/dev/null || true
-		echo "=== audio-init.log ==="
-		cat /tmp/audio-init.log 2>/dev/null || true
-		echo "=== aplay -l / extcon0 ==="
-		aplay -l 2>&1 || true
-		cat /sys/class/switch/extcon0/state 2>/dev/null || true
-		echo "=== dropbear.log ==="
-		cat /tmp/dropbear.log 2>/dev/null || true
-		echo "=== ps / tcp / ifconfig ==="
-		ps; cat /proc/net/tcp 2>/dev/null || true; ifconfig -a 2>/dev/null || true
-		echo "=== UI.LOG (first 80) ==="
-		head -n 80 /tmp/UI.LOG 2>/dev/null || true
-	} > /mnt/SDCARD/RGSP-DIAG.LOG 2>&1 || true
-	sync
+	if [ -f /mnt/SDCARD/.rgsp-diag ] || [ -f /etc/dropbear/authorized_keys ]; then
+		sleep 5
+		{
+			echo "=== uname / uptime ==="
+			uname -a; cat /proc/uptime
+			echo "=== expand-storage.log ==="
+			cat /tmp/expand-storage.log 2>/dev/null || true
+			echo "=== datapart-fsck.log ==="
+			cat /tmp/datapart-fsck.log 2>/dev/null || true
+			echo "=== ps / tcp / ifconfig ==="
+			ps; cat /proc/net/tcp 2>/dev/null || true; ifconfig -a 2>/dev/null || true
+			echo "=== UI.LOG (first 80) ==="
+			head -n 80 /tmp/UI.LOG 2>/dev/null || true
+		} > /mnt/SDCARD/RGSP-DIAG.LOG 2>&1 || true
+		sync
+	fi
 ) &
 
 # Run Retronos/ZyperOS UI + Diatom
@@ -209,6 +240,7 @@ mkfifo /tmp/zyperos_ready
 	start_diatom
 	clean_halt() {
 		cmd=$1
+		[ -x /etc/init.d/bluetooth ] && /etc/init.d/bluetooth stop 2>/dev/null || true
 		[ -x /etc/init.d/wpa_supplicant ] && /etc/init.d/wpa_supplicant stop 2>/dev/null || true
 		kill "$(cat /tmp/diatom.pid 2>/dev/null)" 2>/dev/null || true
 		killall wpa_supplicant hostapd udhcpd dropbear 2>/dev/null || true
@@ -280,6 +312,35 @@ mkfifo /tmp/zyperos_ready
 		elif [ -f /tmp/zyperos_poweroff ]; then
 			clean_halt poweroff
 			break
+		elif [ -f /tmp/zyperos_usbdrive ] && [ -x /usr/sbin/usbdrive ]; then
+			rm -f /tmp/zyperos_usbdrive
+			if diatom_running; then
+				kill "$dpid" 2>/dev/null || true
+				i=0
+				while diatom_running && [ "$i" -lt 30 ]; do
+					sleep 0.1
+					i=$((i + 1))
+				done
+				kill -9 "$dpid" 2>/dev/null || true
+			fi
+			rm -f /tmp/diatom.pid "$ZYPEROS_DIATOM_SOCKET"
+			cd /
+			exec /usr/sbin/usbdrive /tmp/zyperos_usbdrive.d /usr/sbin/rgsp-ui-start </dev/null >/dev/null 2>&1
+		elif [ -f /tmp/zyperos_hdmi_switch ]; then
+			rm -f /tmp/zyperos_hdmi_switch
+			if diatom_running; then
+				kill "$dpid" 2>/dev/null || true
+				i=0
+				while diatom_running && [ "$i" -lt 30 ]; do
+					sleep 0.1
+					i=$((i + 1))
+				done
+				kill -9 "$dpid" 2>/dev/null || true
+			fi
+			rm -f /tmp/diatom.pid "$ZYPEROS_DIATOM_SOCKET"
+			apply_hdmi
+			start_diatom
+			continue
 		elif [ -f /tmp/zyperos_restart ]; then
 			start_diatom
 			continue
