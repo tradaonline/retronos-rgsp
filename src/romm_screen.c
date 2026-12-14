@@ -2161,6 +2161,8 @@ static void opt_value(rommopt o, char *out, size_t n)
 	}
 }
 
+static time_t g_offline_at;
+
 static void sync_draw(app *a, void *ctx, unsigned now)
 {
 	sync_ctx *c = ctx;
@@ -2174,7 +2176,7 @@ static void sync_draw(app *a, void *ctx, unsigned now)
 
 	(void)now;
 	if (last) when_text(last, when, sizeof when);
-	if (rommsave_pushing() || rommstate_busy()) {
+	if (rommsave_pushing() || rommstate_busy() || rommcat_poll() == ROMMCAT_RUNNING) {
 		pf = head(a, T(S_ROMM_SYNC_TITLE), T(S_ROMM_SYNCING), UI_GLYPH_SYNC, -1, COL(text_soft), COL(accent_ink));
 	} else if (waiting) {
 		snprintf(sub, sizeof sub, TN(S_ROMM_SYNC_WAITING, waiting), waiting);
@@ -2269,6 +2271,7 @@ static bool sync_keys(app *a, void *ctx)
 	sync_ctx *c = ctx;
 	int top = c->top + 1;   /* list_keys' window over the whole list */
 
+	rommcat_poll();
 	rommsave_push_poll();
 	rommstate_poll();
 	if (a->in.pressed[IN_BACK]) { uisound_play(DS_SOUND_BACK); return false; }
@@ -2289,12 +2292,13 @@ static bool sync_keys(app *a, void *ctx)
 	}
 	if (!a->in.pressed[IN_ACCEPT]) return true;
 	if (!net_online()) { reach_page(a, ROMM_E_WIFI, 0, false); return true; }
+	g_offline_at = 0;
+	rommsave_clear_fresh();
+	rommstate_clear_fresh();
+	if (rommcat_poll() != ROMMCAT_RUNNING) rommcat_refresh();
 	/* Saves first; a state only when no save is going (one at a time) */
-	if (!rommsave_push_waiting() &&
-	    (rommsave_pushing() || rommsave_waiting() || !rommstate_step())) {
-		uisound_play(DS_SOUND_DENY);
-		return true;
-	}
+	if (!rommsave_push_waiting() && !rommsave_pushing() && !rommsave_waiting())
+		rommstate_step();
 	uisound_play(DS_SOUND_ACCEPT);
 	return true;
 }
@@ -2421,10 +2425,23 @@ void romm_tick(void)
 {
 	static unsigned last, saves_at, states_at, ra_at;
 	unsigned now = SDL_GetTicks();
+	rommsave_result sr;
+	rommstate_result str;
 
-	rommsave_push_poll();
+	rommcat_poll();
+	sr = rommsave_push_poll();
 	rommra_poll();
-	if (rommstate_poll() == ROMMSTATE_OFFLINE) states_at = now ? now : 1;
+	str = rommstate_poll();
+	if (sr == ROMMSAVE_SENT || sr == ROMMSAVE_SAME ||
+	    str == ROMMSTATE_SENT || str == ROMMSTATE_SAME)
+		g_offline_at = 0;
+	if (str == ROMMSTATE_OFFLINE) states_at = now ? now : 1;
+	/* When a save push just settled, start the waiting state right away
+	 * instead of waiting for the 2s tick */
+	if (sr != ROMMSAVE_NONE && romm_paired() && net_online() &&
+	    !rommsave_pushing() && !rommsave_waiting() && !rommstate_busy() &&
+	    !dlq_running(DLQ_ROMM) && (!states_at || now - states_at >= 60000) && rommstate_waiting())
+		rommstate_step();
 	if (now - last < 2000) return;
 	last = now;
 	if (!romm_paired() || !net_online()) return;
@@ -2644,17 +2661,23 @@ static void conflict_open(conflict_ctx *c, const char *file, const char *saves_d
 }
 
 /* The save's part of romm_before_game: false when RomM was out of reach */
-static bool save_before_game(app *a, const system_cfg *s, const char *file, const char *saves_dir)
+static bool save_before_game(app *a, const system_cfg *s, const char *file, const char *saves_dir,
+                             bool *fetched)
 {
 	rommsave_result r;
 	conflict_ctx c;
 	char base[ROMM_FILE_MAX];
 
+	*fetched = false;
 	loading_frame(a, s, file, T(S_ROMM_GETTING_SAVE), false);
 	/* A save still going up behind the shelf is let finish first: it may
 	 * be this game's */
 	rommsave_push_wait();
 	r = rommsave_pull(s->tag, s->core, file, saves_dir);
+	if (r == ROMMSAVE_FETCHED) {
+		*fetched = true;
+		return true;
+	}
 	if (r == ROMMSAVE_OFFLINE) {
 		/* The card's save it is; it goes up when RomM is back */
 		loading_frame(a, s, file, T(S_ROMM_SAVE_LATER), true);
@@ -2665,8 +2688,9 @@ static bool save_before_game(app *a, const system_cfg *s, const char *file, cons
 	 * the question's answer would do it, without the question */
 	if (rommopt_get(ROMMOPT_BOTH) != ROMMOPT_BOTH_ASK) {
 		loading_frame(a, s, file, T(S_ROMM_GETTING_SAVE), false);
-		rommsave_resolve(s->tag, s->core, file, saves_dir,
-		                 rommopt_get(ROMMOPT_BOTH) == ROMMOPT_BOTH_ROMM);
+		r = rommsave_resolve(s->tag, s->core, file, saves_dir,
+		                     rommopt_get(ROMMOPT_BOTH) == ROMMOPT_BOTH_ROMM);
+		if (r == ROMMSAVE_FETCHED) *fetched = true;
 		return true;
 	}
 	conflict_open(&c, file, saves_dir, base, sizeof base);
@@ -2678,24 +2702,45 @@ static bool save_before_game(app *a, const system_cfg *s, const char *file, cons
 		return true;
 	}
 	loading_frame(a, s, file, T(S_ROMM_GETTING_SAVE), false);
-	rommsave_resolve(s->tag, s->core, file, saves_dir, c.ans == 1);
+	r = rommsave_resolve(s->tag, s->core, file, saves_dir, c.ans == 1);
+	if (r == ROMMSAVE_FETCHED) *fetched = true;
 	return true;
 }
 
-void romm_before_game(app *a, const system_cfg *s, const char *file, const char *saves_dir,
+bool romm_before_game(app *a, const system_cfg *s, const char *file, const char *saves_dir,
                       const char *state_path)
 {
 	bool saves = rommsave_shelf_ok(s->tag, s->core), states = rommstate_shelf_ok(s->tag, s->core);
+	bool got_save = false, got_state = false;
+	time_t now;
 
-	if (!romm_paired() || (!saves && !states) || rommdl_rom_of(s->tag, file) <= 0) return;
-	/* The save, then the resume point: one after the other. RomM out of
-	 * reach for the save is out of reach for the state too. */
-	if (saves && !save_before_game(a, s, file, saves_dir)) return;
-	if (!states || !net_online() || !rommopt_states_now()) return;
-	/* This game's state still going up behind the shelf: let finish */
-	rommstate_wait_for(s->tag, file);
-	loading_frame(a, s, file, T(S_ROMM_GETTING_STATE), false);
-	rommstate_pull(s->tag, s->core, file, state_path);
+	if (!romm_paired() || (!saves && !states) || !net_online()) return false;
+	if (rommdl_rom_of(s->tag, file) <= 0) return false;
+	now = time(NULL);
+	if (g_offline_at && now >= g_offline_at && (now - g_offline_at) < ROMM_SYNC_FRESH_S) return false;
+	/* The save, then the resume point: one after the other. Each is skipped
+	 * silently when cleanly synced within ROMM_SYNC_FRESH_S so launches stay
+	 * instant. RomM out of reach for the save is out of reach for the state too. */
+	if (saves && rommopt_pull_saves() && rommopt_saves_now() && !rommsave_is_fresh(s->tag, file, now)) {
+		if (!save_before_game(a, s, file, saves_dir, &got_save)) {
+			g_offline_at = time(NULL);
+			return false;
+		}
+		g_offline_at = 0;
+	}
+	if (states && rommopt_get(ROMMOPT_STATES) == 0 && rommopt_states_now() &&
+	    (got_save || !rommstate_is_fresh(s->tag, file, now))) {
+		rommstate_result sr;
+
+		/* This game's state still going up behind the shelf: let finish */
+		rommstate_wait_for(s->tag, file);
+		loading_frame(a, s, file, T(S_ROMM_GETTING_STATE), false);
+		sr = rommstate_pull(s->tag, s->core, file, state_path);
+		if (sr == ROMMSTATE_FETCHED) got_state = true;
+		if (sr == ROMMSTATE_OFFLINE) g_offline_at = time(NULL);
+		else if (sr != ROMMSTATE_FAILED) g_offline_at = 0;
+	}
+	return got_save && !got_state;
 }
 
 void romm_after_game(const system_cfg *s, const char *file, const char *saves_dir,

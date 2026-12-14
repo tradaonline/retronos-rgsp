@@ -38,6 +38,12 @@
 #ifndef ROMM_LAUNCH_S
 #define ROMM_LAUNCH_S 3
 #endif
+/* How long a recent sync (or unreachable server) stays fresh before the next
+ * game launch asks RomM again: one minute, so launching a game never stalls
+ * on redundant network calls (cleared immediately by manual Sync Now). */
+#ifndef ROMM_SYNC_FRESH_S
+#define ROMM_SYNC_FRESH_S 60
+#endif
 
 #define ROMM_URL_MAX    256
 #define ROMM_TOKEN_MAX  512

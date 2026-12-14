@@ -62,6 +62,8 @@ const romm_platform *rommcat_platforms(int *n);
 const rommcat_rom   *rommcat_roms(int *n);
 /* A platform by its RomM id, NULL for one not in the catalog */
 const romm_platform *rommcat_platform(long id);
+/* A game's RomM id by shelf tag and file name in the catalog, 0 for none */
+long rommcat_find_rom(const char *tag, const char *file);
 
 /* Bring it up to date behind the screens: a thread that fetches the
  * platforms and then every game a page at a time, each request with

@@ -4,6 +4,7 @@
 
 #include "db.h"
 #include "net.h"
+#include "rommcat.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -50,10 +51,20 @@ static void key_of(const char *tag, const char *file, char *out, size_t n)
 long rommdl_rom_of(const char *tag, const char *file)
 {
 	char k[16 + 8 + ROMM_FILE_MAX];
+	long id;
 
 	if (!tag || !file) return 0;
 	key_of(tag, file, k, sizeof k);
-	return db_get_int(db_dev(), k, 0);
+	id = db_get_int(db_dev(), k, 0);
+	if (id > 0) return id;
+	if (!romm_paired()) return 0;
+	if (!rommcat_when()) rommcat_load();
+	id = rommcat_find_rom(tag, file);
+	if (id > 0) {
+		db_set_int(db_dev(), k, (int)id);
+		fprintf(stderr, "romm: matched %s/%s -> rom %ld from catalog\n", tag, file, id);
+	}
+	return id;
 }
 
 bool rommdl_add(long rom, long file_id, const char *tag, const char *dir,

@@ -76,6 +76,11 @@ void rommstate_wait_for(const char *tag, const char *file);
 /* States waiting to go; and when one last went or came */
 int    rommstate_waiting(void);
 time_t rommstate_last_sync(void);
+/* True when `tag`/`file` was checked/synced within ROMM_SYNC_FRESH_S and
+ * is neither waiting to upload nor currently sending */
+bool   rommstate_is_fresh(const char *tag, const char *file, time_t now);
+/* Invalidate recent-sync freshness so the next launch asks RomM right away */
+void   rommstate_clear_fresh(void);
 
 /* ---- pure, for tools/romm-check.c --------------------------------------- */
 

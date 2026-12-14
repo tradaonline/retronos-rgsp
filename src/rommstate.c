@@ -74,29 +74,48 @@ static void key_of(const char *prefix, const char *tag, const char *file, char *
 	snprintf(out, n, "%s%s/%s", prefix, tag, file);
 }
 
-/* What matched last: its MD5, and the file's time and size then */
-typedef struct { char md5[33]; long long mtime, bytes; } match;
+/* What matched last: its MD5, the file's time and size then, and when this
+ * game's state was last checked/synced against RomM */
+typedef struct { char md5[33]; long long mtime, bytes; time_t checked; } match;
 
 static void match_get(const game *g, match *m)
 {
-	char k[32 + 8 + ROMM_FILE_MAX], v[96];
+	char k[32 + 8 + ROMM_FILE_MAX], v[128], tok[33];
+	long long mt = 0, sz = 0, ch = 0;
+	int n;
 
 	memset(m, 0, sizeof *m);
 	key_of(K_MATCH, g->tag, g->file, k, sizeof k);
 	db_get_str(db_dev(), k, v, sizeof v, "");
-	if (sscanf(v, "%32[0-9a-f]\t%lld\t%lld", m->md5, &m->mtime, &m->bytes) < 1) m->md5[0] = '\0';
+	n = sscanf(v, "%32[^\t]\t%lld\t%lld\t%lld", tok, &mt, &sz, &ch);
+	if (n >= 1 && strcmp(tok, "-")) snprintf(m->md5, sizeof m->md5, "%s", tok);
+	if (n >= 3) { m->mtime = mt; m->bytes = sz; }
+	if (n >= 4) m->checked = (time_t)ch;
 }
 
 static void match_set(const game *g, const char *md5)
 {
-	char k[32 + 8 + ROMM_FILE_MAX], v[96];
+	char k[32 + 8 + ROMM_FILE_MAX], v[128];
 	struct stat st;
+	time_t now = time(NULL);
 
 	key_of(K_MATCH, g->tag, g->file, k, sizeof k);
-	if (stat(g->path, &st) != 0) st.st_mtime = 0, st.st_size = 0;
-	snprintf(v, sizeof v, "%s\t%lld\t%lld", md5, (long long)st.st_mtime, (long long)st.st_size);
+	if (!md5 || !md5[0] || stat(g->path, &st) != 0) st.st_mtime = 0, st.st_size = 0;
+	snprintf(v, sizeof v, "%s\t%lld\t%lld\t%lld",
+	         (md5 && md5[0]) ? md5 : "-", (long long)st.st_mtime,
+	         (long long)st.st_size, (long long)now);
 	if (!db_set_str(db_dev(), k, v)) fprintf(stderr, "romm: %s's state match not noted\n", g->file);
-	db_set_int(db_dev(), K_LAST, (int)time(NULL));
+	if (md5 && md5[0]) db_set_int(db_dev(), K_LAST, (int)now);
+}
+
+static void match_touch(const game *g, const match *m)
+{
+	char k[32 + 8 + ROMM_FILE_MAX], v[128];
+
+	key_of(K_MATCH, g->tag, g->file, k, sizeof k);
+	snprintf(v, sizeof v, "%s\t%lld\t%lld\t%lld",
+	         m->md5[0] ? m->md5 : "-", m->mtime, m->bytes, (long long)time(NULL));
+	db_set_str(db_dev(), k, v);
 }
 
 /* The state here: its MD5 and time, "" when there is none. Hashed only when
@@ -339,15 +358,18 @@ rommstate_result rommstate_pull(const char *tag, const char *core, const char *f
 		if (r == ROMMSTATE_FETCHED) {
 			match_set(&g, row.md5);
 			unmark_waiting(tag, file);
+		} else if (r == ROMMSTATE_OTHER_CORE) {
+			match_touch(&g, &m);
 		}
 		return r;
 	case ROMMSTATE_OP_SEND:
 		/* The newer one is this handheld's: it goes after the game, with
 		 * whatever the game adds to it */
 		mark_waiting(&g);
+		match_touch(&g, &m);
 		return ROMMSTATE_KEPT;
 	default:
-		if (here[0]) match_set(&g, here);
+		match_set(&g, here);
 		return here[0] ? ROMMSTATE_SAME : ROMMSTATE_NONE;
 	}
 }
@@ -546,4 +568,27 @@ int rommstate_waiting(void)
 time_t rommstate_last_sync(void)
 {
 	return (time_t)db_get_int(db_dev(), K_LAST, 0);
+}
+
+static time_t g_fresh_floor;
+
+void rommstate_clear_fresh(void)
+{
+	g_fresh_floor = time(NULL);
+}
+
+bool rommstate_is_fresh(const char *tag, const char *file, time_t now)
+{
+	char k[32 + 8 + ROMM_FILE_MAX], v[128], tok[33];
+	long long mt = 0, sz = 0, ch = 0;
+
+	if (!tag || !file) return false;
+	if (g_on && !strcmp(g_send.tag, tag) && !strcmp(g_send.file, file)) return false;
+	key_of(K_WAIT, tag, file, k, sizeof k);
+	db_get_str(db_dev(), k, v, sizeof v, "");
+	if (v[0]) return false;
+	key_of(K_MATCH, tag, file, k, sizeof k);
+	db_get_str(db_dev(), k, v, sizeof v, "");
+	if (sscanf(v, "%32[^\t]\t%lld\t%lld\t%lld", tok, &mt, &sz, &ch) < 4) return false;
+	return (time_t)ch > g_fresh_floor && now >= (time_t)ch && (now - (time_t)ch) < ROMM_SYNC_FRESH_S;
 }

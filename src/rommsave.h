@@ -77,6 +77,11 @@ typedef struct {
 int rommsave_latest(rommsave_event *out, int max);
 /* One game's, false when it never synced */
 bool rommsave_last_of(const char *tag, const char *file, rommsave_event *out);
+/* True when `tag`/`file` synced cleanly within ROMM_SYNC_FRESH_S and is
+ * neither waiting to upload nor currently pushing */
+bool rommsave_is_fresh(const char *tag, const char *file, time_t now);
+/* Invalidate recent-sync freshness so the next launch asks RomM right away */
+void rommsave_clear_fresh(void);
 /* A shelf's games whose save is in step with RomM, how many */
 int rommsave_synced(const char *tag);
 /* Both changed and the player decided later: Latest says so */

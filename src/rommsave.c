@@ -634,6 +634,28 @@ rommsave_result rommsave_push_poll(void)
 
 bool rommsave_pushing(void) { return g_push_on; }
 
+static time_t g_fresh_floor;
+
+void rommsave_clear_fresh(void)
+{
+	g_fresh_floor = time(NULL);
+}
+
+bool rommsave_is_fresh(const char *tag, const char *file, time_t now)
+{
+	rommsave_event ev;
+	char k[16 + 8 + ROMM_FILE_MAX], v[16];
+
+	if (!tag || !file) return false;
+	/* A background push for this game must finish before launch */
+	if (g_push_on && !strcmp(g_push.tag, tag) && !strcmp(g_push_file, file)) return false;
+	wait_key(tag, file, k, sizeof k);
+	db_get_str(db_dev(), k, v, sizeof v, "");
+	if (v[0]) return false;
+	if (!rommsave_last_of(tag, file, &ev) || ev.warn) return false;
+	return ev.when > g_fresh_floor && now >= ev.when && (now - ev.when) < ROMM_SYNC_FRESH_S;
+}
+
 void rommsave_push_wait(void)
 {
 	if (!g_push_on) return;

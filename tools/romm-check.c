@@ -244,6 +244,11 @@ static void catalog(void)
 	      "catalog: the account and RomM's version");
 	check(n == 2 && !strcmp(roms[0].cover, "/assets/romm/resources/roms/3/101/cover/small.png") &&
 	      !roms[1].cover[0], "catalog: a cover's path, and none");
+	check(rommcat_find_rom("GBA", "Advance Wars (USA).gba") == 101, "catalog: find_rom exact shelf and file");
+	check(rommcat_find_rom("SNES", "Advance Wars (USA).gba") == 0, "catalog: find_rom ignores other shelf");
+	check(rommcat_find_rom("GBA", "Missing.gba") == 0 &&
+	      rommcat_find_rom(NULL, "Advance Wars (USA).gba") == 0 &&
+	      rommcat_find_rom("GBA", "") == 0, "catalog: find_rom missing or empty");
 	check(!rommcat_parse(strdup("not a catalog\n"), 14, "https://r.example"), "catalog: not one is refused");
 }
 

@@ -1066,8 +1066,13 @@ static void launch_on(app *a)
 
 	/* A game from RomM: its save as the server has it, when that is newer
 	 * (src/romm_screen.h); nothing for any other game */
+	bool romm_fresh;
+
 	state_path(a, o, &v->list.items[v->cursor], st, sizeof st);
-	romm_before_game(a, s, romfile, save, st);
+	romm_fresh = romm_before_game(a, s, romfile, save, st);
+	if (romm_fresh)
+		fprintf(stderr, "romm: %s starts from its newer server save (skipping older local auto state)\n",
+		        romfile);
 
 	/* A DS game: two screens in one frame, a DraStic save (ROGUE OS's) to
 	 * take over the first time, and frames left undrawn when they run late -
@@ -1381,7 +1386,7 @@ static void launch_on(app *a)
 		aout_before_launch();
 		if (plat_resident_send(&(plat_game_run){
 		        .tag = s->tag, .core = core, .rom = rom,
-		        .resume = ds_fresh || core_fresh || g_ctl_fresh ? "" : st,
+		        .resume = ds_fresh || core_fresh || g_ctl_fresh || romm_fresh ? "" : st,
 		        .exit_state = st, .preview = pv, .card = cf,
 		        .console = console, .cheevos = active[0] ? active : NULL })) {
 			int r;
@@ -1680,7 +1685,7 @@ static void launch_on(app *a)
 			argv[n++] = (char *)aout_channels_wire(
 				aout_channels_for(g_channels, aout_dest_of(&cs, ""), plat_speaker_mono()));
 		}
-		if (!ds_fresh && !core_fresh && !g_ctl_fresh) {
+		if (!ds_fresh && !core_fresh && !g_ctl_fresh && !romm_fresh) {
 			argv[n++] = (char *)"--load-state";  argv[n++] = st;
 		}
 		argv[n++] = (char *)"--state-on-exit";   argv[n++] = st;

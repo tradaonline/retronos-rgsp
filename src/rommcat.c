@@ -287,6 +287,21 @@ const romm_platform *rommcat_platform(long id)
 	return NULL;
 }
 
+long rommcat_find_rom(const char *tag, const char *file)
+{
+	int i;
+
+	if (!tag || !*tag || !file || !*file) return 0;
+	for (i = 0; i < g_nrom; i++) {
+		const romm_platform *p;
+
+		if (!g_rom[i].file || strcmp(g_rom[i].file, file)) continue;
+		p = rommcat_platform(g_rom[i].platform);
+		if (p && p->tag && !strcmp(p->tag, tag)) return g_rom[i].id;
+	}
+	return 0;
+}
+
 void rommcat_drop(void)
 {
 	char path[600];

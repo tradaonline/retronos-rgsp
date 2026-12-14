@@ -34,8 +34,10 @@ void romm_tick(void);
  * server's is newer, behind a panel, and the player asked when both
  * changed; then its resume point, the auto state at `state_path`, fetched
  * when RomM's is the newer (src/rommstate.h). Nothing for a game that did
- * not come from RomM. */
-void romm_before_game(app *a, const system_cfg *s, const char *file, const char *saves_dir,
+ * not come from RomM. Returns true when a newer battery save was fetched
+ * from RomM without a matching newer auto state (so caller skips older
+ * local auto state). */
+bool romm_before_game(app *a, const system_cfg *s, const char *file, const char *saves_dir,
                       const char *state_path);
 /* After it ended: its save sent behind the shelf when it changed, and its
  * state marked to go from the shelf after it */
