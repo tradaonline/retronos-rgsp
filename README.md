@@ -9,7 +9,7 @@
 
 <p align="center">
   <b>Runs entirely from the microSD card. The handheld's stock firmware is left as it is.</b><br>
-  Box art, Favorites and Recents, a browser-based file transfer, and Wi-Fi system updates. Free and open source under GPL-3.0.
+  Box art, Favorites and Recents, Bluetooth audio &amp; controllers, 720p60 HDMI out, USB/Wi-Fi file transfer, and Wi-Fi system updates. Free and open source under GPL-3.0.
 </p>
 
 <p align="center">
@@ -62,8 +62,10 @@ Inherited from the ZyperOS base (see [the guide](docs/guide.md) for general usag
 - **9 languages:** English, Chinese (Simplified), Spanish, Portuguese (Brazil), French, German, Japanese, Italian and Vietnamese, chosen on first start or in **MENU > Language**.
 - **Display:** Light and Dark themes with accent colors, Night Mode, and the Sharp-Shimmerless, CRT, Scanlines and LCD Grid shaders.
 - **Scraper & downloads:** covers, video snaps, cheats and RetroAchievements fetched on the device from libretro, ScreenScraper and SteamGridDB.
-- **Wi-Fi File Transfer:** manage ROMs, BIOS, music and saves from any browser at `http://retronosflip.local`, behind a 4-digit PIN.
-- **Saves & hotkeys:** autosave, six save slots, per-game and per-system button remapping, core options and cheats.
+- **Bluetooth audio & controllers:** pair and connect **Bluetooth speakers/headsets** (A2DP via BlueZ 5 + `bluez-alsa`) and **Bluetooth gamepads** (Classic HID and BLE HOGP, supporting Switch and Xbox modes with dual analog sticks and analog triggers) simultaneously without disconnecting each other. Under **MENU > Bluetooth**, switch **Controller** between **Player 1** (main control) and **Player 2** (local 2-player alongside the handheld's controls), and switch **Buttons** between **Nintendo** and **Xbox** face layouts.
+- **HDMI output:** output **720p60** video and **HDMI audio** (`ahubhdmi`) to a TV or monitor at boot or on hotplug, keeping the launcher's 3:2 aspect ratio centered on 16:9 screens. Closing the RG SP clamshell lid while on HDMI keeps the handheld awake for couch play with a Bluetooth controller.
+- **File transfer:** manage ROMs, BIOS, music and saves from any browser over **Wi-Fi File Transfer** (`http://retronosflip.local`, 4-digit PIN) or expose the `RETRONOS` FAT32 partition directly over USB-C via **USB Flash Drive** mode.
+- **Saves, hotkeys & performance tuning:** autosave, six save slots, per-game and per-system button remapping, core options, cheats, H700 CPU power profiles (`Full` / `Medium` / `Light`), lazy-loading of heavy cores (`>= 8 MiB`) when opening a system folder, and LZ4-HC SquashFS rootfs.
 
 Place games under `Roms/<system>/` (ZyperOS and EmulationStation folder names such as `gba`, `snes`, `psx` and `megadrive` both work) and BIOS files loose in `Bios/`.
 
@@ -80,9 +82,12 @@ Hardware: Allwinner **H700** (4× Cortex-A53), **Mali-G31 MP2**, **720×480** pa
 | **Controls & rumble** | Working | evdev (`ANBERNIC-keys`, d-pad from `ABS_HAT0X/Y`) with `EV_FF` rumble. |
 | **Wi-Fi** | Working | RTL8821CS (`8821cs`) with `wpa_supplicant`; joins saved networks at boot. |
 | **SD card storage** | Working | `p6` grows to fill the card on first boot. |
-| **Audio** | In test | sunxi `audiocodec` (speaker + `lineout volume`, headphone sense on `extcon0`). |
-| **Games** | In test | libretro cores under Diatom; per-system performance not yet measured. |
-| **Bluetooth, HDMI, sleep** | Not yet tested | — |
+| **Audio** | Working | sunxi `audiocodec` (speaker + `lineout volume`, event-driven headphone sense on `extcon0`) and Bluetooth A2DP (`bluez-alsa`). |
+| **Games & GPU shaders** | Working | libretro cores under Diatom (CPU + Mali-G31 GLES2/GLES3, Sharp-Shimmerless/CRT/Scanlines/LCD shaders, H700 CPU power profiles, lazy-loaded heavy cores). |
+| **Bluetooth (audio & controllers)** | Working | RTL8821CS native `aarch64` `rtk-hciattach` + BlueZ 5 + `bluez-alsa`; simultaneous A2DP speakers/headsets and HID/BLE controllers with Player 1/2, dual sticks, and Nintendo/Xbox layout toggles. |
+| **Clamshell lid** | Working | Hall sensor locks/unlocks on LCD, and stays awake when closed on HDMI. |
+| **USB Flash Drive** | In test | Exposes `p6` FAT32 (`RETRONOS`) over USB-C via configfs `mass_storage` (`5100000.udc-controller`). |
+| **HDMI output** | In test | 720p60 via sunxi `dispdbg` (`switch1`) + `ahubhdmi` audio on boot/hotplug, with lid-close sleep suppressed while connected. |
 
 Only what has been seen working on the device is marked as working.
 
@@ -107,7 +112,7 @@ Only what has been seen working on the device is marked as working.
 | `p2` | 32 MiB | FAT32 (`VOLUMN`) | `bootlogo.bmp` (720×480) |
 | `p3` | 16 MiB | Raw | Stock U-Boot environment, unchanged |
 | `p4` | 64 MiB | Android boot image v2 | Stock 4.9.170 kernel and DTB + Retronos initramfs (mounts `p5`, applies system updates) |
-| `p5` | 512 MiB | SquashFS (LZ4) | Read-only Retronos system (`rgsp-ui-rootfs.squashfs`) |
+| `p5` | 512 MiB | SquashFS (LZ4-HC) | Read-only Retronos system (`rgsp-ui-rootfs.squashfs`) |
 | `p6` | rest of card | FAT32 (`RETRONOS`) | `RETROLOG.ID`, ROMs, BIOS, saves, music, `.userdata/`, `.dev/`, `Developer/` |
 
 ### 2. Building from source
@@ -135,9 +140,7 @@ From a computer on the same network, with a development image and your key on th
 make -C plastron rgsp-ota HOST=retronosflip.local   # or HOST=<the RG SP's IP>
 ```
 
-`tools/rgsp-wifi-push.sh` checks the SquashFS header and size, uploads to `.dev/root-update.squashfs.part`, compares SHA-256 on both ends, writes `.dev/root-update.squashfs.sha256`, moves the file into place and reboots. Nothing is written to a partition over the network. At the next boot the initramfs checks the file and its SHA-256 again, writes `p5`, reads `p5` back against the same SHA-256, and records the result in `.dev/root-update.log`. A file that fails the check is renamed `root-update.squashfs.bad` and `p5` is left as it was.
-
-The initramfs lives in `p4`, so changes to it (such as these checks) arrive only with a full reflash, not with a Wi-Fi update.
+`tools/rgsp-wifi-push.sh` checks the SquashFS header and size, uploads to `.dev/root-update.squashfs.part`, compares SHA-256 on both ends, writes `.dev/root-update.squashfs.sha256`, moves the file into place and reboots. When `rgsp-boot.img` is supplied and differs from `p4`, it is also staged and verified in `.dev/boot-update.img` (written safely on next boot by `rgsp-boot-update`, logged in `.dev/boot-update.log`). Nothing is written to a partition over the network. At the next boot the initramfs checks the rootfs file and its SHA-256 again, writes `p5`, reads `p5` back against the same SHA-256, and records the result in `.dev/root-update.log`. A file that fails the check is renamed `root-update.squashfs.bad` and `p5` is left as it was.
 
 ---
 

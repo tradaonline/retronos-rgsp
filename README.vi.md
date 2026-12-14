@@ -38,17 +38,33 @@ Trên các firmware handheld khác, RomM là một app riêng, phải mở ra d�
 
 Mở từ **MENU > Downloads > RomM Library** và **Save Sync**. Cần server RomM 5 có ghép thiết bị, trong mạng nhà hoặc trên Internet.
 
+## Tính năng nổi bật
+
+Kế thừa đầy đủ nền tảng từ ZyperOS và bổ sung hỗ trợ phần cứng riêng cho Anbernic RG SP:
+
+- **Giao diện & 46 hệ máy:** Chọn kiểu Home (Spotlight, Gallery, Grid), Favorites, Recents, Collections, tìm kiếm/chọn game ngẫu nhiên; đọc trực tiếp ROM nén (`.zip`, `.7z`, LZMA) cho 46 hệ từ cổ điển đến PlayStation, PSP, Dreamcast, Arcade, PICO-8, OpenBOR, Ports.
+- **9 ngôn ngữ & hiển thị:** Hỗ trợ Tiếng Việt ngay từ màn hình đầu tiên (**MENU > Language**), theme Sáng/Tối, Night Mode, cùng bộ shader GPU (**Sharp-Shimmerless**, **CRT**, **Scanlines**, **LCD Grid**).
+- **Bluetooth (Loa/Tai nghe & Tay cầm):** Hỗ trợ cả **loa/tai nghe Bluetooth** (A2DP qua BlueZ 5 + `bluez-alsa`) lẫn **tay cầm Bluetooth** (Classic HID & BLE, hỗ trợ chế độ **Switch** và **Xbox** với đủ **2 cần analog** và cò analog), dùng **song song** không tự ngắt nhau. Trong **MENU > Bluetooth** có thêm 2 tùy chọn nhanh:
+  - **Controller**: chuyển tay cầm thành **Player 1** (điều khiển chính trên Menu và game) hoặc **Player 2** (chơi 2 người cùng nút trên máy).
+  - **Buttons**: đổi bố cục nút **Nintendo** hoặc **Xbox** theo đúng chế độ tay cầm bạn đang dùng.
+- **Xuất hình & âm thanh HDMI:** Xuất hình **720p60** (tỉ lệ 3:2 chuẩn căn giữa trên màn hình 16:9) cùng âm thanh qua TV/màn hình lớn (`ahubhdmi`) cả lúc khởi động lẫn khi cắm/rút nóng cáp HDMI. Khi đang xuất HDMI, **gập nắp máy RG SP không bị ngủ**, rất tiện để chơi trên màn hình lớn bằng tay cầm Bluetooth.
+- **Truyền file & tối ưu hiệu năng:** Nạp ROM/BIOS/nhạc qua trình duyệt Wi-Fi (`http://retronosflip.local`) hoặc cắm cáp USB-C dùng chế độ **USB Flash Drive**; hỗ trợ CPU power profiles (`Full` / `Medium` / `Light`) cho H700, lazy-load core nặng (`>= 8 MiB`) khi mở thư mục hệ game để tăng tốc vào Home, và nén rootfs LZ4-HC.
+
 ## Tình trạng trên RG SP
 
-| Phần | Tình trạng |
-|---|---|
-| Khởi động, logo `RETRONOS` | Chạy |
-| Màn hình 720×480, GPU Mali-G31 (GLES2, vsync) | Chạy |
-| Nút bấm, rung | Chạy |
-| Wi-Fi (RTL8821CS) | Chạy |
-| Phân vùng `RETRONOS` tự mở rộng hết thẻ | Chạy |
-| Âm thanh, chạy game | Đang thử |
-| Bluetooth, HDMI, ngủ | Chưa thử |
+| Phần | Tình trạng | Ghi chú |
+|---|---|---|
+| Khởi động, logo `RETRONOS` | Chạy | Boot chain gốc + initramfs nhẹ trong `p4` |
+| Màn hình 720×480, GPU Mali-G31 (GLES2/3, vsync) | Chạy | Đầy đủ shader GPU (`CRT`, `Scanlines`, `LCD`, `Sharp-Shimmerless`) |
+| Nút bấm, rung | Chạy | `ANBERNIC-keys` evdev + rung `EV_FF` |
+| Wi-Fi (RTL8821CS) | Chạy | `wpa_supplicant`, tự kết nối mạng đã lưu |
+| Phân vùng `RETRONOS` tự mở rộng hết thẻ | Chạy | Tự mở rộng `p6` FAT32 toàn thẻ ở lần bật đầu |
+| Âm thanh (Loa, tai nghe 3.5mm, Bluetooth A2DP) | Chạy | `audiocodec` + nhận jack sự kiện (`extcon0`) + `bluez-alsa` |
+| Chạy game & tối ưu H700 | Chạy | Diatom, CPU power profiles, lazy-load core nặng (`>= 8 MiB`) |
+| Bluetooth (Loa/tai nghe & Tay cầm) | Chạy | `rtk-hciattach` aarch64 + BlueZ 5 + `bluez-alsa`; P1/P2, 2 stick, Nintendo/Xbox |
+| Cảm biến gập nắp | Chạy | Khóa/mở trên LCD; giữ máy thức khi gập nắp đang cắm HDMI |
+| USB Flash Drive (`p6` FAT32) | Đang thử | Mount trực tiếp phân vùng `RETRONOS` qua cáp USB-C |
+| Xuất hình & âm thanh HDMI | Đang thử | `720p60` qua `dispdbg` (`switch1`) + âm thanh `ahubhdmi`, hỗ trợ cắm/rút nóng |
 
 Chỉ những gì đã thấy chạy trên máy thật mới được ghi là "Chạy".
 
@@ -70,7 +86,7 @@ make -C plastron rgsp-stage2     # plastron/out/retronos-rgsp-ui.img
 make -C plastron rgsp-ota HOST=retronosflip.local   # hoặc HOST=<IP của máy>
 ```
 
-Bản build dev chỉ cho đăng nhập SSH bằng key: key trong `plastron/local/authorized_keys` (không đưa lên git) và các file `*.pub` trong thư mục `Developer/` trên thẻ. Bản cập nhật qua Wi-Fi được kiểm tra SHA-256 ở cả hai đầu, initramfs kiểm tra lại trước khi ghi `p5` và đọc lại sau khi ghi, kết quả nằm trong `.dev/root-update.log`. Thay đổi ở initramfs (`p4`) chỉ có hiệu lực khi ghi lại toàn bộ thẻ.
+Bản build dev chỉ cho đăng nhập SSH bằng key: key trong `plastron/local/authorized_keys` (không đưa lên git) và các file `*.pub` trong thư mục `Developer/` trên thẻ. Bản cập nhật qua Wi-Fi (`rgsp-ota`) kiểm tra SHA-256 ở cả hai đầu, initramfs kiểm tra lại trước khi ghi `p5` và đọc lại sau khi ghi (kết quả lưu trong `.dev/root-update.log`); đồng thời nếu có thay đổi `rgsp-boot.img` (`p4`) thì file cũng được stage an toàn vào `.dev/boot-update.img` và ghi khi hệ điều hành mới khởi động (`.dev/boot-update.log`).
 
 Chi tiết phân vùng, credits và giấy phép: xem [README.md](README.md).
 
