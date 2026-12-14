@@ -1477,8 +1477,8 @@ static void gl_init(void)
 		diatom_port_log(DIATOM_LOG_INFO, "rgsp: GPU path off (DIATOM_PRESENT=cpu)");
 		return;
 	}
-	if (g_pan_broken || !g_flip_running || g_pages < 3) {
-		diatom_port_log(DIATOM_LOG_INFO, "rgsp: GPU path off: no flip thread or no three pages");
+	if (g_pan_broken || !g_flip_running || g_pages < 2) {
+		diatom_port_log(DIATOM_LOG_INFO, "rgsp: GPU path off: no flip thread or fewer than two pages");
 		return;
 	}
 	g_gl_possible = true;

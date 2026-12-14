@@ -167,7 +167,7 @@ diff -ruN a/src/video/SDL_video.c b/src/video/SDL_video.c
 diff -ruN a/src/video/malifb/SDL_malifbvideo.c b/src/video/malifb/SDL_malifbvideo.c
 --- a/src/video/malifb/SDL_malifbvideo.c
 +++ b/src/video/malifb/SDL_malifbvideo.c
-@@ -0,0 +1,197 @@
+@@ -0,0 +1,220 @@
 +/*
 +  Mali on the Linux framebuffer: SDL video for ARM Mali fbdev EGL (libmali),
 +  as on the Anbernic RG SP's Mali-G31 MP2.
@@ -292,6 +292,28 @@ diff -ruN a/src/video/malifb/SDL_malifbvideo.c b/src/video/malifb/SDL_malifbvide
 +    window->driverdata = NULL;
 +}
 +
++static void MALIFB_RaiseWindow(_THIS, SDL_Window *window)
++{
++    SDL_WindowData *data = window->driverdata;
++    SDL_GLContext ctx;
++    EGLSurface fresh;
++
++    if (!data || data->egl_surface == EGL_NO_SURFACE || !_this->egl_data) {
++        return;
++    }
++    ctx = SDL_GL_GetCurrentContext();
++    SDL_EGL_MakeCurrent(_this, EGL_NO_SURFACE, NULL);
++    SDL_EGL_DestroySurface(_this, data->egl_surface);
++    fresh = SDL_EGL_CreateSurface(_this, (NativeWindowType)&data->fbwin);
++    if (fresh == EGL_NO_SURFACE) {
++        fresh = SDL_EGL_CreateSurface(_this, (NativeWindowType)0);
++    }
++    data->egl_surface = fresh;
++    if (fresh != EGL_NO_SURFACE && ctx) {
++        SDL_EGL_MakeCurrent(_this, fresh, ctx);
++    }
++}
++
 +static void MALIFB_PumpEvents(_THIS)
 +{
 +#ifdef SDL_INPUT_LINUXEV
@@ -344,6 +366,7 @@ diff -ruN a/src/video/malifb/SDL_malifbvideo.c b/src/video/malifb/SDL_malifbvide
 +    device->SetDisplayMode = MALIFB_SetDisplayMode;
 +    device->CreateSDLWindow = MALIFB_CreateWindow;
 +    device->DestroyWindow = MALIFB_DestroyWindow;
++    device->RaiseWindow = MALIFB_RaiseWindow;
 +    device->PumpEvents = MALIFB_PumpEvents;
 +    device->GL_LoadLibrary = MALIFB_GLES_LoadLibrary;
 +    device->GL_GetProcAddress = SDL_EGL_GetProcAddress;

@@ -463,6 +463,15 @@ void plat_video_quit(void)
 	SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
+void plat_video_reclaim(void)
+{
+	if (!win || !ren) return;
+	SDL_RenderFlush(ren);
+	SDL_RaiseWindow(win);
+	SDL_GL_SetSwapInterval(1);
+	SDL_SetRenderTarget(ren, screen_target());
+}
+
 /* ---- input & EV_FF rumble ---- */
 
 #ifdef __linux__

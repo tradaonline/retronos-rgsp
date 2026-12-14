@@ -1507,6 +1507,7 @@ static void launch_on(app *a)
 			dlq_game(true);
 			for (;;) {
 				r = plat_resident_wait();
+				plat_video_reclaim();
 				if (r == RES_PAUSED) {
 					const char *why = plat_resident_paused_for();
 

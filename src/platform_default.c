@@ -38,6 +38,7 @@ PLAT_DEFAULT bool plat_save_screen_hidden(const char *path) { (void)path; return
 PLAT_DEFAULT SDL_Texture *plat_shown(void) { return NULL; }
 /* No pictures of the panel to load */
 PLAT_DEFAULT SDL_Texture *plat_load_screen(const char *path) { (void)path; return NULL; }
+PLAT_DEFAULT void plat_video_reclaim(void) { }
 
 /* ---- the buttons ---- */
 

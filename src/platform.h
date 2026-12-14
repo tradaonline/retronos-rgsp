@@ -114,6 +114,10 @@ typedef struct {
 
 bool plat_video_init(void);   /* required */
 void plat_video_quit(void);   /* required */
+/* Called when the launcher reclaims the display from the resident emulator
+ * (after PAUSED or EXIT) so a shared fbdev/Mali EGL surface can drop stale
+ * tile-elimination CRCs and resync its swapchain index. */
+void plat_video_reclaim(void);   /* optional: nothing */
 SDL_Renderer *plat_renderer(void);   /* required */
 unsigned plat_now_ms(void);   /* shared: platform.c */
 
