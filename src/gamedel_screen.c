@@ -8,6 +8,7 @@
 #include "panel.h"
 #include "pico8.h"
 #include "portinfo.h"
+#include "romm_screen.h"
 #include "shelfbuild.h"
 #include "sys_menu.h"
 #include "ui.h"
@@ -139,6 +140,7 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 	/* and where its cover and Before's came from (src/artsrc.h) */
 	artsrc_forget(folder, name);
 	shelf_drop_game(a, tag, file);
+	romm_card_invalidate();
 	if (done.failed) {
 		snprintf(said, n, "%s", T(S_GAMEMENU_DELETE_PARTLY));
 	} else {

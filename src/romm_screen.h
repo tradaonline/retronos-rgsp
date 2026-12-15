@@ -30,6 +30,10 @@ void romm_shot(app *a);
  * what waited for the network started once it is back */
 void romm_tick(void);
 
+/* Drop the cached view of which RomM games are on the card (after a game
+ * is deleted or the shelves are rescanned) so the next draw re-stats disk. */
+void romm_card_invalidate(void);
+
 /* Before a game of shelf `s` starts: its save fetched from RomM when the
  * server's is newer, behind a panel, and the player asked when both
  * changed; then its resume point, the auto state at `state_path`, fetched

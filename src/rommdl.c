@@ -24,6 +24,7 @@ static rommdl_item g_q[ROMMDL_MAX];
 static int  g_n;
 static int  g_cur = -1;
 static bool g_shelf_due;
+static unsigned g_done_gen;
 
 static int lane_step(unsigned now_ms);
 static void lane_done(dlq_end how);
@@ -145,6 +146,7 @@ static bool start_next(void)
 			char k[16 + 8 + ROMM_FILE_MAX];
 
 			it->state = ROMMDL_HAD;
+			g_done_gen++;
 			key_of(it->tag, it->file, k, sizeof k);
 			db_set_int(db_dev(), k, (int)it->rom);
 			continue;
@@ -164,6 +166,7 @@ static bool start_next(void)
 				char k[16 + 8 + ROMM_FILE_MAX];
 
 				it->state = ROMMDL_DONE;
+				g_done_gen++;
 				key_of(it->tag, it->file, k, sizeof k);
 				db_set_int(db_dev(), k, (int)it->rom);
 				g_shelf_due = true;
@@ -207,6 +210,7 @@ static int lane_step(unsigned now_ms)
 			char k[16 + 8 + ROMM_FILE_MAX];
 
 			it->state = ROMMDL_DONE;
+			g_done_gen++;
 			key_of(it->tag, it->file, k, sizeof k);
 			if (!db_set_int(db_dev(), k, (int)it->rom))
 				fprintf(stderr, "romm: %s came, and its RomM id was not kept\n", it->file);
@@ -353,4 +357,9 @@ bool rommdl_shelf_due(bool take)
 
 	if (take) g_shelf_due = false;
 	return due;
+}
+
+unsigned rommdl_done_gen(void)
+{
+	return g_done_gen;
 }

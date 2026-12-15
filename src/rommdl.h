@@ -83,4 +83,8 @@ void rommdl_retry(bool failed);
 /* The id a file on the card came from RomM as, 0 for one that did not */
 long rommdl_rom_of(const char *tag, const char *file);
 
+/* Monotonic count of downloads that finished (DONE or HAD), so callers
+ * caching card state know whenever a file landed even if g_q was trimmed. */
+unsigned rommdl_done_gen(void);
+
 #endif

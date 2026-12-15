@@ -13,6 +13,7 @@
 #include "mp4keys.h"   /* MP4_TAG */
 #include "pico8.h"
 #include "pminstall.h"
+#include "romm_screen.h"
 #include "savedlib.h"
 #include "shelf_draw.h"   /* no_games */
 #include "shelfdir.h"
@@ -2422,6 +2423,7 @@ void rescan_all(app *a)
 	wdog_hold("the shelves read again");     /* a whole card's read (wdog.h) */
 	es_forget();
 	rebuild(a, NULL, false);
+	romm_card_invalidate();
 	bgm_rescan();
 	wdog_release();
 }

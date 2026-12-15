@@ -397,19 +397,24 @@ static void rp_run(app *a, void (*draw)(app *, void *, unsigned), bool (*keys_fn
 
 /* Up and down a list of `n`, the cursor kept in a window of `shown` from
  * `*top`; L1 and R1 a window at a time */
-static void list_keys(app *a, int *sel, int *top, int n, int shown)
+static void list_step(in_state *in, int *sel, int *top, int n, int shown)
 {
 	int was = *sel;
 
 	if (n <= 0) return;
-	if (in_repeat(&a->in, IN_UP))   *sel = *sel > 0 ? *sel - 1 : n - 1;
-	if (in_repeat(&a->in, IN_DOWN)) *sel = *sel < n - 1 ? *sel + 1 : 0;
-	if (in_repeat(&a->in, IN_L1))   *sel = *sel - shown > 0 ? *sel - shown : 0;
-	if (in_repeat(&a->in, IN_R1))   *sel = *sel + shown < n - 1 ? *sel + shown : n - 1;
+	if (in_repeat(in, IN_UP))   *sel = *sel > 0 ? *sel - 1 : n - 1;
+	if (in_repeat(in, IN_DOWN)) *sel = *sel < n - 1 ? *sel + 1 : 0;
+	if (in_repeat(in, IN_L1))   *sel = *sel - shown > 0 ? *sel - shown : 0;
+	if (in_repeat(in, IN_R1))   *sel = *sel + shown < n - 1 ? *sel + shown : n - 1;
 	if (*sel < *top) *top = *sel;
 	if (*sel >= *top + shown) *top = *sel - shown + 1;
 	if (*top > n - shown) *top = n - shown > 0 ? n - shown : 0;
 	if (*sel != was) uisound_play(DS_SOUND_MOVE);
+}
+
+static void list_keys(app *a, int *sel, int *top, int n, int shown)
+{
+	list_step(&a->in, sel, top, n, shown);
 }
 
 /* ---- what the pages say --------------------------------------------------------- */
@@ -512,7 +517,7 @@ static bool bios_of(const system_cfg *sc, char *name, size_t n, bool *here)
  * library's "41 here", a system's "12 on this card", a row's tick. */
 
 static struct {
-	unsigned gen, done;     /* the catalog, and the downloads ended, it is of */
+	unsigned gen, done, ver; /* the catalog, finished downloads, and scan generation */
 	bool made;
 	unsigned char *here;    /* one for each game of the catalog */
 	int n, all_here;
@@ -520,14 +525,9 @@ static struct {
 	long long plat_bytes[ROMMCAT_PLATFORMS];
 } g_card;
 
-static unsigned downloads_ended(void)
+void romm_card_invalidate(void)
 {
-	int n, i;
-	unsigned k = 0;
-	const rommdl_item *it = rommdl_items(&n);
-
-	for (i = 0; i < n; i++) k += it[i].state == ROMMDL_DONE || it[i].state == ROMMDL_HAD;
-	return k;
+	g_card.made = false;
 }
 
 static int plat_index(long id)
@@ -543,7 +543,7 @@ static void card_scan(app *a)
 {
 	int n, i;
 	const rommcat_rom *roms = rommcat_roms(&n);
-	unsigned done = downloads_ended();
+	unsigned done = rommdl_done_gen();
 	char dir[512], path[800];
 	struct stat st;
 
@@ -551,6 +551,7 @@ static void card_scan(app *a)
 	g_card.made = true;
 	g_card.gen = rommcat_gen();
 	g_card.done = done;
+	g_card.ver++;
 	free(g_card.here);
 	g_card.here = n > 0 ? calloc((size_t)n, 1) : NULL;
 	g_card.n = g_card.here ? n : 0;
@@ -1265,7 +1266,7 @@ typedef struct {
 	int filter;                /* the system page's X: 0 all, 1 on the card, 2 not */
 	int *hit;                  /* indices into the catalog, best first */
 	int nhit, sel, top;
-	unsigned gen, card_done;   /* the catalog and the card's look the hits are of */
+	unsigned gen, card_ver;    /* the catalog and the card's look the hits are of */
 	long want_files;           /* a game of several files, its details asked for */
 	int  want_at;
 	struct { long id; SDL_Texture *t; } small[SMALL];   /* the rows' generated cards */
@@ -1312,6 +1313,26 @@ static int find_in(app *a, const char *query, long only, int filter, int *hit)
 	return k;
 }
 
+static int games_shown(const games_ctx *g);
+
+static void games_select_id(games_ctx *g, long id)
+{
+	int i, shown = games_shown(g);
+
+	if (!id || g->nhit <= 0) return;
+	for (i = 0; i < g->nhit; i++) {
+		const rommcat_rom *r = hit_rom(g, i, NULL);
+
+		if (r && r->id == id) {
+			g->sel = i;
+			if (g->sel < g->top) g->top = g->sel;
+			if (g->sel >= g->top + shown) g->top = g->sel - shown + 1;
+			if (g->top > g->nhit - shown) g->top = g->nhit - shown > 0 ? g->nhit - shown : 0;
+			return;
+		}
+	}
+}
+
 static void games_find(games_ctx *g)
 {
 	int n;
@@ -1321,25 +1342,26 @@ static void games_find(games_ctx *g)
 	g->hit = n > 0 ? malloc((size_t)n * sizeof *g->hit) : NULL;
 	g->gen = rommcat_gen();
 	g->nhit = find_in(g->a, g->query, g->only, g->filter, g->hit);
-	g->card_done = g_card.done;
+	g->card_ver = g_card.ver;
 }
 
-/* The catalog replaced under the page, or a download ended under a
- * filter: found again, the cursor on the same game while it is there */
+/* The catalog replaced under the page, or a download ended / card rescanned
+ * under a filter: found again, the cursor on the same game while it is there */
 static void games_fresh(games_ctx *g)
 {
-	const rommcat_rom *r;
-	long id;
-	int i;
+	const rommcat_rom *r = hit_rom(g, g->sel, NULL);
+	long id = r ? r->id : 0;
+	int i, shown = games_shown(g);
 
+	if (!g->want_files) rommcat_poll();
 	card_scan(g->a);
-	if (g->gen == rommcat_gen() && (!g->filter || g->card_done == g_card.done)) return;
-	r = hit_rom(g, g->sel, NULL);
-	id = r ? r->id : 0;
+	if (g->gen == rommcat_gen() && (!g->filter || g->card_ver == g_card.ver)) return;
 	games_find(g);
 	for (i = 0; i < g->nhit; i++) if (hit_rom(g, i, NULL)->id == id) { g->sel = i; break; }
 	if (g->sel >= g->nhit) g->sel = g->nhit ? g->nhit - 1 : 0;
 	if (g->top > g->sel) g->top = g->sel;
+	if (g->sel >= g->top + shown) g->top = g->sel - shown + 1;
+	if (g->top > g->nhit - shown) g->top = g->nhit - shown > 0 ? g->nhit - shown : 0;
 }
 
 static void small_free(games_ctx *g)
@@ -1518,7 +1540,11 @@ static void system_games_draw(app *a, games_ctx *g)
 	int cw;
 
 	icon(a->r, p ? p->tag : NULL, 64, 104, 56, 255);
-	if (g->query[0]) snprintf(chipw, sizeof chipw, "\xe2\x80\x9c%s\xe2\x80\x9d \xc2\xb7 %d", g->query, g->nhit);
+	if (g->query[0] && g->filter)
+		snprintf(chipw, sizeof chipw, "\xe2\x80\x9c%s\xe2\x80\x9d \xc2\xb7 %s \xc2\xb7 %d", g->query,
+		         T(g->filter == 1 ? S_ROMM_FILTER_HERE : S_ROMM_FILTER_NOT_HERE), g->nhit);
+	else if (g->query[0])
+		snprintf(chipw, sizeof chipw, "\xe2\x80\x9c%s\xe2\x80\x9d \xc2\xb7 %d", g->query, g->nhit);
 	else snprintf(chipw, sizeof chipw, "%s \xc2\xb7 %d",
 	              T(g->filter == 1 ? S_ROMM_FILTER_HERE : g->filter == 2 ? S_ROMM_FILTER_NOT_HERE : S_ROMM_ALL),
 	              g->nhit);
@@ -1708,10 +1734,15 @@ static void gp_draw(app *a, void *ctx, unsigned now)
 
 /* ---- the search's keyboard: what it finds, as it is typed -------------------------- */
 
+#define LIVE_SHOWN 7
+
 typedef struct {
 	app *a;
 	long only;
 	int *hit, nhit, systems;
+	int sel, top;
+	bool focused;
+	long picked_id;
 } live_ctx;
 
 static void live_typed(void *ctx, const char *text, char *count, size_t n)
@@ -1722,6 +1753,7 @@ static void live_typed(void *ctx, const char *text, char *count, size_t n)
 	long seen[ROMMCAT_PLATFORMS];
 
 	l->nhit = l->systems = 0;
+	l->sel = l->top = 0;
 	count[0] = '\0';
 	if (!text[0]) return;
 	l->nhit = find_in(l->a, text, l->only, 0, l->hit);
@@ -1733,6 +1765,51 @@ static void live_typed(void *ctx, const char *text, char *count, size_t n)
 	}
 	(void)nr;
 	snprintf(count, n, T(S_ROMM_N_FOUND), l->nhit);
+}
+
+static bool live_can_focus(void *ctx)
+{
+	const live_ctx *l = ctx;
+
+	return SIDE() && l->nhit > 0;
+}
+
+static void live_focus_set(void *ctx, bool focused)
+{
+	live_ctx *l = ctx;
+
+	l->focused = focused;
+	if (l->sel >= l->nhit) l->sel = l->nhit > 0 ? l->nhit - 1 : 0;
+	if (l->sel < 0) l->sel = 0;
+	if (l->sel < l->top) l->top = l->sel;
+	if (l->sel >= l->top + LIVE_SHOWN) l->top = l->sel - LIVE_SHOWN + 1;
+	if (l->top > l->nhit - LIVE_SHOWN) l->top = l->nhit - LIVE_SHOWN > 0 ? l->nhit - LIVE_SHOWN : 0;
+}
+
+static bool live_side_key(void *ctx, in_state *in, bool *accept)
+{
+	live_ctx *l = ctx;
+	int nr;
+
+	if (in->pressed[IN_LEFT]) {
+		uisound_play(DS_SOUND_MOVE);
+		return false;
+	}
+	if (in->pressed[IN_BACK]) {
+		uisound_play(DS_SOUND_BACK);
+		return false;
+	}
+	list_step(in, &l->sel, &l->top, l->nhit, LIVE_SHOWN);
+	if (in->pressed[IN_ACCEPT] || in->pressed[IN_START]) {
+		const rommcat_rom *roms = rommcat_roms(&nr);
+
+		if (l->nhit > 0 && l->sel >= 0 && l->sel < l->nhit && l->hit[l->sel] < nr)
+			l->picked_id = roms[l->hit[l->sel]].id;
+		uisound_play(DS_SOUND_ACCEPT);
+		*accept = true;
+		return true;
+	}
+	return true;
 }
 
 /* The ground over the screen behind, and beside the panel the first of
@@ -1750,16 +1827,38 @@ static void live_draw(void *ctx, SDL_Renderer *r, const SDL_Rect *panel)
 		snprintf(line, sizeof line, T(S_ROMM_GAMES_SYSTEMS), l->nhit, l->systems);
 		tx_fit(r, 28, false, line, cx + 8, 124, cw - 8, COL(text_dim));
 	}
-	for (i = 0; i < l->nhit && i < 7; i++) {
+	if (l->top > 0) ds_more(r, cx + cw / 2.0f, 152 - DS_MORE_H - 2, true, COL(text_dim));
+	for (i = l->top; i < l->nhit && i < l->top + LIVE_SHOWN; i++) {
 		const rommcat_rom *g = &roms[l->hit[i]];
 		const romm_platform *p = rommcat_platform(g->platform);
-		int y = 152 + i * 72;
+		int y = 152 + (i - l->top) * 72;
+		bool sel = l->focused && i == l->sel;
+		SDL_Color tc = sel ? COL(on_accent) : COL(text_soft);
+		SDL_Color mc = sel ? ui_fade(COL(on_accent), 0.78f) : COL(text_dim);
 
+		if (sel) row_fill(r, cx - 8, cx + cw + 8, y, 68);
 		icon(r, p ? p->tag : NULL, cx + 4, y + 10, 44, 255);
-		tx_fit(r, 26, false, g->name, cx + 60, y + 23, cw - 64, COL(text_soft));
+		tx_fit(r, 26, false, g->name, cx + 60, y + 23, cw - 64, tc);
 		size_text(g->bytes, sz, sizeof sz);
-		snprintf(line, sizeof line, "%s \xc2\xb7 %s", sys_name(l->a, p), sz);
-		tx_fit(r, 22, false, line, cx + 60, y + 50, cw - 64, COL(text_dim));
+		if (here_at(l->hit[i]))
+			snprintf(line, sizeof line, "%s \xc2\xb7 %s \xc2\xb7 %s", sys_name(l->a, p), sz, T(S_ROMM_HERE));
+		else
+			snprintf(line, sizeof line, "%s \xc2\xb7 %s", sys_name(l->a, p), sz);
+		tx_fit(r, 22, false, line, cx + 60, y + 50, cw - 64, mc);
+	}
+	if (l->top + LIVE_SHOWN < l->nhit)
+		ds_more(r, cx + cw / 2.0f, (float)(152 + LIVE_SHOWN * 72 + 2), false, COL(text_dim));
+	if (l->focused) {
+		int hx = cx + 8, hy = 688, bw;
+
+		bw = ui_button_width("A", 28);
+		ui_button(r, "A", hx + bw / 2, hy, 28, UI_BUTTON_PLAIN);
+		hx += bw + 10;
+		hx += tx(r, 24, false, T(S_KEYHINT_CHOOSE), hx, hy, -1, COL(text_soft)) + 28;
+		bw = ui_button_width("B", 28);
+		ui_button(r, "B", hx + bw / 2, hy, 28, UI_BUTTON_PLAIN);
+		hx += bw + 10;
+		tx_fit(r, 24, false, T(S_DOWNLOADS_KEY_BACK), hx, hy, cx + cw - hx, COL(text_soft));
 	}
 }
 
@@ -1773,19 +1872,29 @@ static void live_set(live_ctx *l, app *a, long only)
 	l->only = only;
 	rommcat_roms(&nr);
 	l->hit = nr > 0 ? malloc((size_t)nr * sizeof *l->hit) : NULL;
-	kl = (kb_live){ live_typed, live_draw, SIDE() ? 40 : -1, l };
+	kl = (kb_live){
+		.typed = live_typed,
+		.draw = live_draw,
+		.x = SIDE() ? 40 : -1,
+		.ctx = l,
+		.can_focus = SIDE() ? live_can_focus : NULL,
+		.side_key = SIDE() ? live_side_key : NULL,
+		.focus_set = SIDE() ? live_focus_set : NULL,
+	};
 	kb_live_next(&kl);
 }
 
 /* The keyboard for a search, `q` in and out; false when it was left or
- * nothing was typed */
-static bool search_keyboard(app *a, long only, char *q, size_t qn)
+ * nothing was typed. `*picked_id` receives the selected ROM id if picked
+ * from the side results panel, else 0. */
+static bool search_keyboard(app *a, long only, char *q, size_t qn, long *picked_id)
 {
 	live_ctx l;
 	bool ok;
 
 	live_set(&l, a, only);
 	ok = keyboard_prompt(a, T(S_ROMM_SEARCH_ROMM), q, (int)qn) == KB_ACCEPT && q[0];
+	if (picked_id) *picked_id = ok ? l.picked_id : 0;
 	free(l.hit);
 	return ok;
 }
@@ -1810,14 +1919,17 @@ static bool games_keys(app *a, void *ctx)
 	list_keys(a, &g->sel, &g->top, g->nhit, games_shown(g));
 	if (a->in.pressed[IN_Y]) {
 		char q[128];
+		long pick = 0;
 
 		uisound_play(DS_SOUND_ACCEPT);
 		snprintf(q, sizeof q, "%s", g->query);
-		if (search_keyboard(a, g->system_page ? g->only : 0, q, sizeof q)) {
+		if (search_keyboard(a, g->system_page ? g->only : 0, q, sizeof q, &pick)) {
 			snprintf(g->query, sizeof g->query, "%s", q);
 			if (!g->system_page) g->only = 0;
+			g->filter = 0;
 			games_find(g);
 			g->sel = g->top = 0;
+			if (pick) games_select_id(g, pick);
 		}
 		return true;
 	}
@@ -1853,11 +1965,23 @@ static bool games_keys(app *a, void *ctx)
 	if (a->in.pressed[IN_ACCEPT]) {
 		const rommcat_rom *r = hit_rom(g, g->sel, &cat);
 		const romm_platform *p = r ? rommcat_platform(r->platform) : NULL;
-		char dir[512];
+		char dir[512], path[800];
+		struct stat st;
 		int pct;
+		game_st st_now;
 
-		if (!r || !p || !p->tag || !rom_path(a, r, dir, sizeof dir, NULL, 0) || g->want_files ||
-		    game_state(r, cat, &pct) != GS_GET) {
+		if (!r || !p || !p->tag || !rom_path(a, r, dir, sizeof dir, NULL, 0) || g->want_files) {
+			uisound_play(DS_SOUND_DENY);
+			return true;
+		}
+		st_now = game_state(r, cat, &pct);
+		if (st_now == GS_HERE && !r->multi &&
+		    rom_path(a, r, dir, sizeof dir, path, sizeof path) && stat(path, &st) != 0) {
+			romm_card_invalidate();
+			card_scan(a);
+			st_now = game_state(r, cat, &pct);
+		}
+		if (st_now != GS_GET) {
 			uisound_play(DS_SOUND_DENY);
 			return true;
 		}
@@ -1886,7 +2010,7 @@ static void games_free(games_ctx *g)
 
 /* A system's games (only, from the library), or what `query` finds in
  * every system's */
-static void games_page(app *a, long only, const char *query)
+static void games_page(app *a, long only, const char *query, long pick_id)
 {
 	games_ctx *g = calloc(1, sizeof *g);
 
@@ -1895,7 +2019,9 @@ static void games_page(app *a, long only, const char *query)
 	g->only = only;
 	g->system_page = only != 0;
 	snprintf(g->query, sizeof g->query, "%s", query ? query : "");
+	romm_card_invalidate();
 	games_find(g);
+	if (pick_id) games_select_id(g, pick_id);
 	rp_run(a, gp_draw, games_keys, g);
 	games_free(g);
 }
@@ -1904,8 +2030,9 @@ static void games_page(app *a, long only, const char *query)
 static void search(app *a)
 {
 	char q[128] = "";
+	long pick = 0;
 
-	if (search_keyboard(a, 0, q, sizeof q)) games_page(a, 0, q);
+	if (search_keyboard(a, 0, q, sizeof q, &pick)) games_page(a, 0, q, pick);
 }
 
 /* ---- the library: its systems, from the catalog --------------------------------- */
@@ -2097,7 +2224,7 @@ static bool lib_keys(app *a, void *ctx)
 	if (a->in.pressed[IN_ACCEPT] && l->n) {
 		if (!l->here[l->sel]) { uisound_play(DS_SOUND_DENY); return true; }
 		uisound_play(DS_SOUND_ACCEPT);
-		games_page(a, l->order[l->sel]->id, "");
+		games_page(a, l->order[l->sel]->id, "", 0);
 	}
 	return true;
 }
@@ -2112,6 +2239,7 @@ static void library_page(app *a)
 	for (;;) {
 		memset(l, 0, sizeof *l);
 		l->a = a;
+		romm_card_invalidate();
 		if (!rommcat_when()) rommcat_load();
 		rommcat_refresh();
 		l->st = rommcat_poll();

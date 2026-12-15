@@ -83,6 +83,14 @@ typedef struct {
 	void (*draw)(void *ctx, SDL_Renderer *r, const SDL_Rect *panel);
 	int x;
 	void *ctx;
+	/* Optional interactive panel beside the keyboard (e.g. RomM search on 16:9).
+	 * When can_focus(ctx) is true, pressing Right past the keyboard's right edge
+	 * moves focus to the side panel; side_key(ctx, in, &accept) handles input
+	 * there and returns false to return focus to the keyboard, or sets *accept
+	 * to close the prompt with KB_ACCEPT. */
+	bool (*can_focus)(void *ctx);
+	bool (*side_key)(void *ctx, in_state *in, bool *accept);
+	void (*focus_set)(void *ctx, bool focused);
 } kb_live;
 void kb_live_next(const kb_live *l);
 

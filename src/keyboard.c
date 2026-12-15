@@ -92,6 +92,7 @@ typedef struct {
 	char count[48];     /* what live.typed said, at the field's end */
 	char counted[512];  /* ...for this text */
 	bool counted_once;
+	bool side_focus;
 } kb_state;
 
 /* The panel's left while a prompt with kb_live_next's x is up; < 0 centred */
@@ -628,7 +629,7 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 
 			for (c = 0; c < cols; c++) {
 				float scale = kb_pop_scale(&k->pop[i][c], now);
-				bool sel = k->row == i && k->col == c;
+				bool sel = !k->side_focus && k->row == i && k->col == c;
 
 				if (kept && !sel && scale >= 1.0f) continue;
 				if (kept && scale < 1.0f) {
@@ -919,84 +920,108 @@ kb_result kb_prompt(SDL_Renderer *r, in_state *in, const char *title,
 		levels_keys(in, BOOST_HIDE);
 		if (closing) goto draw;
 
-		/* Wrapping in both axes, and through the action row: the grid is a
-		 * torus, which is what keeps the worst case from being a trip
-		 * across ten columns. src/kbnav.c says where each press lands. */
-		if (in_repeat(in, IN_LEFT)) {
-			kb_step_sound(in, IN_LEFT, &k, KB_LEFT);
-			kb_move(&k.row, &k.col, KB_LEFT);
-		}
-		if (in_repeat(in, IN_RIGHT)) {
-			kb_step_sound(in, IN_RIGHT, &k, KB_RIGHT);
-			kb_move(&k.row, &k.col, KB_RIGHT);
-		}
-		if (in_repeat(in, IN_UP)) {
-			kb_step_sound(in, IN_UP, &k, KB_UP);
-			kb_move(&k.row, &k.col, KB_UP);
-		}
-		if (in_repeat(in, IN_DOWN)) {
-			kb_step_sound(in, IN_DOWN, &k, KB_DOWN);
-			kb_move(&k.row, &k.col, KB_DOWN);
-		}
+		if (k.side_focus) {
+			if (!k.live.side_key || !k.live.can_focus || !k.live.can_focus(k.live.ctx)) {
+				k.side_focus = false;
+				if (k.live.focus_set) k.live.focus_set(k.live.ctx, false);
+			} else {
+				bool accept = false;
 
-		/* Cursor, on the shoulders. Repeating, because walking a long key one
-		 * press at a time is the thing this exists to avoid. */
-		if (in_repeat(in, IN_L1)) {
-			kb_heard(in, IN_L1, k.cur > 0);
-			if (k.cur > 0) k.cur--;
-		}
-		if (in_repeat(in, IN_R1)) {
-			kb_heard(in, IN_R1, k.cur < k.len);
-			if (k.cur < k.len) k.cur++;
-		}
+				if (!k.live.side_key(k.live.ctx, in, &accept)) {
+					k.side_focus = false;
+					if (k.live.focus_set) k.live.focus_set(k.live.ctx, false);
+				}
+				if (accept) done = true;
+			}
+		} else {
+			/* Wrapping in both axes, and through the action row: the grid is a
+			 * torus, which is what keeps the worst case from being a trip
+			 * across ten columns. src/kbnav.c says where each press lands. */
+			if (in_repeat(in, IN_LEFT)) {
+				kb_step_sound(in, IN_LEFT, &k, KB_LEFT);
+				kb_move(&k.row, &k.col, KB_LEFT);
+			}
+			if (in_repeat(in, IN_RIGHT)) {
+				bool at_right = (k.row < KB_ROWS && k.col == KB_COLS - 1) ||
+				                (k.row == KB_ROW_ACTIONS && k.col == KB_ACT_DONE);
 
-		/* A types the key it is on, and on an action key does what that
-		 * key's button does. B repeats, so A on delete repeats as well:
-		 * holding either clears a field. But only a hold that began with a
-		 * press on delete: A held since another key has an old down_since,
-		 * and in_repeat alone would start deleting the moment the d-pad
-		 * reached delete, at the repeat rate, with nothing pressed there. */
-		a_armed = kb_hold_armed(a_armed,
-		                        k.row == KB_ROW_ACTIONS && k.col == KB_ACT_DELETE,
-		                        in->pressed[IN_ACCEPT], in->down[IN_ACCEPT]);
-		if (k.row == KB_ROW_ACTIONS) {
-			bool a = k.col == KB_ACT_DELETE
-			         ? a_armed && in_repeat(in, IN_ACCEPT)
-			         : in->pressed[IN_ACCEPT];
-			if (a) {
+				if (at_right && k.live.side_key && k.live.can_focus && k.live.can_focus(k.live.ctx)) {
+					k.side_focus = true;
+					if (k.live.focus_set) k.live.focus_set(k.live.ctx, true);
+					uisound_play(DS_SOUND_MOVE);
+				} else {
+					kb_step_sound(in, IN_RIGHT, &k, KB_RIGHT);
+					kb_move(&k.row, &k.col, KB_RIGHT);
+				}
+			}
+			if (in_repeat(in, IN_UP)) {
+				kb_step_sound(in, IN_UP, &k, KB_UP);
+				kb_move(&k.row, &k.col, KB_UP);
+			}
+			if (in_repeat(in, IN_DOWN)) {
+				kb_step_sound(in, IN_DOWN, &k, KB_DOWN);
+				kb_move(&k.row, &k.col, KB_DOWN);
+			}
+
+			/* Cursor, on the shoulders. Repeating, because walking a long key one
+			 * press at a time is the thing this exists to avoid. */
+			if (in_repeat(in, IN_L1)) {
+				kb_heard(in, IN_L1, k.cur > 0);
+				if (k.cur > 0) k.cur--;
+			}
+			if (in_repeat(in, IN_R1)) {
+				kb_heard(in, IN_R1, k.cur < k.len);
+				if (k.cur < k.len) k.cur++;
+			}
+
+			/* A types the key it is on, and on an action key does what that
+			 * key's button does. B repeats, so A on delete repeats as well:
+			 * holding either clears a field. But only a hold that began with a
+			 * press on delete: A held since another key has an old down_since,
+			 * and in_repeat alone would start deleting the moment the d-pad
+			 * reached delete, at the repeat rate, with nothing pressed there. */
+			a_armed = kb_hold_armed(a_armed,
+			                        k.row == KB_ROW_ACTIONS && k.col == KB_ACT_DELETE,
+			                        in->pressed[IN_ACCEPT], in->down[IN_ACCEPT]);
+			if (k.row == KB_ROW_ACTIONS) {
+				bool a = k.col == KB_ACT_DELETE
+				         ? a_armed && in_repeat(in, IN_ACCEPT)
+				         : in->pressed[IN_ACCEPT];
+				if (a) {
+					kb_press_sound(in, &k, cap);
+					done |= act(&k, (kb_action)k.col, cap, now);
+					if (k.col == KB_ACT_SHIFT || k.col == KB_ACT_SYMBOLS) first = false;
+				}
+			} else if (in->pressed[IN_ACCEPT]) {
 				kb_press_sound(in, &k, cap);
-				done |= act(&k, (kb_action)k.col, cap, now);
-				if (k.col == KB_ACT_SHIFT || k.col == KB_ACT_SYMBOLS) first = false;
-			}
-		} else if (in->pressed[IN_ACCEPT]) {
-			kb_press_sound(in, &k, cap);
-			if (kb_room(&k, cap)) kb_pop_press(&k.pop[k.row][k.col], now);
-			{
-				char c = LAYER[k.layer][k.row * KB_COLS + k.col];
+				if (kb_room(&k, cap)) kb_pop_press(&k.pop[k.row][k.col], now);
+				{
+					char c = LAYER[k.layer][k.row * KB_COLS + k.col];
 
-				ins(&k, c, cap);
-				k.layer = kb_layer_typed(k.layer, &first, c);
+					ins(&k, c, cap);
+					k.layer = kb_layer_typed(k.layer, &first, c);
+				}
 			}
-		}
-		/* Repeating, so holding it clears a field instead of asking for
-		 * thirty presses. */
-		if (in_repeat(in, IN_BACK)) {
-			kb_delete_sound(in, IN_BACK, &k);
-			act(&k, KB_ACT_DELETE, cap, now);
-		}
-		if (in->pressed[IN_X]) {
-			uisound_play(DS_SOUND_ACCEPT);
-			act(&k, KB_ACT_SHIFT, cap, now);
-			first = false;      /* a Shift by hand stays, as always */
-		}
-		if (in->pressed[IN_Y]) {
-			uisound_play(DS_SOUND_ACCEPT);
-			act(&k, KB_ACT_SYMBOLS, cap, now);
-			first = false;
-		}
-		if (in->pressed[IN_START]) {
-			uisound_play(DS_SOUND_ACCEPT);
-			done |= act(&k, KB_ACT_DONE, cap, now);
+			/* Repeating, so holding it clears a field instead of asking for
+			 * thirty presses. */
+			if (in_repeat(in, IN_BACK)) {
+				kb_delete_sound(in, IN_BACK, &k);
+				act(&k, KB_ACT_DELETE, cap, now);
+			}
+			if (in->pressed[IN_X]) {
+				uisound_play(DS_SOUND_ACCEPT);
+				act(&k, KB_ACT_SHIFT, cap, now);
+				first = false;      /* a Shift by hand stays, as always */
+			}
+			if (in->pressed[IN_Y]) {
+				uisound_play(DS_SOUND_ACCEPT);
+				act(&k, KB_ACT_SYMBOLS, cap, now);
+				first = false;
+			}
+			if (in->pressed[IN_START]) {
+				uisound_play(DS_SOUND_ACCEPT);
+				done |= act(&k, KB_ACT_DONE, cap, now);
+			}
 		}
 
 		if (done) {
