@@ -375,6 +375,7 @@ void PORT_FN(present)(const void *src, int w, int h, size_t pitch,
 	f->nplanes = g_nplanes;
 	if (g_nplanes) memcpy(f->planes, g_planes, sizeof g_planes[0] * (size_t)g_nplanes);
 	f->plain = false;
+	f->submit_us = diatom_port_now_us();
 
 	pthread_mutex_lock(&g_mx);
 	g_presented = true;

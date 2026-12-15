@@ -49,6 +49,7 @@ typedef struct {
 	/* A loading picture (diatom_port_loading): the whole surface, nothing
 	 * under it or over it */
 	bool          plain;
+	uint64_t      submit_us;    /* diatom_port_now_us() when handed to present() */
 } mailbox_frame;
 
 static mailbox_frame    g_frames[MAILBOX_FRAMES];

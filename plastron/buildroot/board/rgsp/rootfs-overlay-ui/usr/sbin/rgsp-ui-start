@@ -11,7 +11,7 @@
 # Avoid SDL2 evdev skipping /dev/input when kernel RTC starts at epoch 0
 touch -c -d @1 /dev/input 2>/dev/null || true
 
-# Boot at full CPU clocks for fast launch; settled to schedutil after first UI frame
+# Boot at full CPU clocks for fast launch; settled to ondemand after first UI frame
 for g in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
 	[ -w "$g" ] && printf 'performance\n' > "$g" 2>/dev/null || true
 done
@@ -140,14 +140,20 @@ apply_hdmi
 # for nobody.
 ifconfig lo 127.0.0.1 up 2>/dev/null || true
 
-# Set CPU governor back to schedutil once zyperos.elf draws its first frame
+# Set CPU governor to ondemand once zyperos.elf draws its first frame
+# (matching upstream Pixel 2 / Brick; Linux 4.9 schedutil holds Cortex-A53
+# around ~950 MHz on 60 Hz emulators even with scaling_max_freq at 1512 MHz).
 rm -f /tmp/zyperos_ready
 mkfifo /tmp/zyperos_ready
 (
 	read -r _ < /tmp/zyperos_ready 2>/dev/null || true
 	rm -f /tmp/zyperos_ready
 	for g in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
-		[ -w "$g" ] && printf 'schedutil\n' > "$g" 2>/dev/null || true
+		[ -w "$g" ] && printf 'ondemand\n' > "$g" 2>/dev/null || true
+	done
+	for o in /sys/devices/system/cpu/cpufreq/ondemand /sys/devices/system/cpu/cpufreq/policy*/ondemand; do
+		[ -w "$o/sampling_rate" ] && printf '50000\n' > "$o/sampling_rate" 2>/dev/null || true
+		[ -w "$o/up_threshold" ] && printf '80\n' > "$o/up_threshold" 2>/dev/null || true
 	done
 ) &
 

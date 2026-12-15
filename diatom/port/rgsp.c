@@ -104,6 +104,28 @@ static int              g_page_inflight = -1;
 static int              g_page_pending  = -1;
 static bool             g_flip_stop;
 static bool             g_flip_running;
+static uint64_t         g_page_submit_us[FB_PAGES];
+static volatile unsigned g_refreshes_missed;
+static uint64_t         g_pan_prev;
+static unsigned long    g_pans, g_pan_gap[5], g_pan_dropped;
+static uint64_t         g_draw_us_sum, g_draw_us_max;
+static unsigned long    g_draw_n;
+static uint64_t         g_pan_us_sum, g_pan_us_max;
+static unsigned         g_missed_session0;
+
+/* Under g_flip_mx: track when a newer frame overwrites g_page_pending in the
+ * 3-page latest-wins mailbox. A core running faster than the 59.569 Hz panel
+ * (e.g. NES at 60.0998 Hz, unlocked) legitimately produces ~0.53 extra frames/s
+ * that overwrite g_page_pending without missing any refresh; counting those as
+ * missed refreshes falsely climbed light -> medium -> full -> HOLD on Mighty
+ * Final Fight (43 drops in 79s with draw 2.48/5.51 ms and pan 16.58/17.80 ms). */
+static void note_pending_drop(int pg)
+{
+	if (pg >= 0 && pg < FB_PAGES && g_page_submit_us[pg]) {
+		g_page_submit_us[pg] = 0;
+		g_pan_dropped++;
+	}
+}
 
 static SDL_AudioDeviceID g_audio;
 static int               g_pad_fd = -1;
@@ -901,6 +923,7 @@ static int page_take(void)
 		if (page != g_page_front && page != g_page_inflight && page != g_page_pending)
 			break;
 	if (page == g_pages) {
+		note_pending_drop(g_page_pending);
 		page = g_page_pending;
 		g_page_pending = -1;
 	}
@@ -983,21 +1006,49 @@ bool diatom_port_vblank(uint64_t *at_us, double *period_us)
 
 /* The pans of a session (flip_worker) and the refreshes between one and
  * the next, 0 (the same refresh: one of them never shown) to 4 or more, for
- * the GPU session's end line (diatom_port_present_stop): a steady 60 is all
- * ones, a 30 all twos, and a mix of ones and twos is uneven pictures */
-static unsigned long g_pans, g_pan_gap[5];
+ * the session's end line (diatom_port_present_stop): a steady 60 is all
+ * ones, a 30 all twos, and a mix of ones and twos is uneven pictures.
+ * Missed refreshes for flipwatch (diatom_port_refreshes_missed) come from
+ * pan_us > 1.25 refreshes and draw_us > 1 refresh (not pending overwrites). */
+
+/* Under g_flip_mx: time from frame submit to draw completion (CPU blit or
+ * GPU upload+shader+fence). A draw that alone exceeds a full refresh
+ * missed its refresh boundary. */
+static void note_draw_done(int pg)
+{
+	uint64_t sub, now, d;
+	double per;
+
+	if (pg < 0 || pg >= FB_PAGES) return;
+	sub = g_page_submit_us[pg];
+	if (!sub) return;
+	now = diatom_port_now_us();
+	d = now > sub ? now - sub : 0;
+	g_draw_us_sum += d;
+	if (d > g_draw_us_max) g_draw_us_max = d;
+	g_draw_n++;
+	per = g_vbl_period > 0 ? g_vbl_period : g_vbl_nominal;
+	if (per > 0 && (double)d > per)
+		__atomic_add_fetch(&g_refreshes_missed, 1, __ATOMIC_RELAXED);
+}
 
 /* Under g_flip_mx */
-static void pan_count(uint64_t at)
+static void pan_count(uint64_t at, uint64_t asked, uint64_t submit_us)
 {
-	static uint64_t prev;
 	double per = g_vbl_period > 0 ? g_vbl_period : g_vbl_nominal;
+	uint64_t pan_us = at > asked ? at - asked : 0;
 
-	if (g_pans && per > 0 && at > prev) {
-		long k = lround((double)(at - prev) / per);
+	g_pan_us_sum += pan_us;
+	if (pan_us > g_pan_us_max) g_pan_us_max = pan_us;
+	if (g_pans && g_pan_prev && per > 0 && at > g_pan_prev) {
+		long k = lround((double)(at - g_pan_prev) / per);
 		g_pan_gap[k < 0 ? 0 : k > 4 ? 4 : k]++;
 	}
-	prev = at;
+	/* A pan itself waiting more than 1.25 refreshes after ioctl entry
+	 * missed the refresh it was queued for (same test as pixel2.c). */
+	if (submit_us && per > 0 && (double)pan_us > per * 1.25)
+		__atomic_add_fetch(&g_refreshes_missed, 1, __ATOMIC_RELAXED);
+	g_pan_prev = at;
 	g_pans++;
 }
 
@@ -1008,19 +1059,22 @@ static void *flip_worker(void *arg)
 	pthread_mutex_lock(&g_flip_mx);
 	while (!g_flip_stop) {
 		int page;
-		uint64_t at = 0;
+		uint64_t at = 0, asked, submit_us;
 
 		if (g_page_pending < 0) {
 			pthread_cond_wait(&g_flip_cv, &g_flip_mx);
 			continue;
 		}
 		page = g_page_pending;
+		submit_us = g_page_submit_us[page];
+		g_page_submit_us[page] = 0;
 		g_page_pending  = -1;
 		g_page_inflight = page;
 		pthread_mutex_unlock(&g_flip_mx);
 
 		v.yoffset  = (uint32_t)page * v.yres;
 		v.activate = FB_ACTIVATE_VBL;
+		asked = diatom_port_now_us();
 		if (ioctl(g_fb_fd, FBIOPAN_DISPLAY, &v) != 0)
 			diatom_port_log(DIATOM_LOG_WARN, "pan failed in flip thread");
 		else {
@@ -1029,7 +1083,7 @@ static void *flip_worker(void *arg)
 		}
 
 		pthread_mutex_lock(&g_flip_mx);
-		if (at) pan_count(at);
+		if (at) pan_count(at, asked, submit_us);
 		g_page_front    = page;
 		g_page_inflight = -1;
 		pthread_cond_broadcast(&g_flip_idle);
@@ -1333,6 +1387,8 @@ static void gl_target(void)
 	/* A GPU session's frames come here, not through diatom_port_present */
 	host_page_take();
 	g_gl_page = page_take();
+	g_page_submit_us[g_gl_page] = (g_inflight >= 0 && !g_frames[g_inflight].plain)
+	                            ? g_frames[g_inflight].submit_us : 0;
 	glBindFramebuffer(GL_FRAMEBUFFER, g_page_fb[g_gl_page]);
 	glViewport(0, 0, g_panel_w, g_panel_h);
 }
@@ -1362,6 +1418,8 @@ static void show_frame(void)
 {
 	if (g_gl_page < 0) return;
 	pthread_mutex_lock(&g_flip_mx);
+	note_draw_done(g_gl_page);
+	if (g_page_pending >= 0) note_pending_drop(g_page_pending);
 	g_page_pending = g_gl_page;
 	pthread_cond_signal(&g_flip_cv);
 	pthread_mutex_unlock(&g_flip_mx);
@@ -1592,23 +1650,46 @@ static void heat_line(void)
  * and where each side waited (gles_state.h's gpu_frame_stats) */
 static void gpu_session_line(void)
 {
+	unsigned missed_now = __atomic_load_n(&g_refreshes_missed, __ATOMIC_RELAXED);
+	unsigned missed_ses = missed_now - g_missed_session0;
+
+	g_missed_session0 = missed_now;
 	pthread_mutex_lock(&g_mx);
 	if (g_gstat.core) {
 		pthread_mutex_lock(&g_flip_mx);
 		port_logf(DIATOM_LOG_INFO,
 		          "rgsp: GPU frames: core %lu, drawn %lu, replaced unseen %lu, pans %lu "
-		          "(refreshes between: 0:%lu 1:%lu 2:%lu 3:%lu 4+:%lu); the core waited "
-		          "%.1f s for its turn and %.1f s for the GPU, the drawing thread %.1f s "
-		          "for the core's frame",
+		          "(refreshes between: 0:%lu 1:%lu 2:%lu 3:%lu 4+:%lu), dropped %lu, missed %u; "
+		          "the core waited %.1f s for its turn and %.1f s for the GPU, the drawing "
+		          "thread %.1f s for the core's frame",
 		          g_gstat.core, g_gstat.drawn, g_gstat.replaced, g_pans,
 		          g_pan_gap[0], g_pan_gap[1], g_pan_gap[2], g_pan_gap[3], g_pan_gap[4],
+		          g_pan_dropped, missed_ses,
 		          g_gstat.turn_us / 1e6, g_gstat.throttle_us / 1e6, g_gstat.ready_us / 1e6);
+		pthread_mutex_unlock(&g_flip_mx);
+	} else {
+		pthread_mutex_lock(&g_flip_mx);
+		if (g_pans || g_pan_dropped || missed_ses)
+			port_logf(DIATOM_LOG_INFO,
+			          "rgsp: pans %lu (refreshes between: 0:%lu 1:%lu 2:%lu 3:%lu 4+:%lu), "
+			          "dropped %lu, missed %u; draw %.2f/%.2f ms, pan %.2f/%.2f ms (avg/max)",
+			          g_pans, g_pan_gap[0], g_pan_gap[1], g_pan_gap[2], g_pan_gap[3],
+			          g_pan_gap[4], g_pan_dropped, missed_ses,
+			          g_draw_n ? (double)g_draw_us_sum / g_draw_n / 1000.0 : 0.0,
+			          g_draw_us_max / 1000.0,
+			          g_pans ? (double)g_pan_us_sum / g_pans / 1000.0 : 0.0,
+			          g_pan_us_max / 1000.0);
 		pthread_mutex_unlock(&g_flip_mx);
 	}
 	memset(&g_gstat, 0, sizeof g_gstat);
 	pthread_mutex_unlock(&g_mx);
 	pthread_mutex_lock(&g_flip_mx);
 	g_pans = 0;
+	g_pan_dropped = 0;
+	g_pan_prev = 0;
+	g_draw_us_sum = g_draw_us_max = 0;
+	g_draw_n = 0;
+	g_pan_us_sum = g_pan_us_max = 0;
 	memset(g_pan_gap, 0, sizeof g_pan_gap);
 	pthread_mutex_unlock(&g_flip_mx);
 }
@@ -1991,7 +2072,10 @@ static void cpu_present(const void *src, int w, int h, size_t pitch,
 		return;
 	}
 
+	uint64_t submit_us = g_plain ? 0 : diatom_port_now_us();
+
 	page = page_take();
+	g_page_submit_us[page] = submit_us;
 	blit(page_base(page), src, w, h, pitch, fmt, dst);
 	if (g_plain) {
 		g_ov_painted[page] = (diatom_rect){ 0, 0, 0, 0 };
@@ -2014,7 +2098,9 @@ static void cpu_present(const void *src, int w, int h, size_t pitch,
 
 publish:
 	pthread_mutex_lock(&g_flip_mx);
+	note_draw_done(page);
 	g_presented = true;
+	if (g_page_pending >= 0) note_pending_drop(g_page_pending);
 	g_page_pending = page;
 	pthread_cond_signal(&g_flip_cv);
 	pthread_mutex_unlock(&g_flip_mx);
@@ -2864,7 +2950,10 @@ void diatom_port_mute_set(bool on)
 }
 
 bool     diatom_port_mute_get(void) { return g_muted; }
-unsigned diatom_port_refreshes_missed(void) { return 0; }
+unsigned diatom_port_refreshes_missed(void)
+{
+	return __atomic_load_n(&g_refreshes_missed, __ATOMIC_RELAXED);
+}
 
 /* The CPU held at its top while the host says; the Mali-G31 left to its
  * governor. Its floor held at the top step (648 of 420..648 MHz) was tried
@@ -2882,13 +2971,18 @@ void diatom_port_fast_clock(bool cpu, bool gpu)
 }
 
 /* Allwinner H700 CPU OPPs proven across all speedbins in reference/rgsp.dts:
- * 1008 MHz (LIGHT) and 1200 MHz (MEDIUM) exist in every speedbin mask, and
- * FULL copies cpuinfo_max_freq. GPU floor stays NULL (79d22dbf). */
+ * 1008 MHz (LIGHT) exists in every speedbin mask and is ample for NES/GB/GBC
+ * (NES 6.1 ms/frame @ 760 MHz avg). MEDIUM (GBA/SNES/PS1) and FULL both copy
+ * cpuinfo_max_freq (1512 MHz) so medium cores do not hit a 1200 MHz ceiling
+ * before stalling (Dragon Ball: Advanced Adventure at 1200 MHz cap averaged
+ * 9.45-11.7 ms and stalled into full, while 1512 MHz averaged 6.97 ms with
+ * 4998/4998 steady 1-refresh pans and 0 thermal throttling; ondemand scales
+ * down naturally during light scenes). GPU floor stays NULL (79d22dbf). */
 static const diatom_power_profile RGSP_POWER = {
 	.clock = {
 		{
 			.path = "/sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq",
-			.at   = { NULL, "1200000", "1008000" },
+			.at   = { NULL, NULL, "1008000" },
 			.top  = "/sys/devices/system/cpu/cpufreq/policy0/cpuinfo_max_freq",
 		},
 	},
