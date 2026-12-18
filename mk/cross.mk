@@ -197,7 +197,8 @@ PORTKEYS_SRC := tools/portkeys.c tools/pkkeys.c tools/pkset.c src/audioout.c src
                 tools/pkhot.c diatom/src/chord.c tools/pkkbd.c src/idle.c src/p8draw.c src/dmodefit.c \
                 src/p8fx.c src/p8fx_step.c tools/pkover.c src/hud.c src/hudmenu.c src/status.c tools/pkshot.c \
                 tools/pkvpad.c tools/pkfeel.c tools/pkshutter.c src/uisound.c src/pcm_out.c src/menukeys.c \
-                src/hotkeys.c src/thermal.c tools/pkdev.c tools/pkdev_$(ZYDEV_BACKEND).c tools/pkfb.c $(PROFILE_SRC)
+                src/hotkeys.c src/thermal.c tools/pkdev.c tools/pkdev_$(ZYDEV_BACKEND).c tools/pkfb.c \
+                tools/pkdisp.c $(PROFILE_SRC)
 # The handheld it is for: its profile (its table of codes, its thermal
 # zones, its battery's empty voltage) and how its hardware is driven,
 # tools/pkdev_<backend>.c with its levels header (tools/pkdev.h); the R36S's

@@ -63,6 +63,30 @@ define RETRONOS_RGSP_UI_BUILD_CMDS
 		-std=gnu11 -D_GNU_SOURCE \
 		$(@D)/tools/rgsp-fbmode.c \
 		-o $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/rgsp-fbmode
+	$(TARGET_MAKE_ENV) $(TARGET_CC) \
+		-DZYPEROS_PROFILE=device_profile_rgsp \
+		-DZYPEROS_DEVICE_ID='"rgsp"' \
+		-O2 -mcpu=cortex-a53 -Wall -Wextra -Wno-unused-parameter -std=gnu11 -D_GNU_SOURCE \
+		-I$(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR) -I$(@D)/src -I$(@D)/diatom/src -I$(@D)/diatom/include \
+		-I$(STAGING_DIR)/usr/include \
+		-include $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/rgsp_decl.h \
+		-L$(STAGING_DIR)/usr/lib -Wl,-rpath-link,$(STAGING_DIR)/usr/lib \
+		$(@D)/tools/portkeys.c $(@D)/tools/pkkeys.c $(@D)/tools/pkset.c \
+		$(@D)/src/audioout.c $(@D)/src/osdbar.c $(@D)/src/theme.c $(@D)/src/themefile.c \
+		$(@D)/src/look.c $(@D)/src/clock.c $(@D)/src/sidelights.c \
+		$(@D)/src/i18n.c $(@D)/src/i18n_tables.c $(@D)/src/heat.c $(@D)/src/powerhold.c \
+		$(@D)/tools/pkssh.c $(@D)/src/sshlink.c $(@D)/src/rmtree.c $(@D)/src/mdns.c \
+		$(@D)/src/panelgamma.c $(@D)/src/battempty.c $(@D)/tools/pkhot.c \
+		$(@D)/diatom/src/chord.c $(@D)/tools/pkkbd.c $(@D)/src/idle.c \
+		$(@D)/src/p8draw.c $(@D)/src/dmodefit.c $(@D)/src/p8fx.c $(@D)/src/p8fx_step.c \
+		$(@D)/tools/pkover.c $(@D)/src/hud.c $(@D)/src/hudmenu.c $(@D)/src/status.c \
+		$(@D)/tools/pkshot.c $(@D)/tools/pkvpad.c $(@D)/tools/pkfeel.c $(@D)/tools/pkshutter.c \
+		$(@D)/src/uisound.c $(@D)/src/pcm_out.c $(@D)/src/menukeys.c $(@D)/src/hotkeys.c \
+		$(@D)/src/thermal.c $(@D)/tools/pkdev.c $(@D)/tools/pkdev_rgsp.c \
+		$(@D)/tools/pkfb.c $(@D)/tools/pkdisp.c \
+		$(@D)/src/device/rgsp_profile.c $(@D)/src/device/rgsp_coreopts.c \
+		-o $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/portkeys \
+		-lsqlite3 -lz -lasound -lpthread -lm
 	$(TARGET_MAKE_ENV) $(MAKE) -C $(@D)/diatom PORT=rgsp CC="$(TARGET_CC) -mcpu=cortex-a53"
 endef
 
@@ -74,6 +98,7 @@ define RETRONOS_RGSP_UI_INSTALL_TARGET_CMDS
 	$(INSTALL) -m 0755 $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/mp4d "$$P/mp4d"; \
 	$(INSTALL) -m 0755 $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/p2d "$$P/p2d"; \
 	$(INSTALL) -m 0755 $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/zyperos-update "$$P/zyperos-update"; \
+	$(INSTALL) -m 0755 $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/portkeys "$$P/portkeys"; \
 	$(INSTALL) -m 0755 $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/rgsp-fbmode "$(TARGET_DIR)/usr/sbin/rgsp-fbmode"; \
 	printf '%s\n' "$(RETRONOS_RGSP_VER)" > "$$P/VERSION"; \
 	mkdir -p "$(TARGET_DIR)/etc/zyperos"; \

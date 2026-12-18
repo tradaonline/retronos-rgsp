@@ -100,3 +100,6 @@ int pkdev_battery_mv(void)
 	if (uv == -1) uv = pkdev_read_int(AXP_BATTERY "/voltage_now");
 	return uv > 0 ? uv / 1000 : 0;
 }
+
+int pkdev_jack_fd(void) { return -1; }
+bool pkdev_jack_poll(long now_ms, bool *in) { (void)now_ms; (void)in; return false; }

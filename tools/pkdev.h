@@ -61,4 +61,10 @@ void pkdev_ctl_write(int mixer, const char *name, long raw);
 /* A sysfs number, -1 for no file or nothing in it */
 int pkdev_read_int(const char *path);
 
+/* Optional out-of-band headphone jack monitor (e.g. extcon netlink when
+ * not reported via EV_SW SW_HEADPHONE_INSERT). Returns -1 / false to fall
+ * back to the evdev switch in portkeys.c. */
+int pkdev_jack_fd(void);
+bool pkdev_jack_poll(long now_ms, bool *in);
+
 #endif

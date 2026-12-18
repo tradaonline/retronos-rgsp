@@ -157,12 +157,14 @@ struct dma_buf_sync { __u64 flags; };
 #include "theme.h"
 #include "osdbar.h"
 #include "panelgamma.h"
+#include "panelgamma_sunxi.h"
 #include "p8draw.h"
 #include "p8fx.h"
 #include "hotkeys.h"
 #include "menukeys.h"
 #include "device/profile.h"
 #include "pkdev.h"
+#include "pkdisp.h"
 #include "pkfb.h"
 #include "thermal.h"
 #include "pkhot.h"
@@ -292,8 +294,10 @@ static long now_ms(void)
 
 static int jack_in(void)
 {
+	bool in = false;
 	unsigned long sw[NLONGS(SW_MAX + 1)] = { 0 };
 
+	if (pkdev_jack_poll(now_ms(), &in)) return in ? 1 : 0;
 	if (jack < 0 || ioctl(jack, EVIOCGSW(sizeof sw), sw) < 0) return 0;
 	return HAS(sw, SW_HEADPHONE_INSERT) ? 1 : 0;
 }
@@ -322,6 +326,16 @@ static void plug_changed(void)
 	apply_volume();
 }
 
+static int jack_poll_fd(void)
+{
+	return jack < 0 ? pkdev_jack_fd() : -1;
+}
+
+static void jack_poll_read(bool *plugged)
+{
+	if (jack_in() != jack_was) *plugged = true;
+}
+
 static void apply_brightness(void)
 {
 	pkdev_brightness(L.bright);
@@ -347,7 +361,10 @@ static struct {
 	bool cursor;                 /* the cursor window took it */
 	bool stream_rot;             /* landscape CRTC scanned onto turned panel (sysfs rotate=1) */
 	struct { int px, py, nw, nh; } ov_dirty[2];
-} G = { .fd = -1, .pidfd = -1 };
+	pkdisp disp;                 /* sunxi disp2 overlay layer, when no DRM master */
+} G = { .fd = -1, .pidfd = -1, .disp = PKDISP_INIT };
+
+static bool disp_active(void) { return G.fd >= 0 || G.disp.disp_fd >= 0; }
 
 static struct {
 	int kind, level, max;
@@ -419,46 +436,51 @@ static void release(bool port_gone)
 {
 	int i;
 
-	if (G.fd < 0) return;
-	for (i = 0; i < 2; i++) {
-		if (G.map[i]) munmap(G.map[i], G.size);
-		G.map[i] = NULL;
-	}
-	/* The cursor window off, whether the port is still running or not, and
-	 * before the file is closed: it is a master's ioctl, so it is done only
-	 * while this copy still is the master. Its frame is made inside the kernel
-	 * and is no file's, so nothing takes it down with the file, and one left on
-	 * the window stays until a master changes it. A port that ends while the
-	 * bar is up, still the master, has the window turned off here. One that
-	 * gives the master up while the bar shows (SDL's KMSDRM does when its last
-	 * window goes, and keeps the file) leaves a frame: held() lets the copy go
-	 * and this ioctl is refused. The launcher clears such a frame as it starts,
-	 * hiding SDL's pointer (SDL_ShowCursor(SDL_DISABLE), src/device/pixel2.c). */
-	if (G.cursor) {
-		struct drm_mode_cursor c = { .flags = DRM_MODE_CURSOR_BO, .crtc_id = G.crtc };
-		ioctl(G.fd, DRM_IOCTL_MODE_CURSOR, &c);
-	}
-	/* With the port still running, take the rest of ours down and give the
-	 * memory back. With it gone, its file goes with this last copy, and the
-	 * kernel frees the buffers and removes the framebuffers ADDFB made, the
-	 * overlay's, from their plane. */
-	if (!port_gone) {
-		if (G.plane && !G.cursor) {
-			struct drm_mode_set_plane p = { .plane_id = G.plane, .crtc_id = G.crtc };
-			ioctl(G.fd, DRM_IOCTL_MODE_SETPLANE, &p);
-		}
+	if (!disp_active()) return;
+	if (G.disp.disp_fd >= 0) {
+		pkdisp_close(&G.disp);
+	} else {
 		for (i = 0; i < 2; i++) {
-			if (G.fb[i]) ioctl(G.fd, DRM_IOCTL_MODE_RMFB, &G.fb[i]);
-			if (G.handle[i]) {
-				struct drm_mode_destroy_dumb d = { .handle = G.handle[i] };
-				ioctl(G.fd, DRM_IOCTL_MODE_DESTROY_DUMB, &d);
+			if (G.map[i]) munmap(G.map[i], G.size);
+			G.map[i] = NULL;
+		}
+		/* The cursor window off, whether the port is still running or not, and
+		 * before the file is closed: it is a master's ioctl, so it is done only
+		 * while this copy still is the master. Its frame is made inside the kernel
+		 * and is no file's, so nothing takes it down with the file, and one left on
+		 * the window stays until a master changes it. A port that ends while the
+		 * bar is up, still the master, has the window turned off here. One that
+		 * gives the master up while the bar shows (SDL's KMSDRM does when its last
+		 * window goes, and keeps the file) leaves a frame: held() lets the copy go
+		 * and this ioctl is refused. The launcher clears such a frame as it starts,
+		 * hiding SDL's pointer (SDL_ShowCursor(SDL_DISABLE), src/device/pixel2.c). */
+		if (G.cursor) {
+			struct drm_mode_cursor c = { .flags = DRM_MODE_CURSOR_BO, .crtc_id = G.crtc };
+			ioctl(G.fd, DRM_IOCTL_MODE_CURSOR, &c);
+		}
+		/* With the port still running, take the rest of ours down and give the
+		 * memory back. With it gone, its file goes with this last copy, and the
+		 * kernel frees the buffers and removes the framebuffers ADDFB made, the
+		 * overlay's, from their plane. */
+		if (!port_gone) {
+			if (G.plane && !G.cursor) {
+				struct drm_mode_set_plane p = { .plane_id = G.plane, .crtc_id = G.crtc };
+				ioctl(G.fd, DRM_IOCTL_MODE_SETPLANE, &p);
+			}
+			for (i = 0; i < 2; i++) {
+				if (G.fb[i]) ioctl(G.fd, DRM_IOCTL_MODE_RMFB, &G.fb[i]);
+				if (G.handle[i]) {
+					struct drm_mode_destroy_dumb d = { .handle = G.handle[i] };
+					ioctl(G.fd, DRM_IOCTL_MODE_DESTROY_DUMB, &d);
+				}
 			}
 		}
+		close(G.fd);
+		if (G.pidfd >= 0) close(G.pidfd);
 	}
-	close(G.fd);
-	if (G.pidfd >= 0) close(G.pidfd);
 	memset(&G, 0, sizeof G);
 	G.fd = G.pidfd = -1;
+	G.disp = (pkdisp)PKDISP_INIT;
 	memset(&S, 0, sizeof S);         /* nothing of ours on the window */
 	/* A bar cut short goes away as one that ran its time does: an empty
 	 * boost closes (bar_tick). It had no gain and no lift, so nothing is
@@ -478,6 +500,7 @@ static void release(bool port_gone)
  * it when its last window goes, and keeps the file. */
 static bool held(void)
 {
+	if (G.disp.disp_fd >= 0) return true;
 	if (G.fd < 0) return false;
 	if (syscall(SYS_kcmp, (pid_t)getpid(), (pid_t)G.pid, KCMP_FILE,
 	            (unsigned long)G.fd, (unsigned long)G.their_fd) != 0 || !is_master(G.fd)) {
@@ -715,7 +738,35 @@ static bool master_copy_settled(void)
 /* The port's display, for the bar: its master copy and two buffers on it */
 static bool borrow(void)
 {
-	if (!master_copy()) return false;
+	int pw = 0, ph = 0;
+
+	if (!master_copy()) {
+		if (pkdisp_probe_size(&pw, &ph)) {
+			const bool turned = ph > pw;
+			const int lw = turned ? ph : pw, lh = turned ? pw : ph;
+			size_t need;
+
+			panel_s = panel_unit_scale(pw, ph);
+			osdbar_size(panel_s, &bw, &bh);
+			need = (size_t)(((turned ? bh : bw) + 15) / 16 * 16) * 4u * (size_t)(turned ? bw : bh);
+			if (O.allowed || notice_bytes() > 0) {
+				size_t all = (size_t)((lw + 15) / 16 * 16) * 4u * (size_t)(lh + 16);
+				if (all > need) need = all;
+			}
+			if (pkdisp_open(&G.disp, need)) {
+				G.pw = G.disp.pw;
+				G.ph = G.disp.ph;
+				G.map[0] = G.disp.map[0];
+				G.map[1] = G.disp.map[1];
+				G.size = (uint32_t)G.disp.size;
+				G.cursor = true;
+				B.drawn_a = -1;
+				fprintf(stderr, "portkeys: showing the bar on disp2 (%dx%d)\n", G.pw, G.ph);
+				return true;
+			}
+		}
+		return false;
+	}
 	panel_s = panel_unit_scale(G.pw, G.ph);
 	osdbar_size(panel_s, &bw, &bh);
 	/* The CRTC the blanks are counted on, kept past the copy (vbl_arm) */
@@ -1480,6 +1531,11 @@ static bool scene_put(const osdbar_look *look, float a, float rise, bool disc)
 		return false;
 	}
 	pkover_render(&sc, u, w, turned, G.map[next], scratch);
+	if (G.disp.disp_fd >= 0) {
+		if (!pkdisp_show(&G.disp, next, w.x, w.y, w.w, w.h, w.bw, w.bh)) return false;
+		G.cur = next;
+		return true;
+	}
 	memset(&c, 0, sizeof c);
 	c.flags = DRM_MODE_CURSOR_BO | DRM_MODE_CURSOR_MOVE;
 	c.crtc_id = G.crtc;
@@ -1562,17 +1618,17 @@ static int bar_tick_now(void)
 	memset(&look, 0, sizeof look);
 	heat_check(now);
 	if (N.live && now >= N.until) N.live = false;
-	if (G.fd >= 0) {
+	if (disp_active()) {
 		lw = G.ph > G.pw ? G.ph : G.pw;
 		lh = G.ph > G.pw ? G.pw : G.ph;
 	}
 	ow = over_tick(now, lw, lh);
 	disc = O.allowed && pkover_disc_on(O.lowbat, (uint64_t)now);
 	if (!B.live && !N.live && !over_wanted()) {
-		if (G.fd >= 0) release(false);
+		if (disp_active()) release(false);
 		return -1;
 	}
-	if (G.fd < 0) {
+	if (!disp_active()) {
 		/* The bar borrows at its press (bar_show); the notice, the disc
 		 * and the line here */
 		if (!N.live && now < O.retry) return (int)(O.retry - now);
@@ -1600,7 +1656,7 @@ static int bar_tick_now(void)
 		N.live = false;
 		if (B.live && (a != B.drawn_a || rise != B.drawn_rise || memcmp(&look, &B.drawn, sizeof look) ||
 		               B.theme != B.drawn_theme)) {
-			if (!put(&look, a, rise) && alive) return G.fd < 0 ? -1 : 16;
+			if (!put(&look, a, rise) && alive) return !disp_active() ? -1 : 16;
 			B.drawn_a = a;
 			B.drawn_rise = rise;
 			B.drawn = look;
@@ -1619,14 +1675,17 @@ static int bar_tick_now(void)
 				/* Nothing to show this frame (the line has nothing to
 				 * say yet, the disc blinks off): the window empty */
 				if (S.on) {
-					struct drm_mode_cursor c = { .flags = DRM_MODE_CURSOR_BO, .crtc_id = G.crtc };
-
-					ioctl(G.fd, DRM_IOCTL_MODE_CURSOR, &c);
+					if (G.disp.disp_fd >= 0) {
+						pkdisp_hide(&G.disp);
+					} else {
+						struct drm_mode_cursor c = { .flags = DRM_MODE_CURSOR_BO, .crtc_id = G.crtc };
+						ioctl(G.fd, DRM_IOCTL_MODE_CURSOR, &c);
+					}
 				}
 				S.on = false;
 			} else if (scene_put(B.live ? &look : NULL, a, rise, disc)) {
 				S.on = true;
-			} else if (G.fd < 0) {
+			} else if (!disp_active()) {
 				return -1;
 			} else if (alive) {
 				return 16;
@@ -1682,6 +1741,18 @@ static panelgamma_night night;
 static int night_on;
 static time_t night_looked;
 
+static int apply_sunxi_gamma(const panelgamma_color *c)
+{
+	int fd, r;
+
+	if (access("/tmp/rgsp_hdmi", F_OK) == 0) return 0;
+	fd = G.disp.disp_fd >= 0 ? G.disp.disp_fd : open("/dev/disp", O_RDWR | O_CLOEXEC);
+	if (fd < 0) return -1;
+	r = panelgamma_sunxi_apply(fd, c);
+	if (G.disp.disp_fd < 0) close(fd);
+	return r;
+}
+
 static void port_gamma(void)
 {
 	int raw = pkdev_ladder[L.bright], n;
@@ -1697,13 +1768,17 @@ static void port_gamma(void)
 	panelgamma_screen_read(PANELGAMMA_COLOR_FILE, &c, &night);
 	c.night = night_on = panelgamma_night_at(&night, (long long)time(NULL));
 	c.lift = pk_boost_lift(&BO);
-	n = panelgamma_apply_color(G.fd, raw, &c);
-	if (n > 0)
-		fprintf(stderr, "portkeys: the display's gamma table set for brightness %d, lift %d\n", raw,
-		        c.lift);
-	else if (n < 0)
-		fprintf(stderr, "portkeys: could not set the display's gamma table for brightness %d\n",
-		        raw);
+	if (G.fd >= 0) {
+		n = panelgamma_apply_color(G.fd, raw, &c);
+		if (n > 0)
+			fprintf(stderr, "portkeys: the display's gamma table set for brightness %d, lift %d\n", raw,
+			        c.lift);
+		else if (n < 0)
+			fprintf(stderr, "portkeys: could not set the display's gamma table for brightness %d\n",
+			        raw);
+	} else if (G.disp.disp_fd >= 0) {
+		apply_sunxi_gamma(&c);
+	}
 }
 
 /* Night Mode's hour over the port, once a second: the table for the rung,
@@ -1722,18 +1797,26 @@ static void night_tick(void)
 	w = panelgamma_night_at(&night, (long long)now);
 	if (w == night_on) return;
 	night_on = w;
+	panelgamma_color_read(PANELGAMMA_COLOR_FILE, &c);
+	c.night = w;
+	c.lift = pk_boost_lift(&BO);
+	if (access(CARD, F_OK) != 0) {
+		apply_sunxi_gamma(&c);
+		return;
+	}
 	borrowed = held();
 	if (!borrowed && !master_copy()) {
 		fprintf(stderr, "portkeys: Night Mode %s, but no display to load the table on\n",
 		        w ? "on" : "off");
 		return;
 	}
-	panelgamma_color_read(PANELGAMMA_COLOR_FILE, &c);
-	c.night = w;
-	c.lift = pk_boost_lift(&BO);
-	n = panelgamma_apply_color(G.fd, pkdev_ladder[L.bright], &c);
-	fprintf(stderr, "portkeys: Night Mode %s%s\n", w ? "on" : "off",
-	        n < 0 ? ": could not set the display's gamma table" : "");
+	if (G.fd >= 0) {
+		n = panelgamma_apply_color(G.fd, pkdev_ladder[L.bright], &c);
+		fprintf(stderr, "portkeys: Night Mode %s%s\n", w ? "on" : "off",
+		        n < 0 ? ": could not set the display's gamma table" : "");
+	} else {
+		apply_sunxi_gamma(&c);
+	}
 	if (!borrowed) release(false);
 }
 
@@ -1757,17 +1840,25 @@ static void lift_start(void)
 	int n;
 
 	if (!pk_boost_lift(&BO)) return;
+	panelgamma_color_read(PANELGAMMA_COLOR_FILE, &c);
+	c.night = night_on;
+	c.lift = pk_boost_lift(&BO);
+	if (access(CARD, F_OK) != 0) {
+		apply_sunxi_gamma(&c);
+		return;
+	}
 	if (!master_copy()) {
 		fprintf(stderr, "portkeys: no display yet for the brightness boost's lift %d; the next step "
 		        "loads it\n", pk_boost_lift(&BO));
 		return;
 	}
-	panelgamma_color_read(PANELGAMMA_COLOR_FILE, &c);
-	c.night = night_on;
-	c.lift = pk_boost_lift(&BO);
-	n = panelgamma_apply_color(G.fd, pkdev_ladder[L.bright], &c);
-	fprintf(stderr, "portkeys: the brightness boost's lift %d%s\n", c.lift,
-	        n < 0 ? ": could not set the display's gamma table" : n ? ", loaded" : ", already on");
+	if (G.fd >= 0) {
+		n = panelgamma_apply_color(G.fd, pkdev_ladder[L.bright], &c);
+		fprintf(stderr, "portkeys: the brightness boost's lift %d%s\n", c.lift,
+		        n < 0 ? ": could not set the display's gamma table" : n ? ", loaded" : ", already on");
+	} else {
+		apply_sunxi_gamma(&c);
+	}
 	release(false);
 }
 
@@ -3395,7 +3486,7 @@ static int vpad_poll(long now, int64_t chord_ms, int pad, clockid_t clk)
  * or the volume keys, whether the kernel's queue for it overflowed
  * (SYN_DROPPED) and what it sent since is still to be skipped, and whether
  * what is down on it must be queried after discarding this pass. */
-static struct pollfd fds[10];
+static struct pollfd fds[12];
 static bool has_menu[8], has_vol[8], dropped[8], resync[8];
 static int n;
 static pkkeys K;
@@ -3948,7 +4039,7 @@ int main(int argc, char **argv)
 		static pk_key keys[PK_PASS_MAX];
 		pk_step s[2];
 		int wait = bar_tick(), rep = pkkeys_wait(&K, now_ms()), m, nk = 0;
-		int pi = -1, pw = -1, vi = -1;
+		int pi = -1, pw = -1, vi = -1, ji = -1;
 		bool plugged = false, unreliable = false;
 		int64_t cutoff;
 
@@ -3957,7 +4048,7 @@ int main(int argc, char **argv)
 			pkssh_stop();
 			return 0;
 		}
-		if (!n && G.fd < 0) {
+		if (!n && !disp_active()) {
 			fprintf(stderr, "portkeys: no keys left to read\n");
 			pkssh_stop();
 			return 0;
@@ -4040,10 +4131,19 @@ int main(int argc, char **argv)
 			fds[m].fd = over_poll_fd();
 			fds[m++].events = POLLIN;
 		}
+		{
+			int jfd = jack_poll_fd();
+			if (jfd >= 0) {
+				ji = m;
+				fds[m].fd = jfd;
+				fds[m++].events = POLLIN;
+			}
+		}
 		if (poll(fds, (nfds_t)m, wait) < 0) continue;
 		if (pi >= 0 && (fds[pi].revents & (POLLIN | POLLHUP | POLLERR))) release(true);
 		if (pw >= 0 && fds[pw].revents) power_read();
 		if (vi >= 0 && fds[vi].revents) over_vblank();
+		if (ji >= 0 && fds[ji].revents) jack_poll_read(&plugged);
 		power_due();
 		night_tick();
 

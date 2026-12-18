@@ -60,6 +60,9 @@ static int jack = -1;
  * profile): the Pixel 2's */
 static int menu_code = PK_BTN_MENU, batt_empty_mv = PX2_BATT_EMPTY_MV;
 static struct { int fd, pidfd; uint32_t crtc; } G = { -1, -1, 0 };
+static bool disp_active(void) { return G.fd >= 0; }
+static int jack_poll_fd(void) { return -1; }
+static void jack_poll_read(bool *plugged) { (void)plugged; }
 static int64_t wall_us, mono_ms, clocks[8], times[8];
 static int calls, limit, steps, repeats, reads[3], queries, closes, waits[8];
 static int ready, fail_read, fail_key_query, fail_clock_reset, fail_clock_read;

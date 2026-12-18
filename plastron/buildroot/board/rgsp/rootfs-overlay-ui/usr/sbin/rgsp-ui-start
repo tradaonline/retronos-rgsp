@@ -294,7 +294,40 @@ mkfifo /tmp/zyperos_ready
 			diatom_running && exit 1
 		fi
 		# p6 stays noexec; the port launcher stages its executable.
-		exec sh "$port" ${game:+"$game"}
+		keys=
+		port_pid=
+		if [ -x /usr/share/retronos/ZyperOS/portkeys ]; then
+			/usr/share/retronos/ZyperOS/portkeys \
+				"$USERDATA_PATH/zyperos.db" \
+				"/mnt/SDCARD/.userdata/shared/.zyperos/library.db" >> "$LOG" 2>&1 &
+			keys=$!
+		fi
+		port_power() {
+			: > /tmp/zyperos_poweroff
+			if [ -n "$port_pid" ]; then
+				kill -TERM -"$port_pid" 2>/dev/null || kill -TERM "$port_pid" 2>/dev/null || true
+				kill -CONT -"$port_pid" 2>/dev/null || true
+				( sleep 3; kill -KILL -"$port_pid" 2>/dev/null || kill -KILL "$port_pid" 2>/dev/null || true ) &
+			fi
+		}
+		trap port_power USR1
+		if command -v setsid >/dev/null 2>&1; then
+			setsid sh "$port" ${game:+"$game"} &
+		else
+			sh "$port" ${game:+"$game"} &
+		fi
+		port_pid=$!
+		while :; do
+			wait "$port_pid"
+			rc=$?
+			[ -d "/proc/$port_pid" ] || break
+		done
+		trap - USR1
+		if [ -n "$keys" ]; then
+			kill "$keys" 2>/dev/null || true
+			wait "$keys" 2>/dev/null || true
+		fi
+		return "$rc"
 	)
 	rm -f /tmp/zyperos_port
 	while true; do
