@@ -230,6 +230,15 @@ static int menu_code = PK_BTN_MENU, batt_empty_mv;
 #define CARD       "/dev/dri/card0"
 #define PANEL_S    0.625f            /* the panel's pixels per launcher unit */
 
+static float panel_s = PANEL_S;
+
+static float panel_unit_scale(int pw, int ph)
+{
+	const int lh = ph > pw ? pw : ph;
+
+	return lh > 0 && lh < 768 ? (float)lh / 768.0f : 1.0f;
+}
+
 static int mixer = -1, jack = -1;
 static pk_levels L = { -1, -1 };     /* positions; -1 not known yet */
 /* The boost past the top of each (pkkeys.h): its cells, kept beside the
@@ -336,6 +345,8 @@ static struct {
 	uint32_t plane;              /* the same */
 	int cur;
 	bool cursor;                 /* the cursor window took it */
+	bool stream_rot;             /* landscape CRTC scanned onto turned panel (sysfs rotate=1) */
+	struct { int px, py, nw, nh; } ov_dirty[2];
 } G = { .fd = -1, .pidfd = -1 };
 
 static struct {
@@ -476,6 +487,37 @@ static bool held(void)
 	return true;
 }
 
+static bool panel_stream_rotated(int pw, int ph)
+{
+	DIR *d;
+	struct dirent *e;
+	bool rot = false;
+
+	if (pw <= ph) return false;
+	if (!(d = opendir("/sys/class/drm"))) return false;
+	while ((e = readdir(d))) {
+		char path[320], buf[32];
+		FILE *f;
+		bool en = false;
+
+		if (strncmp(e->d_name, "card", 4) != 0 || !strchr(e->d_name, '-')) continue;
+		snprintf(path, sizeof path, "/sys/class/drm/%s/enabled", e->d_name);
+		if ((f = fopen(path, "r"))) {
+			en = fgets(buf, sizeof buf, f) && strncmp(buf, "enabled", 7) == 0;
+			fclose(f);
+		}
+		if (!en) continue;
+		snprintf(path, sizeof path, "/sys/class/drm/%s/rotate", e->d_name);
+		if ((f = fopen(path, "r"))) {
+			if (fgets(buf, sizeof buf, f) && buf[0] == '1') rot = true;
+			fclose(f);
+		}
+		if (rot) break;
+	}
+	closedir(d);
+	return rot;
+}
+
 /* The CRTC lighting the panel, its place in the card's list and its mode. */
 static bool find_crtc(int fd)
 {
@@ -497,6 +539,7 @@ static bool find_crtc(int fd)
 			G.crtc_index = (int)i;
 			G.pw = c.mode.hdisplay;
 			G.ph = c.mode.vdisplay;
+			G.stream_rot = panel_stream_rotated(G.pw, G.ph);
 			return true;
 		}
 	}
@@ -518,28 +561,37 @@ static size_t notice_bytes(void);
 
 static bool buffers(void)
 {
+	const bool turned = G.ph > G.pw;
+	const int bar_rows = turned ? bw : bh;
 	int i, rows;
 
-	G.cw = (bh + 15) / 16 * 16;
-	/* Rows enough for the heat notice as well, which goes up on the same
-	 * buffers in rows of its own width (scene_put), and over your PICO-8 for
-	 * the whole panel's picture, the disc and the line far apart with the
-	 * bar (and its slide) between: the cursor window reads its rows as the
-	 * frame's width says, whatever the buffer was made as */
-	{
-		size_t most = notice_bytes();
+	if (G.stream_rot) {
+		/* Kernel de_ovl_apply_lay only G2D-rotates exact pw x ph buffers (and shares
+		 * g_fb_rotate_pmem across all VCH planes); making the buffer one row taller
+		 * skips G2D so VCH1 scans our pre-rotated portrait stream straight to TCON. */
+		G.cw = (G.pw + 15) / 16 * 16;
+		rows = G.ph + 1;
+	} else {
+		G.cw = ((turned ? bh : bw) + 15) / 16 * 16;
+		/* Rows enough for the heat notice as well, which goes up on the same
+		 * buffers in rows of its own width (scene_put), and over your PICO-8 for
+		 * the whole panel's picture, the disc and the line far apart with the
+		 * bar (and its slide) between: the cursor window reads its rows as the
+		 * frame's width says, whatever the buffer was made as */
+		{
+			size_t most = notice_bytes();
 
-		if (O.allowed) {
-			const bool turned = G.ph > G.pw;
-			const int lw = turned ? G.ph : G.pw, lh = turned ? G.pw : G.ph;
-			size_t all = turned ? (size_t)((lh + 16 + 15) / 16 * 16) * 4 * lw
-			                    : (size_t)((lw + 15) / 16 * 16) * 4 * (lh + 16);
+			if (O.allowed) {
+				const int lw = turned ? G.ph : G.pw, lh = turned ? G.pw : G.ph;
+				size_t all = turned ? (size_t)((lh + 16 + 15) / 16 * 16) * 4 * lw
+				                    : (size_t)((lw + 15) / 16 * 16) * 4 * (lh + 16);
 
-			if (all > most) most = all;
+				if (all > most) most = all;
+			}
+			rows = (int)((most + (size_t)G.cw * 4 - 1) / ((size_t)G.cw * 4));
 		}
-		rows = (int)((most + (size_t)G.cw * 4 - 1) / ((size_t)G.cw * 4));
+		if (rows < bar_rows) rows = bar_rows;
 	}
-	if (rows < bw) rows = bw;
 	for (i = 0; i < 2; i++) {
 		struct drm_mode_create_dumb c = { .width = (uint32_t)G.cw, .height = (uint32_t)rows, .bpp = 32 };
 		struct drm_mode_map_dumb m;
@@ -664,6 +716,8 @@ static bool master_copy_settled(void)
 static bool borrow(void)
 {
 	if (!master_copy()) return false;
+	panel_s = panel_unit_scale(G.pw, G.ph);
+	osdbar_size(panel_s, &bw, &bh);
 	/* The CRTC the blanks are counted on, kept past the copy (vbl_arm) */
 	O.crtc = G.crtc;
 	O.crtc_index = G.crtc_index;
@@ -677,7 +731,9 @@ static bool borrow(void)
 	 * told that width, whatever rows the driver made the buffer with; only
 	 * the bar alone on an overlay plane goes by the buffer's (ADDFB2 takes
 	 * the pitch) */
-	G.cursor = !cursor_refused;
+	/* Kernel-rotated landscape streams (G.stream_rot) need the full pre-rotated
+	 * portrait overlay buffer, not an unrotated cursor window. */
+	G.cursor = !cursor_refused && !G.stream_rot;
 	if (!G.cursor) {
 		fprintf(stderr, "portkeys: no cursor window; the bar on an overlay plane\n");
 		if (!overlay_setup()) {
@@ -697,6 +753,9 @@ static bool borrow(void)
  * ordinary commit, and can cost the port a frame. */
 static bool overlay_setup(void)
 {
+	const bool turned = G.ph > G.pw;
+	const uint32_t fw = G.stream_rot ? (uint32_t)G.pw : (uint32_t)(turned ? bh : bw);
+	const uint32_t fh = G.stream_rot ? (uint32_t)(G.ph + 1) : (uint32_t)(turned ? bw : bh);
 	struct drm_mode_get_plane_res res = { 0 };
 	uint32_t ids[16] = { 0 };
 	unsigned i;
@@ -706,20 +765,28 @@ static bool overlay_setup(void)
 	res.plane_id_ptr = (uintptr_t)ids;
 	if (ioctl(G.fd, DRM_IOCTL_MODE_GETPLANERESOURCES, &res) < 0) return false;
 	for (i = 0; i < res.count_planes && i < 16 && !G.plane; i++) {
-		uint32_t fmts[32] = { 0 };
-		struct drm_mode_get_plane p = { .plane_id = ids[i], .count_format_types = 32,
-		                                .format_type_ptr = (uintptr_t)fmts };
-		unsigned f;
+		struct drm_mode_get_plane p = { .plane_id = ids[i] };
+		uint32_t stk[64], *fmts = stk;
+		unsigned f, nf;
 
-		/* possible_crtcs counts CRTCs by their place in the card's list */
+		/* Query format count first: Linux drm_mode_getplane leaves the
+		 * format array untouched if count_format_types < plane->format_count,
+		 * which otherwise skips planes with >32 formats (e.g. sunxi vch1). */
 		if (ioctl(G.fd, DRM_IOCTL_MODE_GETPLANE, &p) < 0 || p.fb_id ||
-		    !((p.possible_crtcs >> G.crtc_index) & 1)) continue;
-		for (f = 0; f < p.count_format_types && f < 32; f++)
-			if (fmts[f] == 0x34325241) G.plane = ids[i];   /* DRM_FORMAT_ARGB8888 */
+		    !((p.possible_crtcs >> G.crtc_index) & 1) || !p.count_format_types)
+			continue;
+		nf = p.count_format_types;
+		if (nf > 64 && !(fmts = calloc(nf, sizeof *fmts))) continue;
+		p.format_type_ptr = (uintptr_t)fmts;
+		if (ioctl(G.fd, DRM_IOCTL_MODE_GETPLANE, &p) == 0) {
+			for (f = 0; f < p.count_format_types && f < nf; f++)
+				if (fmts[f] == 0x34325241) { G.plane = ids[i]; break; }   /* DRM_FORMAT_ARGB8888 */
+		}
+		if (fmts != stk) free(fmts);
 	}
 	if (!G.plane) return false;
 	for (k = 0; k < 2; k++) {
-		struct drm_mode_fb_cmd2 fb = { .width = (uint32_t)bh, .height = (uint32_t)bw,
+		struct drm_mode_fb_cmd2 fb = { .width = fw, .height = fh,
 		                               .pixel_format = 0x34325241 };
 		fb.handles[0] = G.handle[k];
 		fb.pitches[0] = G.pitch;
@@ -729,34 +796,92 @@ static bool overlay_setup(void)
 	return true;
 }
 
-/* The bar in its landscape place (x, y), turned onto the portrait panel the
- * way the launcher turns its picture (plat_save_screen: -90 degrees, the
- * landscape top along the panel's left edge): a landscape pixel (x, y) is the
- * panel's (y, W - 1 - x), W the landscape width, the panel's height. False
- * when the frame did not go up, and then the copy may have been let go of. */
+/* The bar in its landscape place (x, y), either rotated -90 degrees onto a
+ * portrait panel or drawn upright onto a landscape panel. False when the frame
+ * did not go up, and then the copy may have been let go of. */
 static bool put(const osdbar_look *look, float alpha, float rise)
 {
 	static uint32_t flat[OSDBAR_W * OSDBAR_H];
-	int next = G.cur ^ 1, x, y, lx, ly, px, py;
+	const bool turned = G.ph > G.pw;
+	const int lw = turned ? G.ph : G.pw;
+	const int fw = turned ? bh : bw, fh = turned ? bw : bh;
+	int next = G.cur ^ 1, x, y, lx, ly, px, py, cw = fw, ch = fh;
 	uint32_t *dst = G.map[next];
 
 	/* In the theme bar_show resolved at the last press, the one the shelf
 	 * would be in at that minute, so over a port the bar is the shelf's.
 	 * The buffers are osdbar_size's, the boost's room included (buffers). */
-	osdbar_render_look(flat, bw, bh, bw, PANEL_S, B.theme, look, alpha, true);
-	for (y = 0; y < bh; y++)
-		for (x = 0; x < bw; x++)
-			dst[(size_t)(bw - 1 - x) * (G.pitch / 4) + y] = flat[(size_t)y * bw + x];
+	osdbar_render_look(flat, bw, bh, bw, panel_s, B.theme, look, alpha, true);
+	lx = (lw - bw) / 2;
+	ly = (int)((OSDBAR_Y - rise) * panel_s + 0.5f);
 
-	lx = (int)(OSDBAR_X * PANEL_S + 0.5f);
-	ly = (int)((OSDBAR_Y - rise) * PANEL_S + 0.5f);
-	px = ly;
-	py = G.ph - lx - bw;
+	if (G.stream_rot) {
+		const uint32_t stride = G.pitch / 4;
+		int min_px = ly < 0 ? 0 : ly;
+		int max_px = ly + bh > G.ph ? G.ph : ly + bh;
+		int min_py = G.pw - lx - bw < 0 ? 0 : G.pw - lx - bw;
+		int max_py = G.pw - lx > G.pw ? G.pw : G.pw - lx;
+		int x0, y0, x1, y1;
+
+		if (G.ov_dirty[next].nw > 0) {
+			int dy, dx;
+			for (dy = 0; dy < G.ov_dirty[next].nh; dy++) {
+				size_t row = (size_t)(G.ov_dirty[next].py + dy) * (size_t)G.ph +
+				             (size_t)G.ov_dirty[next].px;
+				if (stride == (uint32_t)G.pw) {
+					memset(&dst[row], 0, (size_t)G.ov_dirty[next].nw * 4);
+				} else {
+					for (dx = 0; dx < G.ov_dirty[next].nw; dx++) {
+						size_t idx = row + (size_t)dx;
+						dst[(idx / (size_t)G.pw) * stride + (idx % (size_t)G.pw)] = 0;
+					}
+				}
+			}
+			G.ov_dirty[next].nw = 0;
+		}
+		x0 = lx < 0 ? -lx : 0;
+		x1 = lx + bw > G.pw ? G.pw - lx : bw;
+		y0 = ly < 0 ? -ly : 0;
+		y1 = ly + bh > G.ph ? G.ph - ly : bh;
+		if (x0 < x1 && y0 < y1 && max_px > min_px && max_py > min_py) {
+			for (y = y0; y < y1; y++) {
+				for (x = x0; x < x1; x++) {
+					size_t idx = (size_t)(G.pw - 1 - (lx + x)) * (size_t)G.ph + (size_t)(ly + y);
+					size_t off = stride == (uint32_t)G.pw
+					           ? idx
+					           : (idx / (size_t)G.pw) * stride + (idx % (size_t)G.pw);
+					dst[off] = flat[(size_t)y * bw + x];
+				}
+			}
+			G.ov_dirty[next].px = min_px;
+			G.ov_dirty[next].py = min_py;
+			G.ov_dirty[next].nw = max_px - min_px;
+			G.ov_dirty[next].nh = max_py - min_py;
+			cw = G.pw;
+			ch = G.ph;
+		} else {
+			cw = 0;
+			ch = 0;
+		}
+		px = 0;
+		py = 0;
+	} else {
+		if (turned) {
+			for (y = 0; y < bh; y++)
+				for (x = 0; x < bw; x++)
+					dst[(size_t)(bw - 1 - x) * (G.pitch / 4) + y] = flat[(size_t)y * bw + x];
+		} else {
+			for (y = 0; y < bh; y++)
+				memcpy(&dst[(size_t)y * (G.pitch / 4)], &flat[(size_t)y * bw], (size_t)bw * 4);
+		}
+		px = turned ? ly : lx;
+		py = turned ? G.ph - lx - bw : ly;
+	}
 	if (G.cursor) {
 		/* The whole padded width: the window reads rows of width * 4 */
 		struct drm_mode_cursor c = {
 			.flags = DRM_MODE_CURSOR_BO | DRM_MODE_CURSOR_MOVE, .crtc_id = G.crtc,
-			.x = px, .y = py, .width = (uint32_t)G.cw, .height = (uint32_t)bw,
+			.x = px, .y = py, .width = (uint32_t)G.cw, .height = (uint32_t)ch,
 			.handle = G.handle[next] };
 		if (ioctl(G.fd, DRM_IOCTL_MODE_CURSOR, &c) < 0) {
 			/* Not master now (EACCES): no plane of any kind would take
@@ -772,6 +897,7 @@ static bool put(const osdbar_look *look, float alpha, float rise)
 			fprintf(stderr, "portkeys: no cursor window (%s), using an overlay plane\n",
 			        strerror(errno));
 			G.cursor = false;
+			cursor_refused = true;
 			if (!overlay_setup()) {
 				fprintf(stderr, "portkeys: no overlay plane either; no bar\n");
 				release(false);
@@ -780,10 +906,21 @@ static bool put(const osdbar_look *look, float alpha, float rise)
 		}
 	}
 	if (!G.cursor) {
-		struct drm_mode_set_plane p = {
-			.plane_id = G.plane, .crtc_id = G.crtc, .fb_id = G.fb[next],
-			.crtc_x = px, .crtc_y = py, .crtc_w = (uint32_t)bh, .crtc_h = (uint32_t)bw,
-			.src_w = (uint32_t)bh << 16, .src_h = (uint32_t)bw << 16 };
+		int sx = 0, sy = 0;
+		struct drm_mode_set_plane p;
+
+		/* Clip negative crtc_x/crtc_y (slide-in overhang) into src_x/src_y so
+		 * drivers without plane atomic_check clipping never write wrapped
+		 * negative coordinates into display hardware registers. */
+		if (px < 0) { sx = -px; cw += px; px = 0; }
+		if (py < 0) { sy = -py; ch += py; py = 0; }
+		p = (struct drm_mode_set_plane){
+			.plane_id = G.plane, .crtc_id = G.crtc,
+			.fb_id = cw > 0 && ch > 0 ? G.fb[next] : 0,
+			.crtc_x = px, .crtc_y = py,
+			.crtc_w = cw > 0 ? (uint32_t)cw : 0, .crtc_h = ch > 0 ? (uint32_t)ch : 0,
+			.src_x = (uint32_t)sx << 16, .src_y = (uint32_t)sy << 16,
+			.src_w = cw > 0 ? (uint32_t)cw << 16 : 0, .src_h = ch > 0 ? (uint32_t)ch << 16 : 0 };
 		if (ioctl(G.fd, DRM_IOCTL_MODE_SETPLANE, &p) < 0) {
 			if (errno == EACCES) release(false);
 			return false;
@@ -1189,7 +1326,7 @@ static void hud_update(int lw, int lh)
 	O.hw = O.hh = 0;
 	O.gen++;
 	if (!text[0]) return;
-	hud_size(text, PANEL_S, &O.st, &w, &h);
+	hud_size(text, panel_s, &O.st, &w, &h);
 	if (w <= 0 || h <= 0 || (size_t)w * h > sizeof hud_px / sizeof hud_px[0]) return;
 	{
 		ds_theme c;
@@ -1198,9 +1335,9 @@ static void hud_update(int lw, int lh)
 		/* With no database, the colors the launcher left, as Diatom
 		 * reads them (themefile_read_bar) */
 		if (!appearance_read && themefile_read_bar(THEME_FILE, &c) == theme) colors = &c;
-		hud_render(hud_px, w, h, w, PANEL_S, text, &O.st, colors, true);
+		hud_render(hud_px, w, h, w, panel_s, text, &O.st, colors, true);
 	}
-	hud_place(&O.st, PANEL_S, w, h, lw, lh, &O.hx, &O.hy);
+	hud_place(&O.st, panel_s, w, h, lw, lh, &O.hx, &O.hy);
 	O.hw = w;
 	O.hh = h;
 }
@@ -1329,9 +1466,9 @@ static bool scene_put(const osdbar_look *look, float a, float rise, bool disc)
 		/* In the theme bar_show resolved at the last press, the one the
 		 * shelf would be in at that minute, so over a port the bar is the
 		 * shelf's */
-		osdbar_render_look(flat, bw, bh, bw, PANEL_S, B.theme, look, a, true);
-		sc.layer[PK_LAYER_BAR] = (pk_layer){ flat, (int)(OSDBAR_X * PANEL_S + 0.5f),
-		                                     (int)((OSDBAR_Y - rise) * PANEL_S + 0.5f), bw, bh };
+		osdbar_render_look(flat, bw, bh, bw, panel_s, B.theme, look, a, true);
+		sc.layer[PK_LAYER_BAR] = (pk_layer){ flat, (lw - bw) / 2,
+		                                     (int)((OSDBAR_Y - rise) * panel_s + 0.5f), bw, bh };
 	}
 	sc.disc = disc;
 	u = pkover_union(&sc);
@@ -1365,6 +1502,7 @@ static bool scene_put(const osdbar_look *look, float a, float rise, bool disc)
 		        strerror(errno));
 		G.cursor = false;
 		cursor_refused = true;
+		memset(G.map[next], 0, G.size);
 		if (!overlay_setup()) {
 			fprintf(stderr, "portkeys: no overlay plane either; no bar\n");
 			release(false);
@@ -3815,6 +3953,7 @@ int main(int argc, char **argv)
 		int64_t cutoff;
 
 		if (g_term) {
+			release(false);
 			pkssh_stop();
 			return 0;
 		}

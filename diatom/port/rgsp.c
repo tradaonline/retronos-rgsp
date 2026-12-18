@@ -341,6 +341,12 @@ static const uint8_t *g_ov;
 static int            g_ov_w, g_ov_h;
 static uint64_t       g_ov_until;
 
+static const uint8_t *g_cov;
+static int            g_cov_w, g_cov_h;
+static uint64_t       g_cov_until;
+static uint8_t       *g_cov_scaled;
+static size_t         g_cov_scaled_cap;
+
 static uint64_t    g_osd_shown, g_osd_changed;
 static bool        g_osd_on;
 static int         g_osd_level;
@@ -603,28 +609,99 @@ static uint32_t *g_ov_under;
 static size_t    g_ov_under_cap;
 static bool      g_ov_live;
 
-static int ov_x0(void) { return ((int)g_vinfo.xres - g_ov_w) / 2; }
-static int ov_y0(void) { return (int)g_vinfo.yres - g_ov_h - (int)g_vinfo.yres / 24; }
+static int ov_x0(void) { return ((int)g_vinfo.xres - g_cov_w) / 2; }
+static int ov_y0(void) { return (int)g_vinfo.yres - g_cov_h - (int)g_vinfo.yres / 24; }
+
+static float cpu_ov_scale(void)
+{
+	return g_vinfo.yres > 0 && g_vinfo.yres < 768 ? (float)g_vinfo.yres / 768.0f : 1.0f;
+}
+
+/* Alpha-weighted bilinear downscale for straight-alpha BGRA notices so rounded
+ * edges do not fringe toward transparent black. */
+static void scale_bgra_straight(const uint8_t *src, int sw, int sh,
+                                uint8_t *dst, int dw, int dh)
+{
+	int x, y;
+
+	for (y = 0; y < dh; y++) {
+		const float fy = ((float)y + 0.5f) * (float)sh / (float)dh - 0.5f;
+		const int y0 = fy < 0 ? 0 : (int)fy;
+		const int y1 = y0 + 1 < sh ? y0 + 1 : sh - 1;
+		const float ty = fy < 0 ? 0 : fy - (float)y0;
+
+		for (x = 0; x < dw; x++) {
+			const float fx = ((float)x + 0.5f) * (float)sw / (float)dw - 0.5f;
+			const int x0 = fx < 0 ? 0 : (int)fx;
+			const int x1 = x0 + 1 < sw ? x0 + 1 : sw - 1;
+			const float tx = fx < 0 ? 0 : fx - (float)x0;
+			const uint8_t *p00 = src + ((size_t)y0 * (size_t)sw + (size_t)x0) * 4;
+			const uint8_t *p10 = src + ((size_t)y0 * (size_t)sw + (size_t)x1) * 4;
+			const uint8_t *p01 = src + ((size_t)y1 * (size_t)sw + (size_t)x0) * 4;
+			const uint8_t *p11 = src + ((size_t)y1 * (size_t)sw + (size_t)x1) * 4;
+			const float w00 = (1.0f - tx) * (1.0f - ty);
+			const float w10 = tx * (1.0f - ty);
+			const float w01 = (1.0f - tx) * ty;
+			const float w11 = tx * ty;
+			const float a00 = w00 * p00[3], a10 = w10 * p10[3];
+			const float a01 = w01 * p01[3], a11 = w11 * p11[3];
+			const float a = a00 + a10 + a01 + a11;
+			uint8_t *out = dst + ((size_t)y * (size_t)dw + (size_t)x) * 4;
+
+			if (a <= 0.5f) {
+				out[0] = out[1] = out[2] = out[3] = 0;
+				continue;
+			}
+			for (int c = 0; c < 3; c++) {
+				const float v = (p00[c] * a00 + p10[c] * a10 +
+				                 p01[c] * a01 + p11[c] * a11) / a;
+				out[c] = (uint8_t)(v > 255.0f ? 255.0f : v + 0.5f);
+			}
+			out[3] = (uint8_t)(a > 255.0f ? 255.0f : a + 0.5f);
+		}
+	}
+}
 
 static void cpu_overlay(const uint8_t *bgra, int w, int h, unsigned ms)
 {
+	const float s = cpu_ov_scale();
+	const int ow = (int)roundf((float)w * s);
+	const int oh = (int)roundf((float)h * s);
+	size_t need;
+
 	if (!bgra || ms == 0 || w <= 0 || h <= 0) {
-		g_ov = NULL;
-		g_ov_until = 0;
+		g_cov = NULL;
+		g_cov_until = 0;
 		return;
 	}
-	if (w > (int)g_vinfo.xres || h > (int)g_vinfo.yres) {
+	if (ow <= 0 || oh <= 0 || ow > (int)g_vinfo.xres || oh > (int)g_vinfo.yres) {
 		diatom_port_log(DIATOM_LOG_WARN, "overlay larger than the panel; ignored");
 		return;
 	}
-	if ((size_t)w * (size_t)h > g_ov_under_cap) {
-		uint32_t *u = realloc(g_ov_under, (size_t)w * (size_t)h * sizeof *u);
-		if (u) { g_ov_under = u; g_ov_under_cap = (size_t)w * (size_t)h; }
+	need = (size_t)ow * (size_t)oh;
+	if (need > g_ov_under_cap) {
+		uint32_t *u = realloc(g_ov_under, need * sizeof *u);
+		if (u) { g_ov_under = u; g_ov_under_cap = need; }
 	}
-	g_ov = bgra;
-	g_ov_w = w;
-	g_ov_h = h;
-	g_ov_until = diatom_port_now_us() + (uint64_t)ms * 1000ull;
+	if (ow == w && oh == h) {
+		g_cov = bgra;
+	} else {
+		size_t bytes = need * 4;
+		if (bytes > g_cov_scaled_cap) {
+			uint8_t *buf = realloc(g_cov_scaled, bytes);
+			if (!buf) {
+				diatom_port_log(DIATOM_LOG_WARN, "overlay buffer out of memory; ignored");
+				return;
+			}
+			g_cov_scaled = buf;
+			g_cov_scaled_cap = bytes;
+		}
+		scale_bgra_straight(bgra, w, h, g_cov_scaled, ow, oh);
+		g_cov = g_cov_scaled;
+	}
+	g_cov_w = ow;
+	g_cov_h = oh;
+	g_cov_until = diatom_port_now_us() + (uint64_t)ms * 1000ull;
 }
 
 static void draw_overlay(uint8_t *base)
@@ -635,14 +712,14 @@ static void draw_overlay(uint8_t *base)
 	const int y0 = ov_y0();
 	int y, x;
 
-	if (!g_ov || y0 < 0 || x0 < 0) return;
+	if (!g_cov || y0 < 0 || x0 < 0) return;
 
-	for (y = 0; y < g_ov_h; y++) {
+	for (y = 0; y < g_cov_h; y++) {
 		uint32_t *row = (uint32_t *)(base + (size_t)(y0 + y) * g_fb_stride);
-		const uint8_t *src = g_ov + (size_t)y * (size_t)g_ov_w * 4;
-		const uint32_t *under = g_ov_under ? g_ov_under + (size_t)y * (size_t)g_ov_w : NULL;
+		const uint8_t *src = g_cov + (size_t)y * (size_t)g_cov_w * 4;
+		const uint32_t *under = g_ov_under ? g_ov_under + (size_t)y * (size_t)g_cov_w : NULL;
 
-		for (x = 0; x < g_ov_w; x++) {
+		for (x = 0; x < g_cov_w; x++) {
 			const unsigned a = src[x * 4 + 3];
 			uint32_t p;
 			unsigned r, g, b;
@@ -682,7 +759,7 @@ static void clear_overlay(uint8_t *base, diatom_rect r, diatom_rect dst)
 
 static void overlay_page(uint8_t *base, int page, diatom_rect dst)
 {
-	diatom_rect now = { ov_x0(), ov_y0(), g_ov_w, g_ov_h };
+	diatom_rect now = { ov_x0(), ov_y0(), g_cov_w, g_cov_h };
 	diatom_rect *was = &g_ov_painted[page];
 
 	if (was->w > 0 && (!g_ov_live || memcmp(was, &now, sizeof now) != 0)) {
@@ -710,7 +787,7 @@ static void bar_frame(void)
 	static int drawn_theme;
 	static float drawn_alpha;
 	static unsigned colors_seen;
-	const float s = (float)g_vinfo.yres / 768.0f;
+	const float s = g_vinfo.yres > 0 && g_vinfo.yres < 768 ? (float)g_vinfo.yres / 768.0f : 1.0f;
 	const uint64_t now = diatom_port_now_us();
 	osdbar_look look;
 	float alpha, rise;
@@ -725,7 +802,7 @@ static void bar_frame(void)
 		g_osd_on = false;
 		return;
 	}
-	if (s <= 0 || s > 1) return;
+	if (s <= 0) return;
 	if (colors_seen != g_osd_colors_gen) {
 		osdbar_colors(g_osd_theme, &g_osd_colors);
 		colors_seen = g_osd_colors_gen;
@@ -1708,7 +1785,7 @@ void diatom_port_present_stop(diatom_park park_mode)
 void diatom_port_overlay(const uint8_t *bgra, int w, int h, unsigned ms)
 {
 	cpu_overlay(bgra, w, h, ms);
-	if (g_thread_running) gl_overlay(bgra, w, h, ms);
+	gl_overlay(bgra, w, h, ms);
 }
 
 /* The Border to both: the CPU path keeps it at the panel's size and paints
@@ -1928,15 +2005,15 @@ static void blit(uint8_t *page, const void *src, int w, int h, size_t pitch,
 
 	g_rc_row[0] = g_rc_row[1] = -1;
 
-	under = g_ov_live && g_ov_under && g_ov && ov_x0() >= 0 && ov_y0() >= 0 &&
+	under = g_ov_live && g_ov_under && g_cov && ov_x0() >= 0 && ov_y0() >= 0 &&
 	        (int)g_vinfo.xres <= UNDER_ROW_MAX;
 	if (under) {
-		size_t i, n = (size_t)g_ov_w * (size_t)g_ov_h;
+		size_t i, n = (size_t)g_cov_w * (size_t)g_cov_h;
 
 		uy0 = ov_y0();
 		ux0 = ov_x0();
 		for (i = 0; i < n; i++)
-			g_ov_under[i] = g_bd_px ? bd_px(ux0 + (int)(i % (size_t)g_ov_w), uy0 + (int)(i / (size_t)g_ov_w))
+			g_ov_under[i] = g_bd_px ? bd_px(ux0 + (int)(i % (size_t)g_cov_w), uy0 + (int)(i / (size_t)g_cov_w))
 			                        : opaque;
 	}
 	bar_under = g_bar_live && (int)g_vinfo.xres <= UNDER_ROW_MAX;
@@ -1944,7 +2021,7 @@ static void blit(uint8_t *page, const void *src, int w, int h, size_t pitch,
 	for (y = y0; y < y1; y++) {
 		diatom_tap ty = g_rowmap[y - dst.y];
 		uint32_t *row = (uint32_t *)(page + (size_t)y * g_fb_stride);
-		bool band = under && y >= uy0 && y < uy0 + g_ov_h;
+		bool band = under && y >= uy0 && y < uy0 + g_cov_h;
 		bool bar_band = bar_under && y >= g_bar_rect.y && y < g_bar_rect.y + g_bar_rect.h;
 		uint32_t *out = band || bar_band ? g_under_row : row;
 		const uint32_t *c0 = cache_row(src, pitch, fmt, ty.idx, w);
@@ -1957,9 +2034,9 @@ static void blit(uint8_t *page, const void *src, int w, int h, size_t pitch,
 			memcpy(row + x0, g_under_row + x0, (size_t)(x1 - x0) * sizeof *row);
 		if (band) {
 			int a = x0 > ux0 ? x0 : ux0;
-			int b = x1 < ux0 + g_ov_w ? x1 : ux0 + g_ov_w;
+			int b = x1 < ux0 + g_cov_w ? x1 : ux0 + g_cov_w;
 			if (b > a)
-				memcpy(g_ov_under + (size_t)(y - uy0) * (size_t)g_ov_w + (a - ux0),
+				memcpy(g_ov_under + (size_t)(y - uy0) * (size_t)g_cov_w + (a - ux0),
 				       g_under_row + a, (size_t)(b - a) * sizeof *row);
 		}
 		if (bar_band) {
@@ -2054,7 +2131,7 @@ static void cpu_present(const void *src, int w, int h, size_t pitch,
 		memset(g_hudc_painted, 0, sizeof g_hudc_painted);
 	}
 
-	g_ov_live = g_ov && diatom_port_now_us() < g_ov_until;
+	g_ov_live = g_cov && diatom_port_now_us() < g_cov_until;
 	bar_frame();
 
 	if (g_pan_broken) {
@@ -2873,9 +2950,11 @@ void diatom_port_power_hold(bool on, unsigned ms, unsigned at, bool done)
 {
 	ds_theme colors;
 	int theme = themefile_read_bar(THEME_FILE, &colors);
-	uint64_t now = diatom_port_now_us();
+	uint64_t now;
 	float a, rise;
 
+	pthread_mutex_lock(&g_mx);
+	now = diatom_port_now_us();
 	if (on) {
 		if (theme != g_osd_theme || memcmp(&colors.ground, &g_osd_colors.ground,
 		                                   sizeof colors.ground * 18)) {
@@ -2901,6 +2980,7 @@ void diatom_port_power_hold(bool on, unsigned ms, unsigned at, bool done)
 			}
 		}
 	}
+	pthread_mutex_unlock(&g_mx);
 }
 
 bool diatom_port_should_quit(void) { return g_quit; }
@@ -3138,9 +3218,12 @@ void diatom_port_shutdown(void)
 	free(g_colmap);
 	free(g_rowmap);
 	free(g_ov_under);
+	free(g_cov_scaled);
 	free(g_bd_px);
 	g_ov_under = NULL;
 	g_ov_under_cap = 0;
+	g_cov_scaled = NULL;
+	g_cov_scaled_cap = 0;
 	g_bd_px = NULL;
 	if (g_mixer_fd >= 0) { close(g_mixer_fd); g_mixer_fd = -1; }
 	if (g_disp_fd >= 0)  { close(g_disp_fd);  g_disp_fd = -1; }
