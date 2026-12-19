@@ -101,6 +101,18 @@ ja = ゲームをリセット
 it = Riavvia gioco
 vi = Khởi động lại game
 
+[hotkeys.mic]
+note = A row of the Hotkeys list, the last of the game's hotkeys: SELECT and a button HELD (not pressed) are a blow into a Nintendo DS game's microphone, for the games that ask the player to blow or shout, on a handheld that has no microphone. SELECT+Y from the start. A row's name, beside its keys or hotkeys.none; also a row of a DS game's Controls pages. The device, as the DS's own manuals name it. Title Case where English writes one.
+en = Microphone
+zh-Hans = 麦克风
+es = Micrófono
+pt-BR = Microfone
+fr = Microphone
+de = Mikrofon
+ja = マイク
+it = Microfono
+vi = Micro
+
 [hotkeys.none]
 note = A hotkey row's value when it has no keys: nothing does it. Short, a value, begun with a capital.
 en = None
@@ -124,6 +136,18 @@ de = Im Spiel, mit gehaltenem SELECT.
 ja = ゲーム中、SELECT を押したまま。
 it = In gioco, con SELECT premuto.
 vi = Trong game, khi giữ SELECT.
+
+[hotkeys.mic_note]
+note = The Hotkeys list's footer, as hotkeys.game_note, while the cursor is on hotkeys.mic: while its buttons are held, a DS game hears a blow into its microphone; in other games it does nothing. "Held" is the hotkey's keys held down. One line at the menu's size in the widest panel, about 750 units: about as long as English's.
+en = Held: a DS game hears a blow.
+zh-Hans = 按住时，DS 游戏会听到吹气。
+es = Mantenido: el DS oye un soplo.
+pt-BR = Segurado: o DS ouve um sopro.
+fr = Maintenu : la DS entend un souffle.
+de = Gehalten: Der DS hört ein Pusten.
+ja = 押す間、DS ゲームに息が届く。
+it = Tenuto: il DS sente un soffio.
+vi = Nhấn giữ: game DS sẽ nghe thấy tiếng thổi.
 
 [hotkeys.reset_all]
 note = The last row of the Hotkeys list: puts back the hotkeys of the scope shown, after a question. As gamemenu.reset_buttons.

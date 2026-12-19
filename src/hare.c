@@ -22,6 +22,7 @@
 #include "fileio.h"
 #include "hare.h"
 #include "i18n.h"
+#include "macfiles.h"
 #include "monoclock.h"
 #include "mp4lib.h"
 #include "xfer.h"
@@ -431,7 +432,7 @@ static int tidy_plan(const char *abs, const xfer_root *rt, tidy_item *it, int ma
 
 	if (!(d = opendir(abs))) return -1;
 	while ((e = readdir(d)) && n < max - 1) {
-		if (e->d_name[0] == '.' || !ml_is_audio(e->d_name)) continue;
+		if (card_hidden_name(e->d_name) || !ml_is_audio(e->d_name)) continue;
 		if (!ml_tidy_file(e->d_name, it[n].to, sizeof it[n].to) || !xfer_name_ok(it[n].to))
 			continue;
 		snprintf(it[n].from, sizeof it[n].from, "%s", e->d_name);
@@ -664,7 +665,7 @@ static void artist_covers(hj *j, const char *abs, const char *req, const char *a
 	    !(d = opendir(dir)))
 		return;
 	while ((e = readdir(d)) && n < (int)(sizeof names / sizeof names[0])) {
-		if (e->d_name[0] == '.') continue;
+		if (card_hidden_name(e->d_name)) continue;
 		if ((names[n] = strdup(e->d_name))) n++;
 	}
 	closedir(d);
@@ -695,7 +696,7 @@ static bool holds_songs(const char *dir)
 	bool found = false;
 
 	while (d && !found && (e = readdir(d)))
-		found = e->d_name[0] != '.' && ml_is_audio(e->d_name);
+		found = !card_hidden_name(e->d_name) && ml_is_audio(e->d_name);
 	if (d) closedir(d);
 	return found;
 }
@@ -873,7 +874,7 @@ static void route_list(httpd_req *r)
 		size_t n = strlen(e->d_name);
 
 		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
-		if (e->d_name[0] == '.' && !hidden) continue;
+		if (macfile_name(e->d_name) || (e->d_name[0] == '.' && !hidden)) continue;
 		/* A transfer that died left this behind; it is not a file anyone
 		 * asked for and showing it invites someone to try to use it. */
 		if (n > 5 && !strcmp(e->d_name + n - 5, ".part")) continue;

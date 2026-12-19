@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The core options a game is sent (src/coreopts.h): the player's own rows,
  * then the device's defaults, then every device's, in the library's order;
- * and the one-time cleanup of what 1.0.5 seeded into the library, which
- * keeps every row the player changed. The keys and values are written out
+ * the one-time cleanup of what 1.0.5 seeded into the library, which
+ * keeps every row the player changed; and Core Settings' Reset Core
+ * Settings, which forgets the player's rows of one system's core. The keys and values are written out
  * here rather than read from the tables, so a typo in either - a name the
  * core never asks for is no default at all, and fails silently on the
  * device - has to be made twice to pass. */
@@ -64,6 +65,13 @@ static void merge(void)
 	   "the Game Boy's model for the GB");
 	sent(NULL, dev_coreopts_pixel2, "GBC", line, sizeof line);
 	ck(!strstr(line, "mgba_gb_model"), "and not for the Game Boy Color");
+	sent(NULL, dev_coreopts_pixel2, "GBA", line, sizeof line);
+	ck(has(line, "mgba_frameskip=auto") && has(line, "gpsp_frameskip=auto"),
+	   "the GBA's two cores, mGBA and gpSP, each at its automatic frameskip");
+	ck(has(line, "gpsp_rtc_time_source=system"), "and gpSP's cartridge clock the time of day, as mGBA's");
+	sent(NULL, NULL, "GBA", line, sizeof line);
+	ck(has(line, "gpsp_frameskip=auto") && has(line, "gpsp_rtc_time_source=system"),
+	   "gpSP's on every device, the Brick's too");
 	sent(NULL, dev_coreopts_pixel2, "PSP", line, sizeof line);
 	ck(has(line, "ppsspp_frameskip=disabled") && has(line, "ppsspp_auto_frameskip=disabled") &&
 	   has(line, "ppsspp_frame_duplication=disabled"), "the PSP draws every frame (the Pixel 2's)");
@@ -250,6 +258,94 @@ static void migrate(void)
 	}
 }
 
+/* The library's rows into `set`, as src/platform.c reads them */
+typedef struct { coreopt *set; int n; } rows_ctx;
+
+static bool row_in(const char *key, const char *value, void *ctx)
+{
+	rows_ctx *c = ctx;
+
+	coreopt_add(c->set, &c->n, MAX, key, value);
+	return true;
+}
+
+/* What `tag`'s games are sent from `lib`, the Pixel 2's defaults under its
+ * rows, as sent() says it */
+static void sent_lib(db *lib, const char *tag, char *out, size_t n)
+{
+	static coreopt set[MAX];
+	rows_ctx c = { set, 0 };
+	const char *kv;
+	int i;
+
+	db_each_prefix(lib, "coreopt.", row_in, &c);
+	coreopt_defaults(set, &c.n, MAX, dev_coreopts_pixel2);
+	out[0] = '\0';
+	for (i = 0; coreopt_nth(set, c.n, tag, i, &kv); i++) {
+		strncat(out, kv, n - strlen(out) - 1);
+		strncat(out, ";", n - strlen(out) - 1);
+	}
+}
+
+/* Reset Core Settings (DESIGN.md 11.65) on the Game Boy shelf under mGBA:
+ * the player's rows of mGBA's options there go, so the next game is sent
+ * ZyperOS's defaults again (DMG Green, the automatic frameskip); Gambatte's
+ * row on the same shelf, every system's and the GBA's stay */
+static void reset(void)
+{
+	static char line[8192];
+	static const char *const mgba[] = { "mgba_gb_model", "mgba_gb_colors", "mgba_frameskip",
+	                                    "mgba_sgb_borders" };
+	char dir[] = "/tmp/zyperos-coreopts-XXXXXX", path[96], v[64];
+	db *lib;
+
+	printf("Reset Core Settings:\n");
+	if (!mkdtemp(dir)) { ck(0, "a scratch folder"); return; }
+	snprintf(path, sizeof path, "%s/library.db", dir);
+	lib = db_open(path, DB_LIBRARY);
+	if (!lib) { ck(0, "the library opens"); return; }
+	ck(coreopts_own(lib, "GB", mgba, 4) == 0, "a new card: no pick of the player's, the row quiet");
+	db_set_str(lib, "coreopt.GB.mgba_gb_colors", "Grayscale");
+	db_set_str(lib, "coreopt.GB.mgba_frameskip", "disabled");
+	db_set_str(lib, "coreopt.GB.gambatte_gb_colorization", "GBC");
+	db_set_str(lib, "coreopt..mgba_sgb_borders", "ON");
+	db_set_str(lib, "coreopt.GBA.mgba_frameskip", "disabled");
+	ck(coreopts_own(lib, "GB", mgba, 4) == 2, "two picks of mGBA's on the Game Boy shelf: the row live");
+	ck(coreopts_own(lib, "", mgba, 4) == 0 && coreopts_reset(lib, "", mgba, 4) == 0 &&
+	   db_has(lib, "coreopt..mgba_sgb_borders"), "no tag: never every system's rows");
+	ck(coreopts_own(NULL, "GB", mgba, 4) == 0 && coreopts_reset(NULL, "GB", mgba, 4) == 0,
+	   "no library: nothing");
+	sent_lib(lib, "GB", line, sizeof line);
+	ck(has(line, "mgba_gb_colors=Grayscale") && has(line, "mgba_frameskip=disabled"),
+	   "before: the Game Boy's games are sent the player's picks");
+	ck(coreopts_reset(lib, "GB", mgba, 4) == 2, "Reset forgets the two");
+	ck(coreopts_own(lib, "GB", mgba, 4) == 0, "and the row is quiet again");
+	sent_lib(lib, "GB", line, sizeof line);
+	ck(has(line, "mgba_gb_colors=DMG Green") && !has(line, "mgba_gb_colors=Grayscale"),
+	   "the next Game Boy game gets ZyperOS's DMG Green again, not the core's Grayscale");
+	ck(has(line, "mgba_frameskip=auto") && !has(line, "mgba_frameskip=disabled"),
+	   "and the automatic frameskip, every device's default");
+	db_get_str(lib, "coreopt.GB.gambatte_gb_colorization", v, sizeof v, "");
+	ck(!strcmp(v, "GBC"), "Gambatte's pick on the same shelf stays: not the running core's option");
+	db_get_str(lib, "coreopt..mgba_sgb_borders", v, sizeof v, "");
+	ck(!strcmp(v, "ON"), "every system's row stays");
+	db_get_str(lib, "coreopt.GBA.mgba_frameskip", v, sizeof v, "");
+	ck(!strcmp(v, "disabled"), "the GBA's row of the same option stays");
+	ck(coreopts_reset(lib, "GB", mgba, 4) == 0, "a second Reset has nothing to forget");
+	db_close(lib);
+	{
+		const char *suffix[] = { "", "-wal", "-shm" };
+		char p[128];
+		unsigned i;
+
+		for (i = 0; i < 3; i++) {
+			snprintf(p, sizeof p, "%s%s", path, suffix[i]);
+			unlink(p);
+		}
+		rmdir(dir);
+	}
+}
+
 int main(void)
 {
 	merge();
@@ -257,6 +353,7 @@ int main(void)
 	order();
 	refused();
 	migrate();
+	reset();
 	if (fails) {
 		printf("coreopts: %d of %d checks failed\n", fails, checks);
 		return 1;

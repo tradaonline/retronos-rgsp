@@ -7,9 +7,14 @@ static bool g_hold;
 void powerhold_set_mode(bool hold) { g_hold = hold; }
 bool powerhold_mode(void) { return g_hold; }
 
-bool powerhold_key(powerhold *p, bool down, unsigned now)
+/* This time down is a hold: Hold mode, or music playing as it went down */
+static bool held(const powerhold *p) { return g_hold || p->music; }
+
+bool powerhold_key_music(powerhold *p, bool down, unsigned now, bool music)
 {
 	if (!down) {
+		/* Let go before its hold was done, with music: the click */
+		if (p->down && p->music && !p->fired) p->clicked = true;
 		p->down = false;
 		p->fired = false;
 		return false;
@@ -17,13 +22,28 @@ bool powerhold_key(powerhold *p, bool down, unsigned now)
 	if (p->down) return false;
 	p->down = true;
 	p->since = now;
-	p->fired = !g_hold;           /* Press: this is the turn-off, once */
-	return !g_hold;
+	p->music = music;
+	p->clicked = false;
+	p->fired = !held(p);          /* Press: this is the turn-off, once */
+	return !held(p);
+}
+
+bool powerhold_key(powerhold *p, bool down, unsigned now)
+{
+	return powerhold_key_music(p, down, now, false);
+}
+
+bool powerhold_clicked(powerhold *p)
+{
+	bool c = p->clicked;
+
+	p->clicked = false;
+	return c;
 }
 
 bool powerhold_due(powerhold *p, unsigned now)
 {
-	if (!g_hold || !p->down || p->fired) return false;
+	if (!held(p) || !p->down || p->fired) return false;
 	if (now - p->since < POWERHOLD_MS) return false;
 	p->fired = true;
 	return true;
@@ -33,7 +53,7 @@ int powerhold_permille(const powerhold *p, unsigned now)
 {
 	unsigned t;
 
-	if (!g_hold || !p->down || p->fired) return -1;
+	if (!held(p) || !p->down || p->fired) return -1;
 	t = now - p->since;
 	return t >= POWERHOLD_MS ? 1000 : (int)(t * 1000u / POWERHOLD_MS);
 }
@@ -42,7 +62,7 @@ int powerhold_wait_ms(const powerhold *p, unsigned now)
 {
 	unsigned t;
 
-	if (!g_hold || !p->down || p->fired) return -1;
+	if (!held(p) || !p->down || p->fired) return -1;
 	t = now - p->since;
 	return t >= POWERHOLD_MS ? 0 : (int)(POWERHOLD_MS - t);
 }

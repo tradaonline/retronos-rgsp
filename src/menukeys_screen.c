@@ -11,6 +11,7 @@
 #include "ingame_screen.h"   /* paused_backdrop: the frame a program stopped on */
 #include "levels.h"
 #include "boost.h"
+#include "mp4c.h"
 #include "mp4lock.h"
 #include "notice.h"
 #include "nowplaying_screen.h"
@@ -302,6 +303,20 @@ static const char *const LOCK_BY[] = {
 	[LOCK_PORT]   = "MENU's chord, over a port",
 	[LOCK_MP4]    = "MP4's keys",
 };
+static const char *const LOCK_BY_POWER[] = {
+	[LOCK_SCREEN] = "POWER with music playing",
+	[LOCK_GAME]   = "POWER with music playing, over a game",
+	[LOCK_PORT]   = "POWER with music playing, over a port",
+	[LOCK_MP4]    = "POWER with music playing",
+};
+static bool g_by_power;
+
+void mk_lock_by_power(void) { g_by_power = true; }
+
+static bool music_plays(void)
+{
+	return mp4c_playing();
+}
 
 /* The still under the lock, blurred as the port's loading backdrop blurs its
  * cover (src/portload.c's back_read, the lab's CSS blur(40px)): drawn into a
@@ -437,7 +452,8 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 	Uint32 osd_due = UINT32_MAX;
 
 	g_locked = true;
-	fprintf(stderr, "lock: locked (%s)\n", LOCK_BY[over]);
+	fprintf(stderr, "lock: locked (%s)\n", g_by_power ? LOCK_BY_POWER[over] : LOCK_BY[over]);
+	g_by_power = false;
 	if (live) {
 		fprintf(stderr, "lock: over MP4, drawn live\n");
 		live->hold(true);
@@ -465,10 +481,12 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 		}
 		if (a->in.quit_requested) { a->running = false; break; }
 		/* Auto Off as on MP4's lock: no button, so the lock is not in its
-		 * way. The light first, so the power-off animation is seen. */
-		if (idle_due(a)) {
-			/* Which of idle_due's two: the battery's says its own line */
-			fprintf(stderr, "power: off from the lock, Auto Off %d s or an empty battery\n", a->auto_off);
+		 * way; and POWER held with music playing, the press music's as it
+		 * went down (src/powerhold.h), which gets through it as Auto Off
+		 * does. The light first, so the power-off animation is seen. */
+		if (a->in.pressed[IN_POWER] && plat_power_by_music())
+			fprintf(stderr, "lock: POWER held with music playing: turning off\n");
+		if (idle_due(a) || (a->in.pressed[IN_POWER] && plat_power_by_music())) {
 			plat_backlight_dim(false);
 			plat_backlight(true, "lock auto off");
 			idle = true;
@@ -494,6 +512,10 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 				break;
 			}
 		}
+		/* POWER with music lights it and says how to turn off (mp4lock.h):
+		 * music as POWER's rule reads it in this process (MP4's state, or
+		 * over your PICO-8 the shared file's cut) */
+		l.music = plat_music_plays();
 		if (mp4lock_step(&l, plat_now_ms(), a->in.down, a->in.pressed)) break;
 		/* The volume keys get through, with their bar (mp4lock_passes) */
 		if (levels_keys(&a->in, BOOST_FILL)) vol = true;
@@ -685,6 +707,13 @@ static void run(in_state *st, in_button b)
 	}
 }
 
+static void power_click(in_state *st)
+{
+	if (g_locked || !g_app) return;
+	mk_lock_by_power();
+	lock_ask(st);
+}
+
 /* The one Screenshot, once (mk_merge_shot): Every Game's Screenshot of
  * before, SELECT and a key, made MENU's where it can be. A system's or a
  * game's own were the same action, which hk_load now passes over. */
@@ -721,4 +750,5 @@ void mk_init(app *a)
 	merge_shot();
 	plat_set_menu_keys(take, run);
 	plat_set_lid_lock(lid_lock);
+	plat_power_on_music(music_plays, power_click);
 }

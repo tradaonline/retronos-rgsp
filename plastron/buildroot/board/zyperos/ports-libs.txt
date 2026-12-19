@@ -57,3 +57,6 @@ libwebp.so.7        webp         BR2_PACKAGE_WEBP        libwebpdemux.so.2 and l
 libsharpyuv.so.0    webp         BR2_PACKAGE_WEBP        libwebp.so.7, so Blupimania through it
 libwebpmux.so.3     webp         BR2_PACKAGE_WEBP_MUX    libwebp's writing half, beside its demux one, for a port built with all of libwebp (none seen yet)
 libmodplug.so.1     libmodplug   BR2_PACKAGE_LIBMODPLUG  Dodgin Diamonds 2D (1.1.0: "./dd2: error while loading shared libraries: libmodplug.so.1")
+libicuuc.so.78      icu          BR2_PACKAGE_ICU         .NET ports' runtime (PortMaster's .NET 8 one), for culture and text data (Stardew Valley Mainline, 1.1.2-rc.1: "Couldn't find a valid ICU package")
+libicui18n.so.78    icu          BR2_PACKAGE_ICU         the same runtime, for collation and formatting
+libicudata.so.78    icu          BR2_PACKAGE_ICU         libicuuc.so.78 and libicui18n.so.78, which hold the data

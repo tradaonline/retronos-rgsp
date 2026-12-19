@@ -24,6 +24,7 @@
  * SDL knows it are src/device/smartpro_input.h's. */
 #include "profile.h"
 #include "smartpro_input.h"
+#include "brick_gpio.h"
 #include "../sidelights.h"   /* LIGHTS_ALL */
 
 /* The Brick's core options (src/device/brick_coreopts.c), which its build
@@ -131,4 +132,5 @@ const device_profile device_profile_smartpro = {
 	 * TrimUI's tree names a safe voltage of 3.5 V (charger0's pmu_safe_vol,
 	 * firmware 1.1.1). Nothing measured on a Smart Pro */
 	.batt_empty_mv = 3400,
+	.gpio = DEV_GPIO(SMARTPRO_GPIO),
 };

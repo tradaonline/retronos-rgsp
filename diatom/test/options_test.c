@@ -12,6 +12,12 @@
  *     than proto.c sends (1022 characters).
  *   - A value Diatom could not take back in SETOPT (128 bytes or more, or
  *     with a pipe in it) is not offered, and its label goes with it.
+ *   - The oldest format (SET_VARIABLES, "Description; first|second"), as
+ *     DSperate, the Nintendo DS's core, declares it: each option's values
+ *     and its title on its OPTION line, as the other formats' are. Its
+ *     lines had an empty values= and the whole string as desc, so Core
+ *     Settings had nothing to step to on the DS, the N64 and the Saturn,
+ *     and SETOPT took any value at all.
  *
  * Offline and instant: it links src/options.c alone, with the protocol's
  * send and the log stubbed here.
@@ -171,6 +177,95 @@ static void declare(void)
 	opts.definitions = defs;
 }
 
+/* `key`'s OPTION line, or NULL */
+static const char *option_line(const char *key)
+{
+	char want[128];
+	int i;
+
+	snprintf(want, sizeof want, "OPTION\tkey=%s\t", key);
+	for (i = 0; i < g_n; i++)
+		if (!strncmp(g_line[i], want, strlen(want))) return g_line[i];
+	return NULL;
+}
+
+/* DSperate's options, as the shipped core (vendor/cores, dsperate-lr 27b9d76
+ * with mk/build-dsperate.sh's patches) declares them in retro_set_environment;
+ * at each game's load it declares them again, the GBA games that game reads
+ * added to dsperate_gba_game's values */
+static char gba_decl[160];
+static struct retro_variable ds_vars[] = {
+	{ "dsperate_jit", "JIT recompiler (restart); enabled|disabled" },
+	{ "dsperate_language", "Game language (start and reset); firmware|japanese|english|french|german|italian|spanish|chinese" },
+	{ "dsperate_frameskip", "Frameskip, when the frontend asks for it (restart); auto|slotplus|disabled" },
+	{ "dsperate_slot2", "Slot 2 without a GBA game (restart); empty|rumble pak" },
+	{ "dsperate_gba_game", gba_decl },
+	{ "dsperate_guitar_grip", "Guitar Grip for Guitar Hero (restart); auto|off" },
+	{ "dsperate_solar", "GBA solar sensor light (Boktai); 5|0|1|2|3|4|6|7|8|9|10" },
+	{ "dsperate_analog", "Analog (CPAD) patch for the sticks (restart); off" },
+	{ "no_list", "A title with no values" },
+	{ NULL, NULL },
+};
+
+static void legacy(void)
+{
+	const char *l;
+	char vals[2000], labs[2000];
+	int more;
+
+	snprintf(gba_decl, sizeof gba_decl, "GBA game in slot 2 (restart); none");
+	g_n = 0;
+	diatom_options_bind(ds_vars);
+	diatom_options_define_vars(ds_vars);
+	/* The string is the core's to build again: nothing may point into it */
+	memset(gba_decl, '#', sizeof gba_decl - 1);
+	diatom_options_emit();
+
+	check(!strcmp(g_line[0], "OPTIONS\tcount=9"), "legacy: every option counted");
+	l = option_line("dsperate_jit");
+	check(l && !strcmp(l, "OPTION\tkey=dsperate_jit\tvalue=enabled\tdefault=enabled"
+	                      "\tvalues=enabled|disabled\tdesc=JIT recompiler (restart)"),
+	      "legacy: the DS's JIT has its two values and its title alone, as a v2 option's line");
+	gather("dsperate_slot2", vals, labs, sizeof vals, &more);
+	check(!strcmp(vals, "empty|rumble pak") && !labs[0] && more == 0,
+	      "legacy: a value with a space in it is one value");
+	gather("dsperate_language", vals, labs, sizeof vals, &more);
+	check(!strcmp(vals, "firmware|japanese|english|french|german|italian|spanish|chinese"),
+	      "legacy: the language's eight values, in the core's order");
+	l = option_line("dsperate_gba_game");
+	check(l && strstr(l, "\tvalues=none\tdesc=GBA game in slot 2 (restart)"),
+	      "legacy: a title and values kept, not borrowed from the core's string");
+	l = option_line("dsperate_solar");
+	check(l && strstr(l, "\tvalue=5\tdefault=5\tvalues=5|0|1|2|3|4|6|7|8|9|10\t"),
+	      "legacy: the first value is the default");
+	l = option_line("no_list");
+	check(l && strstr(l, "\tvalue=\tdefault=\tvalues=\tdesc="), "legacy: one with no ';' has no values, as before");
+
+	/* SETOPT as for the other formats: a value it offers, and only one */
+	check(diatom_options_set("dsperate_jit", "disabled") && !strcmp(diatom_options_get("dsperate_jit"), "disabled"),
+	      "legacy: SETOPT changes the JIT to a value it offers");
+	check(diatom_options_take_update(), "legacy: and the core is told of a change");
+
+	/* The game loads: the core declares again, with this game's GBA games,
+	 * and what the launcher asked for applies where it is offered */
+	diatom_options_set("dsperate_gba_game", "Boktai (USA)");
+	snprintf(gba_decl, sizeof gba_decl, "GBA game in slot 2 (restart); none|Boktai (USA)|Pokemon Ruby");
+	diatom_options_define_vars(ds_vars);
+	check(diatom_options_get("dsperate_gba_game") && !strcmp(diatom_options_get("dsperate_gba_game"), "Boktai (USA)"),
+	      "legacy: declared again at the load, the GBA game asked for is in slot 2");
+	check(!strcmp(diatom_options_get("dsperate_jit"), "disabled"), "legacy: and the JIT asked for is kept");
+	g_n = 0;
+	diatom_options_emit();
+	gather("dsperate_gba_game", vals, labs, sizeof vals, &more);
+	check(!strcmp(vals, "none|Boktai (USA)|Pokemon Ruby"), "legacy: the new list is the one offered");
+	check(!diatom_options_set("dsperate_jit", "bogus") && !strcmp(diatom_options_get("dsperate_jit"), "disabled"),
+	      "legacy: a value it does not offer is refused, the value kept");
+
+	diatom_options_clear_pending();
+	diatom_options_forget(ds_vars);
+	check(!diatom_options_get("dsperate_jit"), "legacy: a forgotten core has no options");
+}
+
 int main(void)
 {
 	static char vals[20000], labs[20000], want[20000];
@@ -250,6 +345,8 @@ int main(void)
 
 	/* Nothing past the last option's lines */
 	check(!strncmp(g_line[g_n - 1], "OPTION\tkey=wordy\t", 17), "and the lines end with the last option");
+
+	legacy();
 
 	printf("options: %d passed, %d failed\n", g_pass, g_fail);
 	return g_fail ? 1 : 0;

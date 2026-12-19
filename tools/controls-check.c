@@ -574,6 +574,8 @@ static void in_a_game(void)
 			{ "SCUMMVM", "", "scummvm", "SELECT+R2", "Faster" },
 			{ "NDS",  "", "nds", "L2", "Other screen" },
 			{ "NDS",  "", "nds", "R2", "Stylus on/off" },
+			/* the Microphone, held: a DS game's hotkey alone */
+			{ "NDS",  "", "nds", "SELECT+Y", "Microphone" },
 			{ "ARCADE", "", "zip", "START/SELECT", "Start/Coin" },
 			{ "J2ME", "a:y,y:a", "jar", "A", "Fire" },
 			/* too wide as one row, so two */
@@ -611,6 +613,64 @@ static void in_a_game(void)
 			snprintf(msg, sizeof msg, "%s: %s should say %s", MUST[k].tag, MUST[k].key,
 			         MUST[k].val);
 			ck(says(all, n, MUST[k].key, MUST[k].val), msg);
+		}
+	}
+	/* The Microphone is a DS game's alone: no other system's hotkeys page
+	 * says it, as Diatom leaves SELECT+Y the game's there */
+	{
+		static const char *const TAGS[] = { "SFC", "GBA", "PS1", "MD" };
+		size_t t;
+
+		for (t = 0; t < sizeof TAGS / sizeof TAGS[0]; t++) {
+			ctl_game g = { TAGS[t], TAGS[t], TAGS[t], "", turbo_of(TAGS[t]), "bin" };
+			seen_row all[64];
+			int n = game_rows(&g, all, 64, NULL);
+
+			snprintf(msg, sizeof msg, "%s: no Microphone row", TAGS[t]);
+			ck(!says(all, n, "SELECT+Y", NULL) && !says(all, n, NULL, "Microphone"), msg);
+		}
+	}
+	/* The GBA's two cores: L2 and R2 are mGBA's own Turbo L and R, and
+	 * nothing on gpSP, which has no such turbo; X and Y are Diatom's turbo
+	 * on both. Its Controls tab says the running core's, and Changing a
+	 * button offers no Turbo L on gpSP. */
+	{
+		static const char *const CORES[] = { NULL, "mgba", "gpsp" };
+		size_t c;
+
+		for (c = 0; c < sizeof CORES / sizeof CORES[0]; c++) {
+			const bool gpsp = CORES[c] && !strcmp(CORES[c], "gpsp");
+			ctl_game g = { "GBA", "Game Boy Advance", "GBA", "", turbo_of("GBA"), "gba" };
+			seen_row all[64];
+			rm_choice ch[32];
+			char l2[64], r2[64];
+			int n, k, nch;
+			bool offered = false;
+
+			g.core = CORES[c];
+			n = game_rows(&g, all, 64, NULL);
+			snprintf(msg, sizeof msg, "GBA on %s: L2/R2 %s", CORES[c] ? CORES[c] : "its default",
+			         gpsp ? "said nowhere" : "Turbo L/R");
+			ck(gpsp ? !says(all, n, "L2", NULL) && !says(all, n, "L2/R2", NULL) &&
+			          !says(all, n, "R2", NULL)
+			        : says(all, n, "L2/R2", "Turbo L/R"), msg);
+			snprintf(msg, sizeof msg, "GBA on %s: X/Y Turbo A/B, L1/R1 L/R",
+			         CORES[c] ? CORES[c] : "its default");
+			/* paired on a page that needs the room, apart on one that has it */
+			ck((says(all, n, "X/Y", "Turbo A/B") ||
+			    (says(all, n, "X", "Turbo A") && says(all, n, "Y", "Turbo B"))) &&
+			   says(all, n, "L1/R1", "L/R"), msg);
+			ctl_remap_say("GBA", "gba", CORES[c], (rm_choice){ RT_L2, 0 }, l2, sizeof l2);
+			ctl_remap_say("GBA", "gba", CORES[c], (rm_choice){ RT_R2, 0 }, r2, sizeof r2);
+			snprintf(msg, sizeof msg, "GBA on %s: the Controls tab's L2 and R2 say \"%s\" and \"%s\"",
+			         CORES[c] ? CORES[c] : "its default", l2, r2);
+			ck(gpsp ? !l2[0] && !r2[0] : !strcmp(l2, "Turbo L") && !strcmp(r2, "Turbo R"), msg);
+			nch = ctl_remap_choices("GBA", "gba", CORES[c], "", ch, 32);
+			for (k = 0; k < nch; k++)
+				if (ch[k].to == RT_L2 || ch[k].to == RT_R2) offered = true;
+			snprintf(msg, sizeof msg, "GBA on %s: a button can %sbe given Turbo L or R",
+			         CORES[c] ? CORES[c] : "its default", gpsp ? "not " : "");
+			ck(offered == !gpsp, msg);
 		}
 	}
 	/* The Saturn's page from systems.cfg's own map|SATURN, not a copy: each

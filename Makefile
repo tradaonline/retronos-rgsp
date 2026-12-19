@@ -1177,6 +1177,22 @@ check-port-menu: native
 # display taken from the boot splash, by the first frame or by a game before
 # it, against a stand-in splash. It reads src/device/pixel2.c for its hooks,
 # from the top of the repository, as make runs it.
+# Developer Tools (src/devtools.h): its button test, groups/pages, GPIO table
+# & parser, Logs buffer bounds, and read-only check (tools/devtools-ro-check.py).
+DEVTOOLS_SAN := $(shell echo 'int main(void){return 0;}' | $(CC) -fsanitize=address,undefined -x c - -o /dev/null 2>/dev/null && echo -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+check-devtools: build-native/devtools-check
+	@./build-native/devtools-check
+	@python3 tools/devtools-ro-check.py
+
+build-native/devtools-check: tools/devtools-check.c src/devtools.c src/devtools.h src/device/devgpio.h \
+                             src/inengine.c src/inengine.h src/stickpad.c src/profile.c src/canvas.c \
+                             $(DEVICE_PROFILES) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(DEVTOOLS_SAN) -Isrc \
+	      -DZYPEROS_PROFILE=device_profile_desktop -DZYPEROS_PROFILES_ALL \
+	      -o $@ tools/devtools-check.c src/devtools.c src/inengine.c src/stickpad.c src/profile.c src/canvas.c \
+	      $(DEVICE_PROFILES) -lm
+
 check-displayback: build-native/displayback-check
 	@./build-native/displayback-check
 

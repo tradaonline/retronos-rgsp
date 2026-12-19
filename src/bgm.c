@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Menu music's rules: no SDL, no ALSA, no threads. See src/bgm.h. */
 #include "bgm.h"
+#include "macfiles.h"
 
 #include <dirent.h>
 #include <stdio.h>
@@ -53,7 +54,7 @@ bool bgm_is_track(const char *name)
 {
 	const char *dot;
 
-	if (!name || name[0] == '.') return false;
+	if (card_hidden_name(name)) return false;
 	dot = strrchr(name, '.');
 	return dot && dot != name &&
 	       (!strcasecmp(dot, ".mp3") || !strcasecmp(dot, ".ogg"));
@@ -129,7 +130,7 @@ static void collect(const char *dir, const char *rel, int depth, char ***got, in
 		char r[1024], sub[1024];
 		struct stat st;
 
-		if (e->d_name[0] == '.') continue;
+		if (card_hidden_name(e->d_name)) continue;
 		if (snprintf(r, sizeof r, "%s%s", rel, e->d_name) >= (int)sizeof r) continue;
 		if (bgm_is_track(e->d_name)) {
 			char *copy;

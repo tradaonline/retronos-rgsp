@@ -39,10 +39,26 @@
 #                stays the default (config/systems.cfg). C++, as gambatte,
 #                so plastron's libstdc++ is what it needs and has
 #                (diatom/CORES.md). Not patched, so no stamp.
+#   gpsp         Game Boy Advance (libretro's gpSP), the second core of the
+#                GBA shelf beside mGBA, which stays the default
+#                (config/systems.cfg), for its ARMv8 dynarec: the commit
+#                ROCKNIX and Batocera pin, built as Batocera builds it for
+#                aarch64, platform=arm64 (make takes the later platform
+#                over the platform=unix below). Its plain unix build has
+#                the dynarec on x86 alone, and on aarch64 would run every
+#                game on the interpreter. Plain C, not patched, so no stamp;
+#                mk/gpsp-check.sh holds the build to its dynarec.
+#   mednafen_supergrafx  PC Engine SuperGrafx (Beetle SuperGrafx), the second
+#                core of the TurboGrafx-16 shelf beside Beetle PCE Fast,
+#                which stays the default (config/systems.cfg): Mednafen's
+#                pce_fast with the SuperGrafx, which Beetle PCE Fast lacks.
+#                The commit ROCKNIX pins, the same source sha256. C++, its
+#                CHD reader libretro-common's own. Not patched, so no stamp.
 #
 # A core's patches are mk/patches/<core>-*.patch, applied in name order to the
 # unpacked source; a core built with any gets its stamp (mk/core-stamp.sh), so
-# mk/payload.sh refuses one built before a patch changed.
+# mk/payload.sh refuses one built before a patch changed. A core with a check
+# of its own, mk/<core>-check.sh, is run through it before it is installed.
 #
 # Each from a pinned commit of its libretro repository, in the image
 # mk/build-flycast2021.sh builds the Dreamcast core in (Debian bullseye's GCC
@@ -77,6 +93,8 @@ gearcoleco|drhelius/Gearcoleco|063fa52151581b356f466905c74a79f9df8d19d7|00c6e98f
 gambatte|libretro/gambatte-libretro|77f2567d718b8973d02caa2daa8dce4953faf811|45e63bc79390093b78de025172ea289ded139f4ecf1e8072242f34d7dd540338|d986a6bfd09d8140c7b6d4de91f415e5803cb45805a3591f077b0116d964e0e7|.|GIT_VERSION=77f2567
 prboom|libretro/libretro-prboom|4849268e7342494193f2bbf2d0128a751cf58da7|36a069cf09053388d719e2694a509cb8d2d152137b66adbef8fccba8373f8879|5acac01568c15e18ce4d590838c20bb86acf5f5bf03f28a394a324b87fe09e74|.|GIT_VERSION=4849268
 snes9x|libretro/snes9x|204ea1c0b851f960cbf223075eb1c25641cb483c|506b07a775401f9357258fdae0fb0638a6e0f82093657d294aa51c046dcee67c|a7a6434d1de91d01725b320f992dac49a1501169ff7dbe6cae56177bb9efeaa4|libretro|GIT_VERSION=204ea1c
+gpsp|libretro/gpsp|5819380c2ffb0900219d700a382ee68c464ebb99|1dfc919966cd58ce1d8f2580041d9bffe2e313d9442260c713ed0286a048a733|35a4971dd3c9685eae2018b688371dc343674b9a4597a87fc60bd92017d9fbea|.|platform=arm64 GIT_VERSION=5819380
+mednafen_supergrafx|libretro/beetle-supergrafx-libretro|9c11dcd213a79d57d2c86313971631af801f2cdc|7fbe720bd6173bac54e76b1f772b11179a3c5aae0f2d6e14f040df71311e2976|68913c2fbdc8f5ec6120185774a9fb1dc7b7d08002a328d85992c75832ba7c0f|.|GIT_VERSION=9c11dcd
 '
 
 if [ -n "$MISSING" ]; then
@@ -132,6 +150,7 @@ strip --strip-unneeded $SO
 		echo "  update its sha256 here." >&2
 		exit 1
 	fi
+	if [ -f "$ROOT/mk/$name-check.sh" ]; then sh "$ROOT/mk/$name-check.sh" "$so"; fi
 	cp "$so" "$VENDOR/cores/${name}_libretro.so"
 	echo "  built  $name ($pin)"
 	# Which patches are in it, for mk/payload.sh to hold it to

@@ -262,7 +262,11 @@ int main(void)
 	      "es|NAM|famicom, fds\n"
 	      "sys|Two|two|run:Emulators/Two/Two.sh,core|TWO|T.png|C4443A|gb\n"
 	      "brings|TWO|run:Emulators/Two/Two.sh|Bios/Two/a,Bios/Two/b\n"
-	      "brings|NAM|run:Emulators/None/None.sh|Bios/x\n", f);
+	      "brings|NAM|run:Emulators/None/None.sh|Bios/x\n"
+	      "takes|TWO|run:Emulators/Two/Two.sh|gb, gbc\n"
+	      "takes|TWO|run:Emulators/Two/Two.sh|zip\n"
+	      "takes|TWO|elsewhere|gb\n"
+	      "takes|NAM|core|nes\n", f);
 	fclose(f);
 
 	printf("reading:\n");
@@ -334,6 +338,25 @@ int main(void)
 		   "and the core field keeps its two cores");
 		s = find(&c, "Named");
 		ck(s && !s->brings_core[0] && !s->brings[0], "a brings line for a core the shelf lacks is none");
+
+		s = find(&c, "Two");
+		ck(s && s->ntakes == 1 && cfg_has_takes(s), "takes| gives a core of the shelf what it opens, once");
+		ck(s && cfg_core_takes(s, "run:Emulators/Two/Two.sh", "gb") &&
+		   cfg_core_takes(s, "run:Emulators/Two/Two.sh", "GBC"),
+		   "a kind on its list, in any case, the spaces after a comma dropped");
+		ck(s && !cfg_core_takes(s, "run:Emulators/Two/Two.sh", "zip") &&
+		   !cfg_core_takes(s, "run:Emulators/Two/Two.sh", "g"),
+		   "not one off it (the second line for the same core changes nothing), nor a part of one");
+		ck(s && cfg_core_takes(s, "core", "zip") && cfg_core_takes(s, "elsewhere", "zip"),
+		   "a core with no line takes every kind, and so does a line for a core the shelf lacks");
+		ck(s && cfg_core_takes(s, "run:Emulators/Two/Two.sh", "") &&
+		   cfg_core_takes(s, "run:Emulators/Two/Two.sh", NULL),
+		   "a kind not known is no kind a line can refuse");
+		s = find(&c, "Named");
+		ck(s && s->ntakes == 1 && !cfg_core_takes(s, "core", "fds") && cfg_core_takes(s, "core", "nes"),
+		   "a shelf of one core keeps its line: its games are its core's kinds alone");
+		s = find(&c, "Black");
+		ck(s && !s->ntakes && !cfg_has_takes(s), "a shelf with no takes line has none");
 		s = find(&c, "Black");
 		ck(s && !s->pace[0], "and a word that is neither smooth nor exact is no line: no Timing row");
 		s = find(&c, "Named");

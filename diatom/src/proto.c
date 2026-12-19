@@ -245,6 +245,8 @@ static void parse_line(char *line, diatom_msg *out)
 	else if (!strcmp(field, "SETHOTKEYS")) out->kind = DIATOM_MSG_SETHOTKEYS;
 	else if (!strcmp(field, "PLAYER2"))    out->kind = DIATOM_MSG_PLAYER2;
 	else if (!strcmp(field, "SETPLAYER2")) out->kind = DIATOM_MSG_SETPLAYER2;
+	else if (!strcmp(field, "SAME"))       out->kind = DIATOM_MSG_SAME;
+	else if (!strcmp(field, "SETSAME"))    out->kind = DIATOM_MSG_SETSAME;
 	else if (!strcmp(field, "SETPOWERHOLD")) out->kind = DIATOM_MSG_SETPOWERHOLD;
 	else if (!strcmp(field, "SETHUD"))       out->kind = DIATOM_MSG_SETHUD;
 	else if (!strcmp(field, "SETRUMBLE"))    out->kind = DIATOM_MSG_SETRUMBLE;
@@ -559,6 +561,15 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * ffwd key. Not for Max: SELECT+R2 past 3x reaches it under any
 		 * launcher, and one that reads x as a number says 0x; the two
 		 * ship together. */
+		/* Later still, the Microphone: an eleventh hotkey, mic, Y from
+		 * the start, held and not pressed: from its chord until its key
+		 * is let go, a core with a microphone open
+		 * (RETRO_ENVIRONMENT_GET_MICROPHONE_INTERFACE, src/mic.h) reads a
+		 * blow, and silence otherwise; nothing is said for it. A launcher
+		 * that leaves the keys at ZyperOS's own sends no hotkeys=, and
+		 * Diatom's own have mic:y; one that sends mic: to an old Diatom
+		 * has the whole string refused and the shoulders' four kept. The
+		 * two ship together. */
 		/* proto=13 moves the speed and adds the quick slot: SELECT+R2 and
 		 * SELECT+L2 step it in halves, so SPEED's x may be "1.5", and MENU+R1
 		 * does nothing; SELECT+R1 and SELECT+L1 send HOTKEY key=save|load,
@@ -575,6 +586,13 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * system's RetroPad bits) and players= (2 to 4, the guests ports 1
 		 * to players-1), the NES's 0x01FD and 2 when not said, and PLAYER2
 		 * says both while it is on. */
+		/* SETSAME on=1|0: Same Buttons, the handheld's own buttons player
+		 * 2's too (port 1 answers as port 0), for a game played in turns,
+		 * answered SAME on=1|0; on only while a game runs and no guest of
+		 * SETPLAYER2 has port 1, which an on=1 there turns off. Additive,
+		 * so proto stays 14: an old Diatom ignores the verb and never
+		 * answers, so the launcher's ask waits out its half second and
+		 * says it did not turn on. */
 		/* SETPOWERHOLD on=1 ms= at= | on=0 [done=1]: POWER held over a game,
 		 * with the launcher's Power Button on Hold; the port draws the
 		 * settings pill filling on its own clock (diatom_port_power_hold).

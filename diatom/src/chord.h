@@ -67,6 +67,13 @@ typedef enum {
 	CHORD_RESET,      /* reset the game, asked first */
 	CHORD_QUIT,       /* quit, as MENU then X */
 	CHORD_FFWD,       /* fast forward on or off: 1x and the speed it is given */
+	/* SELECT+Y, held: the microphone hears a blow from the chord until its
+	 * key is let go (chord_holding, src/mic.h), for a DS game that asks the
+	 * player to blow or shout on a handheld with no microphone. A hotkey
+	 * only while a core has a microphone open (main.c's live keys), so in
+	 * every other game, and in a DS game until it listens, SELECT+Y is the
+	 * game's as it always was. */
+	CHORD_MIC,
 	CHORD_ACTS
 } chord_act;
 
@@ -116,6 +123,12 @@ bool chord_keys_parse(const char *spec, int key[CHORD_ACTS]);
 
 /* The buttons the acts are on, for chord_turn's `live` */
 uint32_t chord_keys(const chord *c);
+
+/* An act held, after the turn: its key went down as its chord (o.took) and
+ * is still down, SELECT let go or not, as the core never sees it until it
+ * is let go. The microphone hears for as long as this is true. A tap between
+ * two polls (chord_view) is held for that one turn. */
+bool chord_holding(const chord *c, chord_act a);
 
 /* An act's key as a mask, 0 for none */
 uint32_t chord_key_of(const chord *c, chord_act a);

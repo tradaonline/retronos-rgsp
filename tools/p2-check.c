@@ -33,6 +33,9 @@ static const char *g_answer = "PLAYER2\ton=1\tbuttons=0x01FD\tplayers=2";
 static const char *g_queue[QUEUE_MAX];
 static int      g_queued;
 static bool     g_diatom_on;
+/* SETSAME's answer: 1 a Diatom that takes it while no guest has port 1,
+ * 0 one that refuses it, -1 one that never answers (from before it) */
+static int      g_same_ans = 1;
 static bool     g_resident_ok = true;
 static bool     g_hotspot_ok = true;
 static bool     g_mdns_ok = true;
@@ -82,6 +85,11 @@ static bool f_resident(const char *line)
 		if (g_answer) g_diatom_on = on && strstr(g_answer, "\ton=1") != NULL;
 		if (a && g_queued < QUEUE_MAX) g_queue[g_queued++] = a;
 	}
+	if (!strncmp(line, "SETSAME\t", 8) && g_same_ans >= 0 && g_queued < QUEUE_MAX) {
+		bool on = strstr(line, "\ton=1") != NULL && g_same_ans == 1 && !g_diatom_on;
+
+		g_queue[g_queued++] = on ? "SAME\ton=1" : "SAME\ton=0";
+	}
 	return true;
 }
 
@@ -89,11 +97,16 @@ static bool f_resident(const char *line)
  * written down only when there was one, as the line it took. */
 static bool f_answer(const char *prefix, char *out, unsigned n, unsigned ms)
 {
+	int k;
+
 	if (ms) say("answer %s", prefix);
-	if (!g_queued) return false;
-	if (!ms) say("waiting %s", g_queue[0]);
-	snprintf(out, n, "%s", g_queue[0]);
-	memmove(g_queue, g_queue + 1, (size_t)--g_queued * sizeof g_queue[0]);
+	/* The oldest that starts with `prefix`, as plat_resident_sync_line
+	 * takes only such a line */
+	for (k = 0; k < g_queued && strncmp(g_queue[k], prefix, strlen(prefix)); k++) ;
+	if (k == g_queued) return false;
+	if (!ms) say("waiting %s", g_queue[k]);
+	snprintf(out, n, "%s", g_queue[k]);
+	memmove(g_queue + k, g_queue + k + 1, (size_t)(--g_queued - k) * sizeof g_queue[0]);
 	return true;
 }
 
@@ -195,6 +208,7 @@ static void fresh(void)
 	g_answer = "PLAYER2\ton=1\tbuttons=0x01FD\tplayers=2";
 	g_queued = 0;
 	g_diatom_on = false;
+	g_same_ans = 1;
 	g_resident_ok = g_hotspot_ok = g_mdns_ok = g_cable_ready = true;
 	g_ready_asks = 0;
 	g_spawn_fails = g_alive = g_ignores_term = false;
@@ -268,6 +282,142 @@ static void offered_only_on_nes(void)
 	fresh();
 	CHECK(!p2_start("snes9x2010", P2_HOTSPOT) && p2_state_now() == P2_OFF && g_nlog == 0);
 	CHECK(!p2_start("fceumm", P2_NO_LINK) && p2_state_now() == P2_OFF && g_nlog == 0);
+}
+
+/* Same Buttons' systems (p2.h): exactly the lab's list, by the system's
+ * tag, and every system in config/systems.cfg is one of the two, so a
+ * system added later is decided, not left out by a count */
+static void same_systems(void)
+{
+	static const char *const yes[] = {
+		"NES", "SFC", "MD", "SMS", "SG1000", "PCE", "A2600", "A7800", "COLECO", "NEOGEO",
+		"ARCADE", "MAME", "PS1", "SATURN", "SEGACD", "32X", "3DO", "NEOCD", "MSX2", "VECTREX",
+		"A5200", "TIC80", NULL,
+	};
+	/* One controller (two players over the Link Cable, or none), the N64
+	 * and the Dreamcast's three (later, after a test each), and programs of
+	 * their own */
+	static const char *const no[] = {
+		"GB", "GBC", "GBA", "GG", "LYNX", "NGP", "NGPC", "WS", "WSC", "VB", "PKMINI", "NDS",
+		"PSP", "GW", "N64", "DC", "NAOMI", "AW", "J2ME", "DOOM", "SCUMMVM", "PICO8", "OPENBOR",
+		"PRT", NULL,
+	};
+	char line[512];
+	FILE *f;
+	int i, seen = 0;
+
+	for (i = 0; yes[i]; i++) {
+		if (!p2_same_offered(yes[i])) printf("  Same Buttons not offered on %s\n", yes[i]);
+		CHECK(p2_same_offered(yes[i]));
+	}
+	for (i = 0; no[i]; i++) {
+		if (p2_same_offered(no[i])) printf("  Same Buttons offered on %s\n", no[i]);
+		CHECK(!p2_same_offered(no[i]));
+	}
+	CHECK(!p2_same_offered("") && !p2_same_offered(NULL) && !p2_same_offered("nes"));
+	/* Every system the shelf has is one or the other */
+	f = fopen("config/systems.cfg", "r");
+	CHECK(f != NULL);
+	while (f && fgets(line, sizeof line, f)) {
+		char *p = line, *tag;
+		int field, k;
+		bool listed = false;
+
+		if (strncmp(line, "sys|", 4)) continue;
+		for (field = 0; field < 4 && p; field++) p = strchr(p, '|') ? strchr(p, '|') + 1 : NULL;
+		if (!p) continue;
+		tag = p;
+		tag[strcspn(tag, "|\n")] = '\0';
+		for (k = 0; yes[k]; k++) listed |= !strcmp(yes[k], tag);
+		for (k = 0; no[k]; k++) listed |= !strcmp(no[k], tag);
+		if (!listed) printf("  system %s is in neither list: decide Same Buttons for it\n", tag);
+		CHECK(listed);
+		seen++;
+	}
+	if (f) fclose(f);
+	CHECK(seen >= 40);
+}
+
+/* Same Buttons on and off: SETSAME and its SAME answer, an old answer read
+ * away first, refused or unanswered said, the phone winning, this play only */
+static void same_buttons(void)
+{
+	static const char *const on[] = { "resident SETSAME\ton=1", "answer SAME\t", NULL };
+	static const char *const off[] = { "resident SETSAME\ton=0", "answer SAME\t", NULL };
+	static const char *const stale[] = { "waiting SAME\ton=0", "resident SETSAME\ton=1",
+	                                     "answer SAME\t", NULL };
+	static const char *const silent[] = { "resident SETSAME\ton=1", "answer SAME\t",
+	                                      "resident SETSAME\ton=0", NULL };
+	static const char *const phone[] = { "resident SETSAME\ton=0", "answer SAME\t", SET_ON,
+	                                     "answer PLAYER2\t", "theme", "hotspot_start", NULL };
+	bool v = true;
+	int n;
+
+	CHECK(p2_same_answer("SAME\ton=1", &v) && v);
+	CHECK(p2_same_answer("SAME\ton=0", &v) && !v);
+	CHECK(!p2_same_answer("SETSAME\ton=1", &v) && !p2_same_answer("SAME", &v));
+	CHECK(!p2_same_answer("SAMEX\ton=1", &v) && !p2_same_answer(NULL, &v));
+
+	fresh();
+	CHECK(!p2_same_on() && p2_choice_now() == P2_CHOICE_OFF);
+	CHECK(p2_same_set(true) && log_is(0, on));
+	CHECK(p2_same_on() && p2_choice_now() == P2_CHOICE_SAME);
+	n = g_nlog;
+	CHECK(p2_same_set(false) && log_is(n, off));
+	CHECK(!p2_same_on() && p2_choice_now() == P2_CHOICE_OFF);
+
+	/* An answer nothing read is read away, not taken for this one's */
+	fresh();
+	g_queue[g_queued++] = "SAME\ton=0";
+	CHECK(p2_same_set(true) && log_is(0, stale) && p2_same_on());
+
+	/* A Diatom that refuses it, and one that never answers (told off) */
+	fresh();
+	g_same_ans = 0;
+	CHECK(!p2_same_set(true) && !p2_same_on() && log_is(0, on));
+	fresh();
+	g_same_ans = -1;
+	CHECK(!p2_same_set(true) && !p2_same_on() && log_is(0, silent));
+
+	/* The phone wins: Same Buttons said off before Diatom shares the game */
+	fresh();
+	CHECK(p2_same_set(true));
+	n = g_nlog;
+	CHECK(p2_start("fceumm", P2_HOTSPOT) && log_is(n, phone));
+	CHECK(!p2_same_on() && p2_choice_now() == P2_CHOICE_PHONE);
+	/* ...and while a phone can join, Same Buttons is refused, nothing sent */
+	n = g_nlog;
+	CHECK(!p2_same_set(true) && g_nlog == n && !p2_same_on());
+	g_hs = HOTSPOT_UP;
+	ticks(200);
+	CHECK(!p2_same_set(true) && !p2_same_on());
+	/* The phone stopped: off, and Same Buttons does not come back */
+	p2_stop();
+	CHECK(p2_choice_now() == P2_CHOICE_OFF && !p2_same_on());
+	/* ...and it can be turned on again */
+	CHECK(p2_same_set(true) && p2_same_on());
+
+	/* This play only: the game's end takes it */
+	p2_game_over();
+	CHECK(!p2_same_on() && p2_choice_now() == P2_CHOICE_OFF);
+}
+
+/* What is said over the game as it goes on after the menu: the pop-up at
+ * each change of Same Buttons, Same Buttons Off when the phone took it, and
+ * the notice while the phone waits for a friend */
+static void same_said(void)
+{
+	const p2_choice OFF = P2_CHOICE_OFF, SAME = P2_CHOICE_SAME, PHONE = P2_CHOICE_PHONE;
+
+	CHECK(p2_said(OFF, OFF) == P2_SAY_NOTHING && p2_said(SAME, SAME) == P2_SAY_NOTHING);
+	CHECK(p2_said(PHONE, PHONE) == P2_SAY_NOTHING);
+	CHECK(p2_said(OFF, SAME) == P2_SAY_ROW && p2_said(SAME, OFF) == P2_SAY_ROW);
+	CHECK(p2_said(PHONE, OFF) == P2_SAY_ROW && p2_said(PHONE, SAME) == P2_SAY_ROW);
+	CHECK(p2_said(SAME, PHONE) == P2_SAY_SAME_OFF);
+	CHECK(p2_said(OFF, PHONE) == P2_SAY_NOTHING);
+	CHECK(p2_waiting_said(PHONE, P2_WAITING));
+	CHECK(!p2_waiting_said(PHONE, P2_CONNECTED) && !p2_waiting_said(SAME, P2_OFF));
+	CHECK(!p2_waiting_said(OFF, P2_FAILED));
 }
 
 /* The cable when a computer is on it, then the Wi-Fi network the handheld
@@ -1340,6 +1490,9 @@ int main(void)
 	pin_count_lasts();
 	network_joins();
 	network_failures();
+	same_systems();
+	same_buttons();
+	same_said();
 	if (fails) { printf("p2: %d failed\n", fails); return 1; }
 	printf("p2: ok\n");
 	return 0;

@@ -14,11 +14,20 @@
  * An action has one chord and a chord does one action: a clash is a swap.
  *
  * The first four are ZyperOS's from the start (SELECT+R1 quick save, +L1
- * quick load, +R2 faster, +L2 slower); the rest are None until set. Home
- * (MENU+START held) and POWER are no hotkeys here: they never change.
+ * quick load, +R2 faster, +L2 slower), and the Microphone (SELECT+Y); the
+ * rest are None until set. Home (MENU+START held) and POWER are no hotkeys
+ * here: they never change.
  *
- * Fast Forward (2026-11-23, asked for on the Discord) is last here, and
- * listed after Slower (hk_order).
+ * Fast Forward (2026-11-23, asked for on the Discord) is listed after
+ * Slower (hk_order).
+ *
+ * The Microphone (1.1.2) is held, not pressed: while its keys are held a
+ * DS game hears a blow into its microphone (Diatom's src/mic.h), for the
+ * games that ask the player to blow or shout on a handheld with none. Y
+ * is no other hotkey's from the start on any handheld, and in every other
+ * game, and in a DS game until it listens, SELECT+Y stays the game's
+ * (Diatom makes it a hotkey only while a core has the microphone open).
+ * Last in the list.
  *
  * The Screenshot is no hotkey of these (2026-11-28: there is
  * one Screenshot hotkey, and it works anywhere): it is MENU's chord
@@ -29,11 +38,12 @@ typedef enum {
 	HK_SAVE, HK_LOAD, HK_FASTER, HK_SLOWER,
 	HK_SHADER, HK_DISPLAY, HK_RESET, HK_QUIT,
 	HK_FFWD,
+	HK_MIC,
 	HK_ACTS
 } hk_act;
 
 /* The actions in the order the lists show them: Fast Forward beside the
- * speed's steps */
+ * speed's steps, the Microphone last */
 extern const hk_act hk_order[HK_ACTS];
 
 /* Fast Forward's speed, the one it turns on from 1x: 1.5x, 2x, 3x or Max
@@ -54,8 +64,8 @@ typedef struct {
 	signed char ff;               /* Fast Forward's speed, HK_FF_* */
 } hk_table;
 
-/* ZyperOS's own: the four with their shoulders, the rest None, Fast
- * Forward's speed 2x */
+/* ZyperOS's own: the four with their shoulders, the Microphone on Y, the
+ * rest None, Fast Forward's speed 2x */
 void hk_default(hk_table *t);
 
 bool hk_equal(const hk_table *a, const hk_table *b);

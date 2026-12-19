@@ -12,6 +12,7 @@
 #include "notice.h"
 #include "noticeart.h"
 #include "platform.h"
+#include "status.h"
 #include "ui.h"
 
 #define NOTICE_MAX_W 1024        /* Diatom refuses anything wider */
@@ -256,6 +257,41 @@ SDL_Surface *notice_heat_mark(int size, ds_rgb ink, ds_rgb fill)
 	return s;
 }
 
+/* The status corner's battery mark (DESIGN.md 11.12) as the low battery
+ * shows it, at the critical level off the charger: its outline and the
+ * sliver of its fill in **warning** (status_marks_render's own drawing, as
+ * the start with a battery too low has it, 11.24). In a square `size`
+ * pixels on a side, the badge's place, as wide as the square and in the
+ * middle of its height, the rest clear: ARGB8888, straight alpha. NULL when
+ * it cannot be made. */
+static SDL_Surface *battery_mark(int size, int theme_ix)
+{
+	const status_marks m = { .wifi = STATUS_WIFI_NONE, .batt = STATUS_BATT_CRITICAL };
+	SDL_Surface *s;
+	uint32_t *px;
+	int mw, mh, y;
+	float k;
+
+	if (size <= 0) return NULL;
+	/* The mark's own buffer (STATUS_PAD round it) as wide as the square */
+	status_marks_size(&m, 1.0f, &mw, &mh);
+	k = (float)size / (float)mw;
+	status_marks_size(&m, k, &mw, &mh);
+	if (mw > size) mw = size;
+	if (mh > size) mh = size;
+	if (!(px = calloc((size_t)mw * (size_t)mh, 4))) return NULL;
+	status_marks_render(px, mw, mh, mw, k, theme_ix, &m);
+	s = SDL_CreateRGBSurfaceWithFormat(0, size, size, 32, SDL_PIXELFORMAT_ARGB8888);
+	if (s) {
+		SDL_FillRect(s, NULL, 0);
+		for (y = 0; y < mh; y++)
+			memcpy((uint8_t *)s->pixels + (size_t)((size - mh) / 2 + y) * s->pitch +
+			       (size_t)((size - mw) / 2) * 4, px + (size_t)y * mw, (size_t)mw * 4);
+	}
+	free(px);
+	return s;
+}
+
 static bool render(const char *heading, const char *body, const char *badge,
                    notice_mark mark, unsigned look, int value, int target,
                    const char *path, int theme_ix);
@@ -347,6 +383,7 @@ static bool render(const char *heading, const char *body, const char *badge,
 		if (bs) SDL_FillRect(bs, NULL, 0);
 	}
 	if (!bs && mark == NOTICE_MARK_HEAT) bs = notice_heat_mark(th - pady, t->warning, t->warning);
+	if (!bs && mark == NOTICE_MARK_BATTERY) bs = battery_mark(th - pady, theme_ix);
 	/* No art on the card for it, or none yet: the plain badge, the badge's
 	 * own size and corners, so the slab is the same shape when the art lands.
 	 * A progress notice is of an achievement not won, and looks it. */

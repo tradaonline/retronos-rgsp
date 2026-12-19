@@ -26,6 +26,7 @@ static void ck(int cond, const char *what)
 #define A     DIATOM_BIT(DIATOM_BTN_A)
 #define B     DIATOM_BIT(DIATOM_BTN_B)
 #define X     DIATOM_BIT(DIATOM_BTN_X)
+#define Y     DIATOM_BIT(DIATOM_BTN_Y)
 #define START DIATOM_BIT(DIATOM_BTN_START)
 #define MENU  DIATOM_BIT(DIATOM_BTN_MENU)
 #define ALL   CHORD_KEYS
@@ -393,7 +394,76 @@ static void keys_from_launcher(void)
 	   "chord_keys: Y alone");
 	/* a reset is the keys from the start again */
 	chord_reset(&c);
-	ck(chord_keys(&c) == CHORD_KEYS, "chord_reset: the shoulders' four again");
+	ck(chord_keys(&c) == (CHORD_KEYS | Y), "chord_reset: the shoulders' four and the Microphone's Y again");
+}
+
+/* The Microphone (CHORD_MIC): SELECT+Y from the start, and held, not
+ * pressed: chord_holding from its chord until Y is let go, SELECT let go
+ * first or not; never while Y is no hotkey (no core listens), where
+ * SELECT+Y is the game's as it was */
+static void microphone(void)
+{
+	int key[CHORD_ACTS], def[CHORD_ACTS], i;
+	uint32_t h[MAXT] = { 0 }, was = 0, vis[MAXT];
+	bool hold[MAXT];
+	chord c;
+
+	chord_default_keys(def);
+	ck(def[CHORD_MIC] == DIATOM_BTN_Y, "the Microphone: SELECT+Y from the start");
+	for (i = 0; i < CHORD_ACTS; i++)
+		ck(i == CHORD_MIC || def[i] != DIATOM_BTN_Y, "and Y no other act's from the start");
+	ck(chord_keys_parse("save:r1,mic:x", key) && key[CHORD_MIC] == DIATOM_BTN_X && key[CHORD_LOAD] == -1,
+	   "mic:x, a launcher's key for it");
+	ck(chord_keys_parse("save:r1", key) && key[CHORD_MIC] == -1, "and none where the launcher gives none");
+
+	/* SELECT down at 2, Y at 5, SELECT let go at 10, Y at 20 */
+	fill(h, 2, 8, SEL);
+	fill(h, 5, 15, Y);
+	/* a tap of SELECT+Y: one turn of both */
+	fill(h, 30, 3, SEL);
+	fill(h, 31, 1, Y);
+	chord_reset(&c);
+	for (i = 0; i < 40; i++) {
+		chord_out o = chord_turn(&c, h[i], was, (uint64_t)(1000 + i * TURN_MS), chord_keys(&c));
+
+		vis[i] = (h[i] & ~o.hide) | o.give;
+		hold[i] = chord_holding(&c, CHORD_MIC);
+		was = h[i];
+	}
+	ck(!hold[4] && hold[5], "held from Y's turn under SELECT");
+	ck(hold[9] && hold[10] && hold[19], "and while Y is held, SELECT let go at 10 or not");
+	ck(!hold[20] && !hold[25], "not from the turn Y is let go");
+	ck(hold[31] && !hold[32], "a quick SELECT+Y: held its one turn");
+	{
+		bool y_seen = false;
+
+		for (i = 0; i < 40; i++) y_seen |= (vis[i] & Y) != 0;
+		ck(!y_seen, "and the game never sees that Y");
+	}
+
+	/* No core listens: Y is no hotkey, SELECT+Y the game's, nothing held */
+	memset(h, 0, sizeof h);
+	fill(h, 2, 12, SEL);
+	fill(h, 5, 3, Y);
+	chord_reset(&c);
+	was = 0;
+	for (i = 0; i < 20; i++) {
+		chord_out o = chord_turn(&c, h[i], was, (uint64_t)(1000 + i * TURN_MS),
+		                         chord_keys(&c) & ~chord_key_of(&c, CHORD_MIC));
+
+		vis[i] = (h[i] & ~o.hide) | o.give;
+		hold[i] = chord_holding(&c, CHORD_MIC);
+		ck(!(o.acts & (1u << CHORD_MIC)), "no core listens: no act for SELECT+Y");
+		was = h[i];
+	}
+	ck(!hold[5] && !hold[6], "no core listens: nothing held");
+	ck((vis[5] & (SEL | Y)) == (SEL | Y), "and SELECT+Y reaches the game, both, on Y's turn");
+
+	/* The Microphone on X, Y the game's again */
+	ck(chord_keys_parse("mic:x", key), "mic:x");
+	chord_reset(&c);
+	chord_set_keys(&c, key);
+	ck(chord_keys(&c) == X && chord_key_of(&c, CHORD_MIC) == X, "the Microphone's key is X alone");
 }
 
 /* A slow game's turns (chord_view, as main.c's sel_poll feeds the rule): a
@@ -574,6 +644,7 @@ int main(void)
 	live_keys();
 	presses();
 	keys_from_launcher();
+	microphone();
 	taps();
 	printf("chord: %d passed, %d failed\n", g_pass, g_fail);
 	return g_fail ? 1 : 0;

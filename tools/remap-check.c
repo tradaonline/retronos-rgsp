@@ -324,7 +324,7 @@ static bool gives(const char *tag, const rm_table *t, int button, const char *wa
 	};
 	char s[64];
 
-	ctl_remap_say(tag, NULL, t->b[button], s, sizeof s);
+	ctl_remap_say(tag, NULL, NULL, t->b[button], s, sizeof s);
 	if (strcmp(s, want)) printf("    %s: %s gives \"%s\", wanted \"%s\"\n", tag, NAME[button], s, want);
 	return !strcmp(s, want);
 }
@@ -416,7 +416,7 @@ static bool says(const char *tag, rm_choice c, const char *want)
 {
 	char s[64];
 
-	ctl_remap_say(tag, NULL, c, s, sizeof s);
+	ctl_remap_say(tag, NULL, NULL, c, s, sizeof s);
 	if (strcmp(s, want)) printf("    %s said \"%s\", wanted \"%s\"\n", tag, s, want);
 	return !strcmp(s, want);
 }
@@ -428,17 +428,17 @@ static void choices_dc(void)
 		"Turbo A", "Turbo B", "Turbo X", "Turbo Y", "Nothing"
 	};
 	rm_choice c[24];
-	int n = ctl_remap_choices("DC", NULL, DC_MAP, c, 24), i;
+	int n = ctl_remap_choices("DC", NULL, NULL, DC_MAP, c, 24), i;
 	bool ok = n == 12;
 
 	for (i = 0; ok && i < n; i++) {
 		char s[64];
 
-		ctl_remap_say("DC", NULL, c[i], s, sizeof s);
+		ctl_remap_say("DC", NULL, NULL, c[i], s, sizeof s);
 		if (strcmp(s, want[i])) { printf("    %d: \"%s\" not \"%s\"\n", i, s, want[i]); ok = false; }
 	}
 	/* a short list is cut, not overrun */
-	ok = ok && ctl_remap_choices("DC", NULL, DC_MAP, c, 5) == 5;
+	ok = ok && ctl_remap_choices("DC", NULL, NULL, DC_MAP, c, 5) == 5;
 	ok = ok && c[11].to == RM_NONE;
 	report(ok, "choices_dc");
 }
@@ -446,16 +446,16 @@ static void choices_dc(void)
 static void choices_others(void)
 {
 	rm_choice c[24];
-	int n = ctl_remap_choices("PS1", NULL, "", c, 24);
+	int n = ctl_remap_choices("PS1", NULL, NULL, "", c, 24);
 	/* the PlayStation: four faces, six others, four turbos, nothing */
 	bool ok = n == 4 + 6 + 4 + 1;
 
 	/* circle, cross, triangle, square first */
 	ok = ok && c[0].to == RT_A && c[1].to == RT_B && c[2].to == RT_X && c[3].to == RT_Y;
 	ok = ok && says("PS1", c[1], PAD_CROSS) && says("PS1", (rm_choice){ RT_B, 3 }, "Turbo " PAD_CROSS);
-	ok = ok && ctl_remap_choices("NOPE", NULL, "", c, 24) == 0;
+	ok = ok && ctl_remap_choices("NOPE", NULL, NULL, "", c, 24) == 0;
 	/* the N64: its cap A gives the core's B, which the N64 calls A */
-	n = ctl_remap_choices("N64", NULL, N64_MAP, c, 24);
+	n = ctl_remap_choices("N64", NULL, NULL, N64_MAP, c, 24);
 	ok = ok && n > 0 && says("N64", c[0], "A") && says("N64", c[1], "B");
 	report(ok, "choices_others");
 }

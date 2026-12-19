@@ -10,6 +10,7 @@
 #include <strings.h>
 #include <sys/stat.h>
 
+#include "macfiles.h"
 #include "rajson.h"
 
 /* The most of any one file that is read: a port.json is a kilobyte or two, a
@@ -574,7 +575,7 @@ static bool find_in(const char *dir, const char *prefix, const char *suffix, con
 		size_t l = strlen(e->d_name), sl = strlen(suffix), pl = strlen(prefix);
 		char path[1024];
 
-		if (e->d_name[0] == '.' || l < sl + pl) continue;
+		if (card_hidden_name(e->d_name) || l < sl + pl) continue;
 		if (strncasecmp(e->d_name, prefix, pl) || strcasecmp(e->d_name + l - sl, suffix)) continue;
 		snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
 		if (!is_file(path)) continue;
@@ -646,7 +647,7 @@ bool port_doc_read(const char *script, port_doc *out)
 		int looked = 0;
 
 		while (d && (e = readdir(d)) && looked < 400) {
-			if (e->d_name[0] == '.' || !strcasecmp(e->d_name, "PortMaster")) continue;
+			if (card_hidden_name(e->d_name) || !strcasecmp(e->d_name, "PortMaster")) continue;
 			snprintf(path, sizeof path, "%s/%s", ports, e->d_name);
 			if (!is_dir(path)) continue;
 			looked++;

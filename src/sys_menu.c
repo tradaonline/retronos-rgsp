@@ -54,6 +54,7 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		if (u->no_wifi && !u->cable_xfer && r == PM_XFER) continue;
 		if (u->no_bt && r == PM_BT) continue;
 		if (u->no_developer && r == PM_DEVELOPER) continue;
+		if (u->no_devtools && r == PM_DEVTOOLS) continue;
 		if (!u->update && (r == PM_UPDATE || r == PM_CHANNEL)) continue;
 		if (u->no_lights && r == PM_LIGHTS) continue;
 		if (u->no_charge_limit && r == PM_CHARGE) continue;
@@ -96,7 +97,7 @@ pm_tab sys_menu_tab_of(pm_row r)
 	case PM_FN_SWITCH: case PM_POWER: case PM_SLEEP:
 	case PM_CHARGE: case PM_LIGHTS: case PM_STORAGE: case PM_UPDATE: case PM_CHANNEL:
 		return PT_SYSTEM;
-	case PM_ABOUT: case PM_CONTROLS: case PM_TOUR:
+	case PM_ABOUT: case PM_CONTROLS: case PM_TOUR: case PM_DEVTOOLS:
 		return PT_ABOUT;
 	case PM_ROWS:
 		break;
@@ -774,6 +775,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* The first-launch tutorial again, as often as anyone likes. Needs
 	 * nothing either: it is drawn from shapes, not from the library. */
 	full[PM_TOUR]         = (menu_row){ T(S_SYSMENU_TUTORIAL), NULL, true  };
+	full[PM_DEVTOOLS]     = (menu_row){ T(S_SYSMENU_DEVTOOLS), NULL, true  };
 	full[PM_DEVELOPER]    = (menu_row){ T(S_SYSMENU_DEVELOPER),
 	                                   u->developer ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
 	/* Ask or Automatic, stepped round; Automatic says its one risk once,

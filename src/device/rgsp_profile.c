@@ -7,6 +7,7 @@
  *   - Input: ANBERNIC-keys (ABS_HAT0X/Y D-pad, EV_FF rumble) + axp2202-pek */
 #include "profile.h"
 #include "rgsp_input.h"
+#include "rgsp_gpio.h"
 
 extern const dev_default dev_coreopts_rgsp[];
 
@@ -81,4 +82,6 @@ const device_profile device_profile_rgsp = {
 	.wifi = DEV_WIFI_BUILTIN,
 	.thermal_zones = rgsp_zones,
 	.batt_empty_mv = 3400,
+	.gpio = DEV_GPIO(RGSP_GPIO),
+	.usb_5v = NULL,
 };

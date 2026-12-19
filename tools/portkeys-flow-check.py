@@ -41,8 +41,9 @@ with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
                 '-I' + str(root / 'tools'), '-I' + str(root / 'diatom/src'),
                 '-I' + str(root / 'diatom/include'), str(root / 'tools/portkeys-flow-check.c'),
                 str(root / 'tools/pkkeys.c'), str(root / 'src/powerhold.c'), str(root / 'src/battempty.c'),
+                str(root / 'src/status.c'), str(root / 'src/look.c'), str(root / 'src/canvas.c'),
                 str(root / 'tools/pkhot.c'), str(root / 'diatom/src/chord.c'), str(root / 'src/idle.c'),
                 str(root / 'src/menukeys.c'), str(root / 'src/hotkeys.c'),
-                '-lsqlite3', '-o', binary]
+                '-lsqlite3', '-lm', '-o', binary]
     subprocess.run(command, check=True)
     subprocess.run([binary], check=True, timeout=15)

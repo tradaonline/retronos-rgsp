@@ -349,6 +349,12 @@ typedef enum {
 	DIATOM_MSG_PLAYER2,    /* report whether it is on, and what it gives */
 	DIATOM_MSG_SETPLAYER2, /* turn it on or off: `on` = 1 | 0; for an on,
 	                        * `buttons` and `players` */
+	/* Same Buttons (ZyperOS's in-game Player 2 row): the handheld's own
+	 * buttons are player 2's too, port 1 answering as port 0, for a game
+	 * played in turns on one handheld. Only while a game is loaded, and
+	 * never while a guest has port 1 (env.c's diatom_input_set_same). */
+	DIATOM_MSG_SAME,       /* report whether it is on */
+	DIATOM_MSG_SETSAME,    /* turn it on or off: `on` = 1 | 0 */
 	/* POWER held, with the launcher's Power Button on Hold: the settings
 	 * pill fills over the game while it is. `on` = 1 with `ms` (the hold's
 	 * length, in `count`) and `at` (how far it has got, in `index`); `on` =
@@ -542,6 +548,14 @@ uint32_t diatom_input_stick_keys(uint32_t *hold);
  * RUN that does not say so. SETLSTICK says it again over a game that runs
  * or is paused: the in-game menu's Controls tab's row. */
 void diatom_input_set_lstick(bool on);
+/* Same Buttons: port 1 answers as port 0, its joypad and its sticks, read
+ * through the same map, turbo and SELECT chords, so a game played in turns
+ * hears the same pad as player 2 (my pick in the Take Turns lab, 2026-12-10:
+ * both controllers at once). Port 1 is a guest's while player 2 is on
+ * (player2.h): a guest wins over this, whatever it says. Off at every RUN
+ * and every end of a game (main.c), and until said. */
+void diatom_input_set_same(bool on);
+bool diatom_input_same(void);
 /* The pad read now, and the pad as it is, with the left stick's d-pad in
  * both where RUN lstick=dpad says so: what Diatom reads the pad with, for
  * itself and for the core, in place of the port's own two */

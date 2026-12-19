@@ -110,6 +110,9 @@ mountpoint -q /mnt/SDCARD/ZyperOS || mount --bind /usr/share/retronos/ZyperOS /m
 /usr/sbin/rgsp-boot-update
 # A System Update the initramfs applied: its result for MENU > System Update
 [ -x /usr/share/retronos/ZyperOS/zyperos-update ] && /usr/share/retronos/ZyperOS/zyperos-update confirm >/dev/null 2>&1
+# Keep macOS from indexing the SD card or writing .fseventsd logs (matching launch.sh card_marks)
+[ -e /mnt/SDCARD/.metadata_never_index ] || { : > /mnt/SDCARD/.metadata_never_index; } 2>/dev/null || true
+[ -e /mnt/SDCARD/.fseventsd/no_log ] || { mkdir -p /mnt/SDCARD/.fseventsd && : > /mnt/SDCARD/.fseventsd/no_log; } 2>/dev/null || true
 export USERDATA_PATH=/mnt/SDCARD/.userdata/rgsp
 [ -f "$USERDATA_PATH/.asoundrc" ] || : > "$USERDATA_PATH/.asoundrc"
 export ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$USERDATA_PATH/.asoundrc

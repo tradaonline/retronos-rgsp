@@ -954,11 +954,11 @@ kb_result kb_prompt(SDL_Renderer *r, in_state *in, const char *title,
 					kb_move(&k.row, &k.col, KB_RIGHT);
 				}
 			}
-			if (in_repeat(in, IN_UP)) {
+			if (in_repeat_even(in, IN_UP)) {
 				kb_step_sound(in, IN_UP, &k, KB_UP);
 				kb_move(&k.row, &k.col, KB_UP);
 			}
-			if (in_repeat(in, IN_DOWN)) {
+			if (in_repeat_even(in, IN_DOWN)) {
 				kb_step_sound(in, IN_DOWN, &k, KB_DOWN);
 				kb_move(&k.row, &k.col, KB_DOWN);
 			}

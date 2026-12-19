@@ -20,6 +20,7 @@
 #include "menukeys_screen.h"
 #include "db.h"
 #include "devmode_screen.h"
+#include "devtools_screen.h"
 #include "diskpopup.h"
 #include "dl_screen.h"
 #include "romm_screen.h"
@@ -64,6 +65,7 @@
 #include "stickcal_screen.h"
 #include "sysmenu_screen.h"
 #include "devmode_screen.h"
+#include "devtools_screen.h"
 #include "diskpopup.h"
 #include "topbar.h"
 #include "tour_screen.h"
@@ -318,6 +320,7 @@ int shot_sgdb = -1;
 /* --scraper [3|4]: the Video Snaps page; ScreenScraper's page. MENU >
  * Scraper itself is --scraper-page (scraper_page_shot). */
 int shot_scraper = -1;
+const char *shot_devtools;
 int shot_about = -1;
 /* --about-scroll F: the story page scrolled F (0 to 1) of the way down, as
  * Up and Down would leave it. Left alone it is the top, where it opens. */
@@ -1249,7 +1252,7 @@ static int controls_fit_ports(app *a, const char *dev, int *pages)
 		snprintf(path, sizeof path, "%s/%s", dir, name);
 		port_doc_read(path, &doc);
 		g = (ctl_game){ "", "Ports", NULL, "", NULL, "sh", ctl_head_fits, a, true, NULL, &doc, false,
-		                CTL_STICK_TABLE };
+		                CTL_STICK_TABLE, NULL };
 		np = ctl_game_pages(&g);
 		for (p = 0; p < np; p++) {
 			menu_row rows[CTL_MAX_ROWS];
@@ -1312,7 +1315,7 @@ static void controls_fit_report(app *a)
 			for (e = 0; e < 2; e++) for (int st = CTL_STICK_TABLE; st <= CTL_STICK_ON; st++) {
 				ctl_game g = { s->tag, s->name, home_label(s->tag, s->name), s->map,
 				               plat_turbo_map(s->tag), e ? "fds" : "", ctl_head_fits, a,
-				               is_port(s), NULL, NULL, false, CTL_STICK_TABLE };
+				               is_port(s), NULL, NULL, false, CTL_STICK_TABLE, s->core };
 				int np;
 
 				if (e && strcmp(s->tag, "NES")) continue;
@@ -1849,6 +1852,11 @@ static void shot_compose_once(app *a)
 			                 &p, np, nn, icon);
 		}
 		if (icon) SDL_DestroyTexture(icon);
+		return;
+	}
+	if (shot_devtools) {
+		ui_scrim(a->r, 0);
+		if (!devtools_shot(a, shot_devtools)) fprintf(stderr, "--devtools: no such page: %s\n", shot_devtools);
 		return;
 	}
 	if (shot_about >= 0) {
@@ -2533,15 +2541,28 @@ static void shot_compose_once(app *a)
 			shot_notice_head = T(S_POPUP_CORESTATE_HEAD);
 			snprintf(pbody, sizeof pbody, "%s", T(S_POPUP_CORESTATE_BODY));
 		} else if (!strcmp(shot_popup, "player2_joined") || !strcmp(shot_popup, "player2_left")) {
-			/* A friend's browser joining NES Player 2 or leaving it
-			 * (p2op_notice) */
-			shot_notice_head = T(S_PLAYER2_NOTICE);
-			snprintf(pbody, sizeof pbody,
-			         T(!strcmp(shot_popup, "player2_joined") ? S_PLAYER2_JOINED : S_PLAYER2_LEFT), 2);
+			static char head[48];
+
+			snprintf(head, sizeof head, T(S_PLAYER2_PLAYER), 2);
+			shot_notice_head = head;
+			snprintf(pbody, sizeof pbody, "%s",
+			         T(!strcmp(shot_popup, "player2_joined") ? S_PLAYER2_JOINED : S_PLAYER2_LEFT));
 		} else if (!strcmp(shot_popup, "player2_stopped")) {
-			/* ...and Player 2 stopping by itself during the game */
-			shot_notice_head = T(S_PLAYER2_NOTICE);
+			shot_notice_head = T(S_PLAYER2_ROW);
 			snprintf(pbody, sizeof pbody, "%s", T(S_PLAYER2_STOPPED));
+		} else if (!strcmp(shot_popup, "player2_same") || !strcmp(shot_popup, "player2_off")) {
+			shot_notice_head = T(S_PLAYER2_ROW);
+			snprintf(pbody, sizeof pbody, "%s",
+			         T(!strcmp(shot_popup, "player2_same") ? S_PLAYER2_SAME : S_MENU_OFF_TITLE));
+		} else if (!strcmp(shot_popup, "player2_same_off")) {
+			shot_notice_head = T(S_PLAYER2_SAME);
+			snprintf(pbody, sizeof pbody, "%s", T(S_MENU_OFF_TITLE));
+		} else if (!strcmp(shot_popup, "player2_waiting") || !strcmp(shot_popup, "player2_computer")) {
+			shot_notice_head = T(S_PLAYER2_ROW);
+			snprintf(pbody, sizeof pbody,
+			         T(!strcmp(shot_popup, "player2_waiting") ? S_PLAYER2_PHONE_STATE
+			                                                  : S_PLAYER2_COMPUTER_STATE),
+			         T(S_PLAYER2_WAITING));
 		} else if (!strncmp(shot_popup, "link_", 5)) {
 			/* The Link Cable's (lop_notice): linked, lost, the other one
 			 * left */

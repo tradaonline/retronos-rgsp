@@ -2564,6 +2564,34 @@ void td_bounds(const td_pose *p, SDL_FRect *out)
 	g_measure = NULL;
 }
 
+td_view td_view_for(const td_model *m, unsigned keys)
+{
+	const td_view none = { 0.0f, 0.0f, 0.0f };
+
+	return m ? view_for(m, faces_of(m, keys)) : none;
+}
+
+bool td_key_spot(const td_pose *p, td_key k, SDL_FRect *out)
+{
+	const td_part *pa = p->model ? td_part_of(p->model, k) : NULL;
+	const td_art art = p->model ? p->model->art : TD_ART_PIXEL2;
+	view v;
+	SDL_FPoint c;
+	float y, rx, ry;
+
+	if (!pa || pa->face != TD_FACE_FRONT || pa->r <= 0.0f) return false;
+	view_of(&v, p);
+	if (v.cp <= 0.05f) return false;
+	if (art == TD_ART_PIXEL2) y = BODY_FRONT;
+	else if (art == TD_ART_SMARTPRO) y = SP_FRONT;
+	else y = (art == TD_ART_R36S ? &SLAB_R36S : &SLAB_BRICK)->front;
+	c = at(&v, pa->x, y, pa->z);
+	rx = pa->r * v.s * v.cp;
+	ry = pa->r * v.s * v.cq;
+	*out = (SDL_FRect){ c.x - rx, c.y - ry, 2.0f * rx, 2.0f * ry };
+	return true;
+}
+
 bool td_box_holds(const char *what, const td_pose *p, SDL_Rect box, SDL_FRect *reach)
 {
 	SDL_FRect b;

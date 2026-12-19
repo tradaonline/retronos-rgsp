@@ -89,5 +89,8 @@ int       eq_share_gain_get(void);
  * by the launcher as it starts and as it hands over to any other program.
  * False when the file could not be had. */
 bool      eq_share_cut(bool cut);
+/* ...and read: MP4 heard behind your PICO-8, for POWER's rule while music
+ * plays in the launcher over it (src/powerhold.h). False with no file. */
+bool      eq_share_cut_on(void);
 
 #endif

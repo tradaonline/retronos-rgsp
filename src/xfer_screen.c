@@ -641,6 +641,11 @@ static bool pack_logs(char *path, size_t pn, char *name, size_t nn)
 	return true;
 }
 
+bool xfer_logs_pack(char *path, size_t pn, char *name, size_t nn)
+{
+	return pack_logs(path, pn, name, nn);
+}
+
 /* A folder about to be deleted whole from Wi-Fi File Transfer, or a folder or file
  * about to be renamed there: if MP4 is playing or paused on that file or on
  * one in that folder, stop MP4 first. The shelf is rebuilt when the screen

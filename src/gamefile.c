@@ -61,7 +61,7 @@ static unsigned rd32(const unsigned char *p)
 	return (unsigned)p[0] | (unsigned)p[1] << 8 | (unsigned)p[2] << 16 | (unsigned)p[3] << 24;
 }
 
-int gamefile_zip_method(const char *path)
+int gamefile_zip_entry(const char *path, char *name, size_t n)
 {
 	unsigned char tail[66000 + 22], hdr[46];
 	unsigned cd_off = 0, cd_n = 0, best = 0, i;
@@ -70,6 +70,7 @@ int gamefile_zip_method(const char *path)
 	long size;
 	FILE *f;
 
+	if (name && n) name[0] = '\0';
 	if (!path || !(f = fopen(path, "rb"))) return -1;
 	fseek(f, 0, SEEK_END);
 	size = ftell(f);
@@ -86,6 +87,7 @@ int gamefile_zip_method(const char *path)
 		}
 	if (!cd_n || fseek(f, (long)cd_off, SEEK_SET) != 0) { fclose(f); return -1; }
 	for (i = 0; i < cd_n; i++) {
+		char entry[1024];
 		unsigned usize, nlen, skip;
 		char last = 0;
 
@@ -93,8 +95,13 @@ int gamefile_zip_method(const char *path)
 		usize = rd32(hdr + 24);
 		nlen = rd16(hdr + 28);
 		skip = rd16(hdr + 30) + rd16(hdr + 32);
-		if (nlen) {
-			if (fseek(f, (long)nlen - 1, SEEK_CUR) != 0 || fread(&last, 1, 1, f) != 1) break;
+		entry[0] = '\0';
+		if (nlen < sizeof entry) {
+			if (nlen && fread(entry, 1, nlen, f) != nlen) break;
+			entry[nlen] = '\0';
+			last = nlen ? entry[nlen - 1] : 0;
+		} else if (fseek(f, (long)nlen - 1, SEEK_CUR) != 0 || fread(&last, 1, 1, f) != 1) {
+			break;
 		}
 		if (fseek(f, (long)skip, SEEK_CUR) != 0) break;
 		/* A folder, or nothing in it: no game; else the largest, whatever
@@ -103,8 +110,15 @@ int gamefile_zip_method(const char *path)
 		if (usize > best) {
 			best = usize;
 			method = rd16(hdr + 10);
+			/* A name too long to keep is no name: its kind is not known */
+			if (name && n) snprintf(name, n, "%s", nlen < sizeof entry ? entry : "");
 		}
 	}
 	fclose(f);
 	return method;
+}
+
+int gamefile_zip_method(const char *path)
+{
+	return gamefile_zip_entry(path, NULL, 0);
 }

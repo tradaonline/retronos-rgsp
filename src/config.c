@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 static void strip(char *s)
 {
@@ -96,6 +97,9 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 	int nfw = 0;
 	struct { char tag[8], core[CFG_STR], paths[160]; } br[CFG_MAX_SYSTEMS];
 	int nbr = 0;
+	/* takes|tag|core|extensions lines, for a core the tag's shelf lists */
+	struct { char tag[8], core[CFG_STR], exts[96]; } tk[CFG_MAX_SYSTEMS];
+	int ntk = 0;
 	while (fgets(line, sizeof line, f) && out->count < CFG_MAX_SYSTEMS) {
 		strip(line);
 		if (!line[0] || line[0] == '#') continue;
@@ -134,6 +138,17 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 				snprintf(br[nbr].core, sizeof br[nbr].core, "%s", fld[2]);
 				snprintf(br[nbr].paths, sizeof br[nbr].paths, "%s", fld[3]);
 				nbr++;
+			}
+			continue;
+		}
+		/* takes|tag|core|extensions: the kinds of file one of the shelf's
+		 * cores opens, where it is not every kind the shelf lists */
+		if (n == 4 && !strcmp(fld[0], "takes")) {
+			if (ntk < CFG_MAX_SYSTEMS) {
+				snprintf(tk[ntk].tag, sizeof tk[ntk].tag, "%s", fld[1]);
+				snprintf(tk[ntk].core, sizeof tk[ntk].core, "%s", fld[2]);
+				snprintf(tk[ntk].exts, sizeof tk[ntk].exts, "%s", fld[3]);
+				ntk++;
 			}
 			continue;
 		}
@@ -241,6 +256,25 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 					snprintf(s->brings, sizeof s->brings, "%s", br[i].paths);
 				}
 		}
+	/* What a core opens, for a core the shelf lists: a line for another
+	 * shelf's core, or a second for the same core, changes nothing */
+	for (int i = 0; i < ntk; i++)
+		for (int k = 0; k < out->count; k++) {
+			system_cfg *s = &out->systems[k];
+			char one[CFG_STR];
+			bool listed = false, again = false;
+			int j;
+
+			if (strcmp(s->tag, tk[i].tag) || s->ntakes >= CFG_TAKES) continue;
+			for (j = 0; cfg_core_at(s, j, one, sizeof one); j++)
+				if (!strcmp(one, tk[i].core)) listed = true;
+			for (j = 0; j < s->ntakes; j++)
+				if (!strcmp(s->takes[j].core, tk[i].core)) again = true;
+			if (!listed || again) continue;
+			snprintf(s->takes[s->ntakes].core, sizeof s->takes[0].core, "%s", tk[i].core);
+			snprintf(s->takes[s->ntakes].exts, sizeof s->takes[0].exts, "%s", tk[i].exts);
+			s->ntakes++;
+		}
 	/* After the bios lines, which set a shelf's names too */
 	for (int k = 0; k < out->count; k++)
 		bios_sizes_apply(&out->systems[k], fw, nfw);
@@ -316,6 +350,26 @@ bool cfg_core_at(const system_cfg *s, int i, char *out, int cap)
 bool cfg_es_at(const system_cfg *s, int i, char *out, int cap)
 {
 	return s->es[0] && list_at(s->es, i, out, cap);
+}
+
+bool cfg_has_takes(const system_cfg *s)
+{
+	return s->ntakes > 0;
+}
+
+bool cfg_core_takes(const system_cfg *s, const char *core, const char *kind)
+{
+	char one[96];
+	int i, k;
+
+	if (!kind || !*kind || !core) return true;
+	for (i = 0; i < s->ntakes; i++) {
+		if (strcmp(s->takes[i].core, core)) continue;
+		for (k = 0; list_at(s->takes[i].exts, k, one, sizeof one); k++)
+			if (!strcasecmp(one, kind)) return true;
+		return false;
+	}
+	return true;
 }
 
 /* The base letter of a UTF-8 Latin-1 letter, U+00C0 to U+00FF, whose lead

@@ -46,6 +46,18 @@ static const dev_default SHARED[] = {
 	{ "coreopt..mgba_frameskip",            "auto" },
 	{ "coreopt..snes9x_2010_frameskip",     "auto" },
 	{ "coreopt..genesis_plus_gx_frameskip", "auto" },
+	/* gpSP, the GBA shelf's second core, the same way: its "auto" skips a
+	 * frame its audio buffer status callback says is about to underrun
+	 * (libretro/libretro.c at the commit mk/build-small-cores.sh builds),
+	 * and its own default is "disabled". */
+	{ "coreopt..gpsp_frameskip",            "auto" },
+	/* And the cartridge's clock as mGBA keeps it: the time of day, so
+	 * Pokémon's day and its berries go on while the handheld is off, and a
+	 * game moved from one core to the other keeps its clock. gpSP's own
+	 * default, "deterministic", counts the emulated frames from a start
+	 * time, and its states keep both (gba_memory.c): a game resumed from
+	 * its resume point finds the clock where it was left. */
+	{ "coreopt..gpsp_rtc_time_source",      "system" },
 	/* The SNES shelf's second core, libretro's current Snes9x, has no such
 	 * option (libretro/libretro_core_options.h at the commit
 	 * mk/build-small-cores.sh builds): it skips drawing only when the
@@ -225,6 +237,35 @@ bool coreopt_at_default(const char *zyperos, const char *core, const char *value
 	const char *d = zyperos ? zyperos : core;
 
 	return d && value && !strcmp(value, d);
+}
+
+/* "coreopt.<tag>.<opt>" into `out`: false for no tag, no option or no room */
+static bool own_key(const char *tag, const char *opt, char *out, size_t n)
+{
+	if (!tag || !tag[0] || !opt || !opt[0]) return false;
+	return snprintf(out, n, PREFIX "%s.%s", tag, opt) < (int)n;
+}
+
+int coreopts_own(db *lib, const char *tag, const char *const *opts, int n)
+{
+	char key[192];
+	int i, own = 0;
+
+	if (!lib) return 0;
+	for (i = 0; i < n; i++)
+		if (own_key(tag, opts[i], key, sizeof key) && db_has(lib, key)) own++;
+	return own;
+}
+
+int coreopts_reset(db *lib, const char *tag, const char *const *opts, int n)
+{
+	char key[192];
+	int i, gone = 0;
+
+	if (!lib) return 0;
+	for (i = 0; i < n; i++)
+		if (own_key(tag, opts[i], key, sizeof key) && db_has(lib, key) && db_del(lib, key)) gone++;
+	return gone;
 }
 
 /* `t`'s rows taken out of `lib` where they still hold the value `t` gives */

@@ -239,6 +239,12 @@ bool pk_boost_load(sqlite3 *db, const pk_levels *l, pk_boost *b);
  * False when the file could not be had. */
 bool pk_boost_share(pk_boost *b);
 
+/* MP4 heard behind the port: the same file's cut, which MP4's follower beside
+ * your PICO-8 sets while MP4 plays (src/eq.h's eq_share_cut; the plugin
+ * plays PICO-8 silent for it). POWER's rule while music plays reads it
+ * (src/powerhold.h). False with no file, or no cut. */
+bool pk_mp4_heard(pk_boost *b);
+
 /* The mapping let go of, for a check that makes another */
 void pk_boost_free(pk_boost *b);
 

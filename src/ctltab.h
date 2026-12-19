@@ -64,6 +64,7 @@ typedef enum {
 
 typedef struct {
 	const char *tag, *ext;      /* the system's, and the game's extension */
+	const char *core;           /* the game's core (ctl_game's), NULL for the default's */
 	/* Applies To's value for every game of the system: its name, or its
 	 * home label where the name does not fit beside Applies To (measured
 	 * by the screen) */

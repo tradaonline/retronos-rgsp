@@ -23,7 +23,9 @@
 #include "cheevos.h"
 #include "corefail.h"
 #include "diatom.h"
+#include "gbclock.h"
 #include "loading.h"
+#include "mic.h"
 #include "sgb.h"
 
 static bool bind_sym(void *h, void *slot, const char *name)
@@ -577,6 +579,8 @@ bool diatom_core_start(diatom_core *c, const char *rom_path)
 	diatom_env_pixfmt_begin();
 	/* And its rotation: a vertical arcade game turned, the next one upright. */
 	diatom_env_rotation_begin();
+	/* And its cartridge's clock: none until this game's header says so */
+	diatom_gbclock_note(NULL, 0);
 	diatom_hw_load_begin();
 
 	if (!c->initialized) {
@@ -676,6 +680,9 @@ bool diatom_core_start(diatom_core *c, const char *rom_path)
 	/* The Super Game Boy for this game, by its header, read in the bytes the
 	 * core is handed (src/sgb.h): its options are read at the load */
 	diatom_sgb_apply((const unsigned char *)gi.data, gi.data ? gi.size : 0);
+	/* And whether its cartridge's clock is an MBC3's, by the same header,
+	 * kept in one layout whichever Game Boy core runs it (src/gbclock.h) */
+	diatom_gbclock_note((const unsigned char *)gi.data, gi.data ? gi.size : 0);
 	if (have_ext) diatom_env_set_game_info_ext(&ext);
 	{
 		/* Timed, as dlopen and retro_init are: a core that unpacks its
@@ -814,6 +821,9 @@ void diatom_core_stop(diatom_core *c)
 		/* Nothing a game asked of the motor outlives it, and a stop that
 		 * ends a pause ends the pause's hold with it. */
 		diatom_rumble_reset();
+		/* Nor of the microphone: one its core left open is closed, so
+		 * the next game's SELECT+Y is the hotkey only if it listens */
+		diatom_mic_reset();
 		/* Except a core that drew with the GPU, which is put down whole and
 		 * initialized again for its next game, as RetroArch does between
 		 * games: flycast2021 starts its emulation thread on the first

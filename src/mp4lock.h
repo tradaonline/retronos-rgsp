@@ -53,6 +53,17 @@
  * let go, since a SELECT pressed a moment before START is the start of the
  * pair (mp4chord below).
  *
+ * POWER WITH MUSIC PLAYING (1.1.2, src/powerhold.h): a click of POWER is
+ * what locks it then, and a hold of it turns the handheld off, for every
+ * player. So under the lock, music playing, POWER is no blocked button: as it
+ * goes down the lock screen lights, with a line saying how to turn it off
+ * ("Hold POWER to turn off", for a player on Press who clicked as for a
+ * power-off), and stays lit while it is held and for the pill's life after,
+ * as a volume key keeps it lit for its bar; the hold done turns the handheld
+ * off through the lock, as Auto Off does (the caller's, src/menukeys_screen.c,
+ * since the platform says which press was music's). With no music POWER is
+ * blocked, as before.
+ *
  * START ALONE TURNS, since 2026-11-19 (START changes it, as on the
  * launcher): MP4's shelf's View, and Now Playing's Player
  * Look (DESIGN.md 11.67). As SELECT does, as it is let go and only when
@@ -75,10 +86,14 @@ typedef struct {
 	unsigned lit_until;    /* the lock screen is lit until then */
 	unsigned vol_until;    /* the screen is on for the volume bar until then */
 	unsigned now;
+	/* Music plays: POWER lights the lock screen with how to turn off, and
+	 * its hold turns the handheld off (above). The caller's, each pass */
+	bool     music;
 } mp4lock;
 
 /* The buttons that get through the lock: the volume keys, and only them.
- * The caller acts on these as it would unlocked, and on nothing else. */
+ * The caller acts on these as it would unlocked, and on nothing else (and on
+ * POWER's hold with music playing, above). */
 bool mp4lock_passes(in_button b);
 
 /* Lock, at `now`. `pair_down` is whether SELECT and START are both down right

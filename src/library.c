@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "library.h"
+#include "macfiles.h"
 #include "sheet.h"
 #include "titletext.h"
 
@@ -172,7 +173,7 @@ static bool dir_read(const char *path, dir_list *l)
 		size_t len = strlen(e->d_name) + 1;
 		int type;
 
-		if (e->d_name[0] == '.') continue;
+		if (card_hidden_name(e->d_name)) continue;
 		snprintf(full, sizeof full, "%s/%s", path, e->d_name);
 		type = entry_type(full, e);
 		if (l->n == l->ncap) {

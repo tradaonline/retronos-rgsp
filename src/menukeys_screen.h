@@ -89,6 +89,11 @@ bool mk_lock_game(app *a, SDL_Texture *frame);
  * ground then. True when Auto Off came while it was locked, for the caller
  * to say POWER; false once it is opened */
 bool mk_lock_port(app *a, SDL_Texture *frame);
+/* POWER clicked with music playing (src/powerhold.h) locks the same way: on
+ * a screen of the launcher's through plat_power_on_music's hook (mk_init),
+ * over a game as Diatom paused for it (PAUSED, "power"). The next lock is
+ * that one's, for the log */
+void mk_lock_by_power(void);
 /* How many times the lock has been opened again since the start */
 unsigned mk_unlocks(void);
 /* While the tutorial runs: the lock's chord locks nothing, and is counted

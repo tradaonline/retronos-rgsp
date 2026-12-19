@@ -20,6 +20,7 @@
 #include "cheevos.h"
 #include "diatom.h"
 #include "fdsdisk.h"
+#include "mic.h"
 #include "player2.h"
 #include "stick.h"
 
@@ -758,16 +759,15 @@ static bool env_cb(unsigned cmd, void *data)
 		return true;
 	}
 
-	/* ---- declined, and said so ------------------------------------------ */
+	/* ---- the microphone -------------------------------------------------- */
+	/* No handheld has one, so it is the Microphone hotkey's (src/mic.h): a
+	 * blow while SELECT+Y is held, silence otherwise, the one a desktop
+	 * gets too. dsperate-lr asks once a game, at load, and opens it the
+	 * first time the game reads the DS's microphone; until then, and in a
+	 * game that never listens, nothing changes. Declined until 1.1.2,
+	 * which left a game that asks the player to blow waiting for good. */
 	case MASK(RETRO_ENVIRONMENT_GET_MICROPHONE_INTERFACE):
-		/* No microphone. The GKD Pixel 2 has none to offer, nor the Brick,
-		 * and a desktop's is not worth a port function nobody would use.
-		 * dsperate-lr asks once a game, at load, and on false clears its
-		 * interface and never asks again: a game that listens hears
-		 * silence, the DS's own answer with nobody speaking. Listed here,
-		 * rather than left to the default, so the next person to read the
-		 * environment finds the decision and not an absence. */
-		return false;
+		return diatom_mic_interface(data);
 
 	default:
 		/* Declined on purpose: the 17 commands the inventory found cores
@@ -800,6 +800,19 @@ static bool g_polled;
  * the system's players. Neither read nor answered while player 2 is off, so
  * a game without it polls and reads its pads exactly as before it. */
 static uint32_t g_p2_pad[P2S_GUESTS];
+/* Same Buttons (diatom.h): port 1 answers as port 0 while it is on and no
+ * guest has port 1 */
+static bool g_same;
+
+void diatom_input_set_same(bool on)
+{
+	g_same = on;
+}
+
+bool diatom_input_same(void)
+{
+	return g_same;
+}
 
 void diatom_env_frame_begin(void)
 {
@@ -1044,7 +1057,7 @@ static int button_by_name(const char *name)
 	int b;
 
 	for (b = 0; b < DIATOM_BTN_COUNT; b++)
-		if (!strcmp(button_names[b], name)) return b;
+		if (button_names[b] && !strcmp(button_names[b], name)) return b;
 	return -1;
 }
 
@@ -1365,6 +1378,16 @@ static int16_t cb_input_state(unsigned port, unsigned device,
 	}
 	/* A core that asks before it polls, this frame: see cb_input_poll */
 	if (!g_polled) cb_input_poll();
+
+	/* Same Buttons: player 2's joypad and sticks are player 1's, the very
+	 * answer port 0 gets below (the map, turbo, the chords' hidden buttons
+	 * and the stick's d-pad included), so the game hears one pad as both
+	 * controllers. A guest of player 2 has port 1 instead (the phone wins);
+	 * the launcher turns this off before it starts one, and an on while one
+	 * plays is refused (main.c), so this only keeps the one owner. */
+	if (port == 1 && g_same && !p2_on() &&
+	    (device == RETRO_DEVICE_JOYPAD || device == RETRO_DEVICE_ANALOG))
+		port = 0;
 
 	/* The left stick, from the d-pad (RUN stick=dpad), with the same buttons
 	 * hidden and given as the joypad's below; centered while the SELECT rule

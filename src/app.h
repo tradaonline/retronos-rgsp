@@ -470,10 +470,14 @@ int  core_offered_count(const system_cfg *s);
 bool core_offered_at(const system_cfg *s, int i, char *out, int cap);
 /* A game's own core over its shelf's (core.<TAG>.<file>, src/main.c): its
  * name into `out`, false for none (the shelf's choice) or one the shelf no
- * longer offers or the card lacks; its set ("" or NULL clears it); and its
- * Core row's step, Shelf's Choice then each offered core, round */
+ * longer offers or the card lacks; its set ("" or NULL clears it); its
+ * choices for this game (Shelf's Choice when its core opens it, then each
+ * offered core that does, src/config.h's cfg_core_takes); and its Core row's
+ * step round those choices */
+#define GAME_CORES 9
 bool core_game_get(const system_cfg *s, const char *file, char *out, int cap);
 void core_game_set(const system_cfg *s, const char *file, const char *core);
+int  core_game_choices(const system_cfg *s, const char *file, char (*out)[CFG_STR], int max, int *at);
 void core_game_step(const system_cfg *s, const char *file, int d, char *out, int cap);
 /* The cores Diatom maps ahead, the home's (src/premap.h, src/premap_home.c):
  * marked for gathering again when the home changes (its systems, a system's

@@ -5,6 +5,7 @@
 
 #include "atomic.h"
 #include "gamedel.h"
+#include "macfiles.h"
 #include "portinfo.h"
 
 #include <dirent.h>
@@ -29,7 +30,9 @@
 #endif
 
 #define CACHE_NAME  "storage.cache"
-#define CACHE_MAGIC "zyperos-storage 1"
+/* 2: a Mac's files counted in no folder (relist), so a cache of 1, which
+ * counted them in their folder's, is walked again once */
+#define CACHE_MAGIC "zyperos-storage 2"
 #define PATH_MAX_ST 1200
 
 /* ---- small things ---------------------------------------------------------- */
@@ -332,6 +335,10 @@ static dnode *relist(const char *abs, long long mt)
 		struct stat st;
 
 		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+		/* A Mac's files (src/macfiles.h) are nothing's: not a system's,
+		 * art's, media's or ZyperOS's, so their room is Other's, and its
+		 * Spotlight index is not walked */
+		if (macfile_name(e->d_name)) continue;
 		if (fstatat(fd, e->d_name, &st, AT_SYMLINK_NOFOLLOW) != 0) continue;
 		if (S_ISDIR(st.st_mode)) {
 			size_t k = strlen(e->d_name) + 1;
@@ -601,7 +608,7 @@ static unsigned long long unused_in(const char *dir, const char **names, int nn,
 		size_t suf, n;
 
 		/* A dotfile is no cover: a Mac's "._" twin, the folder's own */
-		if (e->d_name[0] == '.') continue;
+		if (card_hidden_name(e->d_name)) continue;
 		if (!(suf = st_media_suffix(e->d_name, &video))) continue;
 		n = strlen(e->d_name) - suf;
 		snprintf(stem, sizeof stem, "%.*s", (int)n, e->d_name);
@@ -1230,7 +1237,7 @@ static void media_items(const char *card, st_media_kind k)
 			char p[PATH_MAX_ST], nm[ST_FOLDER];
 			struct stat st;
 
-			if (e->d_name[0] == '.') continue;
+			if (card_hidden_name(e->d_name)) continue;
 			if (snprintf(p, sizeof p, "%s/%s", rootp, e->d_name) >= (int)sizeof p) continue;
 			if (lstat(p, &st) != 0) continue;
 			if (S_ISREG(st.st_mode)) {

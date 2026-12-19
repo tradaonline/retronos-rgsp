@@ -2,7 +2,12 @@ CHECKS += check-portkeys-flow
 #| The actual portkeys reader and loop with fake syscalls: poll races, pending release, overflow,
 #| removal, noise, and clocks; and over a port, the power key and an empty battery (two readings 5
 #| s apart at 2%, or three under the Pixel 2's 3.45 V empty voltage at 50%, off the charger), each
-#| one USR1 to launch.sh and never one to init; every battery reading passed on for the low-battery
+#| one USR1 to launch.sh and never one to init; before that, "Battery almost empty" (DESIGN.md
+#| 11.77) said over any port as over your PICO-8 at the first reading at the critical 5% off the
+#| charger, once, the loop's next pass at once to put it up, before the empty battery's USR1:
+#| never on the charger, at 10% or from no reading,
+#| once however the gauge wobbles over the line, and again only after the charger came and went,
+#| one not up yet let go of on it; every battery reading passed on for the low-battery
 #| disc, the charger with it, and On-Screen Stats' vertical-blank file polled with the keys and
 #| read only when ready; over your PICO-8, the joypad's events through the chord rule to one act
 #| after the pass (none from another device, with no table, after the d-pad, for a SELECT a resync

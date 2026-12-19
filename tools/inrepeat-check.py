@@ -29,7 +29,8 @@ def code(text):
     return re.sub(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"', blank, text, flags=re.S)
 
 
-READ = re.compile(r'\bin_repeat\s*\(\s*([^,()]+?)\s*,\s*(\w+)\s*\)')
+# in_repeat_even too: the one pace's read moves the same clock
+READ = re.compile(r'\bin_repeat(?:_even)?\s*\(\s*([^,()]+?)\s*,\s*(\w+)\s*\)')
 
 
 def twice(text):
@@ -56,6 +57,9 @@ if (in_repeat(&a->in, IN_L1)) page(-1);
 if (in_repeat(&a->in, IN_R1)) page(+1);'''
 if not twice(BAD):
     print('FAIL the rule does not see a held button read twice in "either, then which"')
+    fails += 1
+if not twice(BAD.replace('in_repeat(&a->in, IN_RIGHT) ?', 'in_repeat_even(&a->in, IN_RIGHT) ?')):
+    print('FAIL the rule does not see a button read by in_repeat and again by in_repeat_even')
     fails += 1
 if twice(GOOD):
     print('FAIL the rule takes buttons read once each for a double read')

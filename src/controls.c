@@ -223,17 +223,18 @@ void ctl_set_hotkeys(const hk_table *t)
 
 /* The hotkeys: SELECT held and one more button (diatom/src/chord.h), in a
  * game whatever the system, as the player set them (src/hotkeys.h; the
- * shoulders' four until then), each set one a row in the list's order. The
- * quick slot is the in-game menu's Quick Slot row, one a system. The note is
- * the rule that keeps SELECT a game button, a press with nothing after it
- * the game's, where the page has room: six rows a page. Shared with a
- * game's own Hotkeys page (hotkeys_for). */
-static int hotkey_rows(menu_row *out, bool states, bool select_note)
+ * shoulders' four and the Microphone until then), each set one a row in the
+ * list's order. The quick slot is the in-game menu's Quick Slot row, one a
+ * system. The Microphone only where a game has one to hear it (`mic`,
+ * ctl_has_mic). The note is the rule that keeps SELECT a game button, a
+ * press with nothing after it the game's, where the page has room: six rows
+ * a page. Shared with a game's own Hotkeys page (hotkeys_for). */
+static int hotkey_rows(menu_row *out, bool states, bool mic, bool select_note)
 {
 	static const str_id SAID[] = {
 		S_CONTROLS_QUICK_SAVE, S_CONTROLS_QUICK_LOAD, S_CONTROLS_FASTER, S_CONTROLS_SLOWER,
 		S_HOTKEYS_SHADER, S_HOTKEYS_DISPLAY, S_HOTKEYS_RESET, S_GAMEMENU_QUIT,
-		S_HOTKEYS_FFWD
+		S_HOTKEYS_FFWD, S_HOTKEYS_MIC
 	};
 	_Static_assert(sizeof SAID / sizeof SAID[0] == HK_ACTS, "a name for every hotkey");
 	static char keys[HK_ACTS][24];
@@ -244,6 +245,7 @@ static int hotkey_rows(menu_row *out, bool states, bool select_note)
 		const hk_act i = hk_order[j];
 
 		if (!states && (i == HK_SAVE || i == HK_LOAD)) continue;
+		if (!mic && i == HK_MIC) continue;
 		hk_chord(&g_hotkeys, i, keys[i], sizeof keys[i]);
 		if (!keys[i][0]) continue;
 		out[n++] = (menu_row){ keys[i], T(SAID[i]), false };
@@ -252,9 +254,11 @@ static int hotkey_rows(menu_row *out, bool states, bool select_note)
 	return n;
 }
 
+/* The home's page, every game's: no Microphone, which is a DS game's alone
+ * and on its own page */
 static int hotkeys(menu_row *out)
 {
-	return hotkey_rows(out, true, true);
+	return hotkey_rows(out, true, false, true);
 }
 
 static int mp4(menu_row *out)
@@ -643,6 +647,20 @@ static const ctl_pad PADS[] = {
 };
 #define NPADS ((int)(sizeof PADS / sizeof PADS[0]))
 
+/* A system whose two cores give a button different work: the pad of a game
+ * on one of them, over its PADS row. gpSP, the GBA's second core, has no
+ * turbo of its own on L2 and R2 (its R2 is fast forward for a frontend that
+ * takes its override, which Diatom does not: input.c at the commit
+ * mk/build-small-cores.sh builds), so on it they do nothing. */
+static const struct {
+	const char *core;
+	ctl_pad     pad;
+} CORE_PADS[] = {
+	{ "gpsp", { "GBA", NULL, { [P_A] = BTN("A"), [P_B] = BTN("B"), [P_L1] = BTN("L"),
+	                           [P_R1] = BTN("R"), [P_START] = BTN("Start"),
+	                           [P_SELECT] = BTN("Select") } } },
+};
+
 /* Whether a pad has a button there */
 static bool label_set(const ctl_label *l)
 {
@@ -710,11 +728,14 @@ static const ctl_extra EXTRAS[] = {
  * (--controls-fit, tools/controls-shots-check.sh). */
 #define ROW_CHARS 26
 
-static const ctl_pad *pad_for(const char *tag, const char *ext)
+static const ctl_pad *pad_for(const char *tag, const char *ext, const char *core)
 {
 	int i;
 
 	if (!tag) return NULL;
+	for (i = 0; core && i < (int)(sizeof CORE_PADS / sizeof CORE_PADS[0]); i++)
+		if (!strcmp(CORE_PADS[i].core, core) && !strcmp(CORE_PADS[i].pad.tag, tag))
+			return &CORE_PADS[i].pad;
 	for (i = 0; i < NPADS; i++) {
 		if (strcmp(PADS[i].tag, tag)) continue;
 		if (PADS[i].ext && (!ext || strcasecmp(PADS[i].ext, ext))) continue;
@@ -734,7 +755,14 @@ static const ctl_extra *extra_for(const char *tag)
 
 bool ctl_game_known(const char *tag)
 {
-	return pad_for(tag, NULL) != NULL || pad_for(tag, "fds") != NULL;
+	return pad_for(tag, NULL, NULL) != NULL || pad_for(tag, "fds", NULL) != NULL;
+}
+
+bool ctl_has_mic(const char *tag)
+{
+	/* DSperate opens libretro's microphone as a DS game reads its own
+	 * (diatom/src/mic.h); no other core ZyperOS ships asks for one */
+	return tag && !strcmp(tag, "NDS");
 }
 
 bool ctl_has_states(const char *tag)
@@ -960,7 +988,7 @@ static int pad_rows(const ctl_game *g, crow *r)
 	static const int PAIR[P_COUNT] = { 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5 };
 	ctl_pad keymap;
 	char dpad[48];
-	const ctl_pad *pd = pad_for(g->tag, g->ext);
+	const ctl_pad *pd = pad_for(g->tag, g->ext, g->core);
 	int to[P_COUNT], k, n = 0;
 	bool turbo[P_COUNT] = { false };
 
@@ -1111,7 +1139,7 @@ bool ctl_game_prose(const ctl_game *g, int page)
  * where it would be a rule about nothing. */
 static bool select_is_games(const ctl_game *g)
 {
-	const ctl_pad *pd = pad_for(g->tag, g->ext);
+	const ctl_pad *pd = pad_for(g->tag, g->ext, g->core);
 	int to[P_COUNT], k;
 	bool turbo[P_COUNT] = { false };
 
@@ -1305,7 +1333,7 @@ int ctl_game_rows(const ctl_game *g, int page, menu_row *out, ctl_buf *b)
 		/* No quick save or load where the core keeps no state: SELECT+R1
 		 * and SELECT+L1 are the game's there */
 		snprintf(b->head, sizeof b->head, T(S_CONTROLS_HEADING), ctl_page_name(CTL_HOTKEYS));
-		n = hotkey_rows(out, ctl_has_states(g->tag), select_is_games(g));
+		n = hotkey_rows(out, ctl_has_states(g->tag), ctl_has_mic(g->tag), select_is_games(g));
 		break;
 	case PG_PM:
 		heading(g, title, b);
@@ -1355,10 +1383,10 @@ static bool remap_label(const ctl_label *l)
 	return label_set(l) && !(l->has_words && !l->name && l->words == S_CONTROLS_DPAD_STICK);
 }
 
-int ctl_remap_choices(const char *tag, const char *ext, const char *map,
+int ctl_remap_choices(const char *tag, const char *ext, const char *core, const char *map,
                       rm_choice *out, int max)
 {
-	const ctl_pad *pd = pad_for(tag, ext);
+	const ctl_pad *pd = pad_for(tag, ext, core);
 	int to[P_COUNT], face[4], nface = 0, n = 0, k, j;
 	bool turbo[P_COUNT] = { false }, seen[P_COUNT] = { false };
 
@@ -1386,9 +1414,10 @@ int ctl_remap_choices(const char *tag, const char *ext, const char *map,
 	return n;
 }
 
-void ctl_remap_say(const char *tag, const char *ext, rm_choice c, char *out, size_t n)
+void ctl_remap_say(const char *tag, const char *ext, const char *core, rm_choice c,
+                   char *out, size_t n)
 {
-	const ctl_pad *pd = pad_for(tag, ext);
+	const ctl_pad *pd = pad_for(tag, ext, core);
 	const int p = c.to == RM_NONE ? -1 : pad_of_target(c.to);
 	char said[64];
 
@@ -1412,7 +1441,7 @@ void ctl_remap_say(const char *tag, const char *ext, rm_choice c, char *out, siz
 
 bool ctl_letter_layout(const char *tag, rm_table *letters)
 {
-	const ctl_pad *pd = pad_for(tag, NULL);
+	const ctl_pad *pd = pad_for(tag, NULL, NULL);
 	int k, lettered = 0;
 	bool differs = false;
 	rm_table l;

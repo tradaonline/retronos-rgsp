@@ -5,8 +5,9 @@
  * when locking does not count until it is let go; the lock panel lit when it
  * locks, for a moment at every press of a blocked button, and while the pair
  * is held; the screen on for the volume bar's life after a volume key, and as
- * long as one is held. And the pair, unlocked: SELECT + START locks, and
- * SELECT alone closes MP4 as it is let go. */
+ * long as one is held; with music playing, POWER down lights it for as long
+ * as it is held and the pill's life after. And the pair, unlocked: SELECT +
+ * START locks, and SELECT alone closes MP4 as it is let go. */
 #include <stdio.h>
 #include <string.h>
 
@@ -191,6 +192,30 @@ int main(void)
 	CHECK(mp4lock_lit(&l), "a quick tap of B shows it");
 	run(&l, 130010, 130000 + MP4_SHOW_MS);
 	CHECK(l.locked && !mp4lock_awake(&l), "for the same moment");
+
+	/* Music playing (src/powerhold.h): POWER down is no press until its
+	 * hold is done, and it lights the lock screen with how to turn off as
+	 * it goes down, for as long as it is held and the pill's life after */
+	l.music = true;
+	down[IN_POWER] = true;
+	run(&l, 140000, 140000);
+	CHECK(l.locked && mp4lock_awake(&l), "music: POWER down lights the lock screen");
+	run(&l, 140010, 140000 + 3 * MP4_VOLUME_LIT_MS);
+	CHECK(l.locked && mp4lock_awake(&l), "music: lit for as long as POWER is held");
+	let_go(IN_POWER);
+	run(&l, 140000 + 3 * MP4_VOLUME_LIT_MS + 10, 140000 + 4 * MP4_VOLUME_LIT_MS - 10);
+	CHECK(l.locked && mp4lock_awake(&l), "music: and for the pill's life after it is let go");
+	run(&l, 140000 + 4 * MP4_VOLUME_LIT_MS, 140000 + 4 * MP4_VOLUME_LIT_MS + 10);
+	CHECK(l.locked && !mp4lock_awake(&l), "music: then dark, still locked");
+	down[IN_POWER] = true;
+	CHECK(!run(&l, 150000, 150000 + 3 * MP4_UNLOCK_MS) && l.locked, "music: POWER held never unlocks");
+	let_go(IN_POWER);
+	l.music = false;
+	run(&l, 160000, 160000 + MP4_VOLUME_LIT_MS + 10);
+	down[IN_POWER] = true;
+	run(&l, 170000, 170000);
+	CHECK(l.locked && !mp4lock_awake(&l), "no music: POWER down with no press is nothing, as in Hold mode");
+	let_go(IN_POWER);
 
 	/* Unlocked: the pair locks, SELECT alone closes as it is let go */
 	{

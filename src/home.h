@@ -55,6 +55,12 @@ typedef struct {
     int cursor, count;
     float from, target;
     uint32_t moved, animation;
+    /* The sprite at rest (src/homerest.h, DESIGN.md 11.1): when a press
+     * last came (the caller's, home_touch; only once there has been one),
+     * how far into its loop the sprite is beyond `animation` (a wake goes on
+     * from the end of its rest), and whether it has settled */
+    uint32_t input_at, skip;
+    bool tracked, rested;
     home_texture atlas, near[HOME_NEAR], still[HOME_STILLS];
     SDL_Renderer *renderer;
     /* Grid (DESIGN.md 11.1): the cursor it last drew, the first row in sight
@@ -175,6 +181,10 @@ uint32_t home_draw_focus(home *h, SDL_Renderer *r, const home_item *items, int c
  * (src/shelf_keys.c) */
 extern int home_asks;
 gh_geom home_grid_geom(int count);
+/* A press, a held button or a pushed stick at `now`, as the launcher's loop
+ * sees one. Wakes a sprite that rested: its loop goes on from where it rested
+ * (the same pose, no jump) at once, and rests again after DS_MS_HOME_REST. */
+void home_touch(home *h, uint32_t now);
 /* Returns the delay to the next changed frame, UINT32_MAX when still/hidden. */
 uint32_t home_draw(home *h, SDL_Renderer *r, home_layout layout,
                     const home_item *items, int count, int cursor,

@@ -73,7 +73,7 @@ static bool chord_edge(inengine *e, in_button b, bool down)
 		e->taken[b] = false;
 		return true;
 	}
-	if (!e->menu || !e->take || !e->take(b)) return false;
+	if (!e->menu || !e->take || e->capture || !e->take(b)) return false;
 	e->taken[b] = true;
 	e->menu_chorded = true;
 	e->due = b;
@@ -94,7 +94,7 @@ static void tap_edge(inengine *e, const ie_sink *s, in_button b, bool down)
 		return;
 	}
 	if (!both && e->lr2[0] && e->lr2[1]) {
-		if (e->p->chords.battery_chord && e->battery) e->battery();
+		if (e->p->chords.battery_chord && e->battery && !e->capture) e->battery();
 		e->lr2_chorded = true;
 	}
 	if (!down && !e->lr2_chorded) {
@@ -218,6 +218,15 @@ void ie_abs(inengine *e, int code, int value)
 	e->moved = true;
 }
 
+/* Axis `k` (0 x, 1 y) of stick `i`: evdev units taken out of its middle,
+ * the table's dead middle or the kernel's flat, whichever is wider */
+static int dead_of(const inengine *e, int i, int k)
+{
+	const int dead = e->p->input.stick[i].dead;
+
+	return e->axis[i][k].flat > dead ? e->axis[i][k].flat : dead;
+}
+
 /* Stick `i` where its axes are: each direction it holds or lets go */
 static void stick_apply(inengine *e, const ie_sink *s, int i)
 {
@@ -235,8 +244,7 @@ static void stick_apply(inengine *e, const ie_sink *s, int i)
 			}
 		return;
 	}
-	for (k = 0; k < 2; k++)
-		dead[k] = e->axis[i][k].flat > d->dead ? e->axis[i][k].flat : d->dead;
+	for (k = 0; k < 2; k++) dead[k] = dead_of(e, i, k);
 	memcpy(was, e->stick[i].held, sizeof was);
 	x = stickpad_centred(e->axis[i][0].value, e->axis[i][0].min, e->axis[i][0].max, dead[0], &rx);
 	y = stickpad_centred(e->axis[i][1].value, e->axis[i][1].min, e->axis[i][1].max, dead[1], &ry);
@@ -314,6 +322,26 @@ void ie_sticks_raw(inengine *e, bool on)
 	if (e->raw == on) return;
 	e->raw = on;
 	e->moved = true;
+}
+
+void ie_capture(inengine *e, bool on)
+{
+	e->capture = on;
+}
+
+bool ie_sticks_pushed(const inengine *e)
+{
+	int i, k, range;
+
+	if (!e->p) return false;
+	for (i = 0; i < DEV_STICKS; i++) {
+		if (!e->p->input.stick[i].present || !e->axis[i][0].known || !e->axis[i][1].known) continue;
+		for (k = 0; k < 2; k++)
+			if (stickpad_centred(e->axis[i][k].value, e->axis[i][k].min, e->axis[i][k].max, dead_of(e, i, k),
+			                     &range))
+				return true;
+	}
+	return false;
 }
 
 bool ie_stick_at(const inengine *e, int stick, int *x, int *y)

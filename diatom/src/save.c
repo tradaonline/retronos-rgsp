@@ -30,9 +30,11 @@
 #endif
 #include <time.h>
 #include <unistd.h>
+#include "diatom_save.h"
 
 #include "cheevos.h"
 #include "diatom.h"
+#include "gbclock.h"
 #include "statefile.h"
 
 /* Long enough that a churning game is not writing constantly, short enough
@@ -45,13 +47,18 @@
  * trailer - is statefile.c's: here are the core and the card. */
 
 static char        g_sram_path[1024];
+/* g_sram_path is this game's: set as its save is read in, kept past its
+ * shutdown for the state written after it (the save mark, state_build) */
+static bool        g_sram_named;
 /* A cartridge's clock, apart from its battery RAM where the core keeps it
- * apart (RETRO_MEMORY_RTC: Gambatte's MBC3, Snes9x's S-RTC), as RetroArch
- * keeps it: <rom>.rtc beside the .srm, read at the start and written on the
- * way out. Its bytes are the core's own (a base time and the registers), so
- * nothing changes while the game runs; none when the core keeps none. */
+ * apart (RETRO_MEMORY_RTC: both Game Boy cores' MBC3, Snes9x's S-RTC), as
+ * RetroArch keeps it: <rom>.rtc beside the .srm, read at the start and
+ * written on the way out; none when the core keeps none. An MBC3's in one
+ * layout whichever Game Boy core runs the game (src/gbclock.h), any other
+ * in the core's own bytes. */
 static char        g_rtc_path[1024];
 static diatom_core *g_rtc_core;
+static gbclock_kind g_rtc_kind;
 static uint8_t    *g_sram;        /* the core's buffer; the core owns it */
 static uint8_t    *g_shadow;      /* what we last handed to the writer */
 static uint8_t    *g_staging;     /* the writer's private copy */
@@ -144,33 +151,71 @@ static void *writer(void *arg)
 	return arg;
 }
 
-/* Basename with the extension stripped. Used only for the standalone
- * defaults; a launcher passes explicit paths and never reaches this. */
-static void stem(const char *path, char *out, size_t n)
+/* This game's files in `dir`: its battery save and its clock, named as
+ * ZyperOS's launcher finds them (include/diatom_save.h) */
+static void name_files(const char *dir, const char *rom_path)
 {
-	const char *base = strrchr(path, '/');
-	const char *dot;
+	diatom_save_file(g_sram_path, sizeof g_sram_path, dir, rom_path, ".srm");
+	diatom_save_file(g_rtc_path, sizeof g_rtc_path, dir, rom_path, ".rtc");
+	g_sram_named = true;
+}
 
-	base = base ? base + 1 : path;
-	dot  = strrchr(base, '.');
-	snprintf(out, n, "%.*s", dot ? (int)(dot - base) : (int)strlen(base), base);
+/* An MBC3's clock that came at the end of the battery save, where VBA-M,
+ * BGB, SameBoy and mGBA's own builds keep it (the 48 or 44 bytes after the
+ * battery RAM, src/gbclock.h): a .sav from one of them, when the card has
+ * no .rtc. Its battery RAM is read as any longer file is, the part that
+ * fits (diatom_save_init). */
+static void rtc_from_save(diatom_core *c, uint8_t *d, size_t n)
+{
+	size_t ram = c->get_memory_size(RETRO_MEMORY_SAVE_RAM);
+	uint8_t tail[GBCLOCK_FOOTER];
+	struct stat st;
+	size_t len;
+	FILE *f;
+
+	if (!ram || stat(g_sram_path, &st) || (size_t)st.st_size <= ram) return;
+	len = (size_t)st.st_size - ram;
+	if ((len != GBCLOCK_FOOTER && len != GBCLOCK_FOOTER - 4) || !(f = fopen(g_sram_path, "rb")))
+		return;
+	if (fseek(f, (long)ram, SEEK_SET) == 0 && fread(tail, 1, len, f) == len &&
+	    diatom_gbclock_in(g_rtc_kind, d, n, tail, len, (int64_t)time(NULL)))
+		logf_(DIATOM_LOG_INFO, "save: the cartridge's clock from the end of %s", g_sram_path);
+	fclose(f);
 }
 
 /* The cartridge's clock read in, when the core keeps one apart and the
- * card has it; a size that differs is the core's layout, and is not read */
+ * card has it. An MBC3's in either Game Boy core's layout is turned into the
+ * running core's (src/gbclock.h); any other clock is the core's own bytes,
+ * and a size that differs is another layout, not read. */
 static void rtc_load(diatom_core *c)
 {
 	size_t n = c->get_memory_size(RETRO_MEMORY_RTC);
 	uint8_t *d = c->get_memory_data(RETRO_MEMORY_RTC);
+	struct retro_system_info si;
+	uint8_t buf[GBCLOCK_FOOTER];
 	FILE *f;
 	long len;
+	bool taken;
 
 	g_rtc_core = n && d ? c : NULL;
-	if (!g_rtc_core || !(f = fopen(g_rtc_path, "rb"))) return;
+	g_rtc_kind = GBCLOCK_RAW;
+	if (!g_rtc_core) return;
+	memset(&si, 0, sizeof si);
+	c->get_system_info(&si);
+	g_rtc_kind = diatom_gbclock_kind(si.library_name, n);
+	if (!(f = fopen(g_rtc_path, "rb"))) {
+		if (g_rtc_kind != GBCLOCK_RAW) rtc_from_save(c, d, n);
+		return;
+	}
 	fseek(f, 0, SEEK_END);
 	len = ftell(f);
 	fseek(f, 0, SEEK_SET);
-	if (len == (long)n && fread(d, 1, n, f) == n)
+	if (g_rtc_kind == GBCLOCK_RAW)
+		taken = len == (long)n && fread(d, 1, n, f) == n;
+	else
+		taken = len > 0 && len <= (long)sizeof buf && fread(buf, 1, (size_t)len, f) == (size_t)len &&
+		       diatom_gbclock_in(g_rtc_kind, d, n, buf, (size_t)len, (int64_t)time(NULL));
+	if (taken)
 		logf_(DIATOM_LOG_INFO, "save: the cartridge's clock from %s", g_rtc_path);
 	else
 		logf_(DIATOM_LOG_WARN, "save: %s is %ld bytes, the core keeps %zu; not read",
@@ -178,24 +223,31 @@ static void rtc_load(diatom_core *c)
 	fclose(f);
 }
 
-/* And written out, on every way out (diatom_save_flush) */
+/* And written out, on every way out (diatom_save_flush): an MBC3's as the
+ * card keeps it, any other as the core keeps it */
 static void rtc_flush(void)
 {
+	uint8_t out[GBCLOCK_FOOTER];
 	size_t n;
 	uint8_t *d;
 
 	if (!g_rtc_core) return;
 	n = g_rtc_core->get_memory_size(RETRO_MEMORY_RTC);
 	d = g_rtc_core->get_memory_data(RETRO_MEMORY_RTC);
-	if (n && d && write_atomic(g_rtc_path, d, n))
+	if (!n || !d) return;
+	if (g_rtc_kind != GBCLOCK_RAW) {
+		n = diatom_gbclock_out(g_rtc_kind, d, n, out, (int64_t)time(NULL));
+		d = out;
+	}
+	if (n && write_atomic(g_rtc_path, d, n))
 		logf_(DIATOM_LOG_INFO, "save: the cartridge's clock to %s", g_rtc_path);
 }
 
 bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path)
 {
-	char  name[512];
 	FILE *f;
 
+	g_sram_named = false;
 	if (!c->get_memory_data || !c->get_memory_size || !rom_path) return true;
 
 	g_sram_size = c->get_memory_size(RETRO_MEMORY_SAVE_RAM);
@@ -204,11 +256,7 @@ bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path
 	/* Measured: SRAM size is per GAME, not per system. Probotector reports 0,
 	 * Final Fantasy on the same core reports 8 KB. A game with no battery must
 	 * produce no file at all rather than an empty one. */
-	stem(rom_path, name, sizeof name);
-	snprintf(g_sram_path, sizeof g_sram_path, "%s/%s.srm",
-	         save_dir ? save_dir : ".", name);
-	snprintf(g_rtc_path, sizeof g_rtc_path, "%s/%s.rtc",
-	         save_dir ? save_dir : ".", name);
+	name_files(save_dir, rom_path);
 	rtc_load(c);
 
 	g_late_core = NULL;
@@ -355,6 +403,7 @@ void diatom_save_shutdown(void)
 	g_sram_size = 0;
 	g_late_core = NULL;
 	g_rtc_core = NULL;
+	g_rtc_kind = GBCLOCK_RAW;
 }
 
 /* A state as its file holds it before it is packed - header, the core's
@@ -362,6 +411,34 @@ void diatom_save_shutdown(void)
  * the frame thread, between two frames, so it is one frame's state. The
  * packing is the card's half (sf_pack), done wherever the write is. NULL when
  * the core keeps none. */
+/* The save mark at `t` (statefile.h): the game's battery save as the card
+ * has it now. A stat, after the save is written: on the way out the save
+ * is flushed first (diatom_save_shutdown) and the state written after it,
+ * so the mark is the save the state goes with, never one a moment older. */
+static void save_mark(uint8_t *t)
+{
+	struct stat st;
+	uint32_t flags = 0;
+	uint64_t size = 0;
+	int64_t mtime = 0;
+	int i;
+
+	if (g_sram_named) {
+		flags = SF_SAVEMARK_KNOWN;
+		if (!stat(g_sram_path, &st)) {
+			flags |= SF_SAVEMARK_THERE;
+			size = (uint64_t)st.st_size;
+			mtime = (int64_t)st.st_mtime;
+		}
+	}
+	memcpy(t, SF_SAVEMARK_MAGIC, 4);
+	for (i = 0; i < 4; i++) t[4 + i] = (uint8_t)(flags >> (8 * i));
+	for (i = 0; i < 8; i++) {
+		t[8 + i] = (uint8_t)(size >> (8 * i));
+		t[16 + i] = (uint8_t)((uint64_t)mtime >> (8 * i));
+	}
+}
+
 static uint8_t *state_build(diatom_core *c, size_t *len, size_t *core_n)
 {
 	struct retro_system_info si;
@@ -383,7 +460,7 @@ static uint8_t *state_build(diatom_core *c, size_t *len, size_t *core_n)
 	 * and never sees it (diatom_cheevos_progress_restore) */
 	prog = diatom_cheevos_progress_size();
 
-	buf = malloc(SF_HEADER + n + (prog ? SF_PROGRESS_HDR + prog : 0));
+	buf = malloc(SF_HEADER + n + (prog ? SF_PROGRESS_HDR + prog : 0) + SF_SAVEMARK);
 	if (!buf) return NULL;
 
 	if (!c->serialize(buf + SF_HEADER, n)) {
@@ -403,7 +480,8 @@ static uint8_t *state_build(diatom_core *c, size_t *len, size_t *core_n)
 		t[7] = (uint8_t)(prog >> 24);
 		if (!diatom_cheevos_progress_save(t + SF_PROGRESS_HDR, prog)) prog = 0;
 	}
-	*len = SF_HEADER + n + (prog ? SF_PROGRESS_HDR + prog : 0);
+	save_mark(buf + SF_HEADER + n + (prog ? SF_PROGRESS_HDR + prog : 0));
+	*len = SF_HEADER + n + (prog ? SF_PROGRESS_HDR + prog : 0) + SF_SAVEMARK;
 	*core_n = n;
 	return buf;
 }

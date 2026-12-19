@@ -357,6 +357,8 @@ def blob(texts):
         offs.append(at)
         at += len(b) + 1
         lits.append("\t" + c_literal(t)[:-1] + '\\0"')
+    if lits:
+        lits[-1] = "\t" + c_literal(texts[-1])
     return lits, offs, at
 
 

@@ -65,7 +65,7 @@ typedef struct {
 static const str_id ACT_LABEL[] = {
 	S_HOTKEYS_QUICK_SAVE, S_HOTKEYS_QUICK_LOAD, S_CONTROLS_FASTER, S_CONTROLS_SLOWER,
 	S_HOTKEYS_SHADER, S_HOTKEYS_DISPLAY, S_HOTKEYS_RESET, S_GAMEMENU_QUIT,
-	S_HOTKEYS_FFWD
+	S_HOTKEYS_FFWD, S_HOTKEYS_MIC
 };
 _Static_assert(sizeof ACT_LABEL / sizeof ACT_LABEL[0] == HK_ACTS, "a name for every hotkey");
 
@@ -119,7 +119,8 @@ static const char *scope_said(hk_page *p)
  * the cursor never lands on). The game's hotkeys work in a game, with
  * SELECT held; MENU's chords on every screen, in a game too; Hold to
  * Unlock is how long SELECT and START open the lock; Applies To, Reset
- * Hotkeys and All Controls say what they are themselves. One line under a
+ * Hotkeys and All Controls say what they are themselves. The Microphone
+ * says its own: it is held, and only a DS game hears it. One line under a
  * rule, pinned under the rows as an option list's note is, the same
  * height whatever it says (an empty line too), so the panel holds still
  * as the cursor moves. (2026-11-26, the test of 1.1.1-test.2: the quiet
@@ -127,6 +128,7 @@ static const char *scope_said(hk_page *p)
  * under the list.) */
 static str_id foot_id(int id)
 {
+	if (id == HK_MIC) return S_HOTKEYS_MIC_NOTE;
 	if (id >= 0 && id < HK_ACTS) return S_HOTKEYS_GAME_NOTE;
 	if (id == HKR_MK_SHOT || id == HKR_MK_LOCK) return S_HOTKEYS_MENU_NOTE;
 	if (id == HKR_MK_HOLD) return S_HOTKEYS_HOLD_NOTE;

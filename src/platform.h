@@ -104,6 +104,10 @@ typedef struct {
 	bool   held[IN_COUNT];
 	Uint32 down_since[IN_COUNT];
 	Uint32 last_repeat[IN_COUNT];
+	/* The soonest this button's next repeat can come, set by its last
+	 * (repeat_take, src/keyrepeat.h; 0 from its press to its first): what
+	 * a glide has to fit in to keep up, in_glide_ms */
+	Uint32 repeat_every[IN_COUNT];
 	bool   quit_requested;
 	/* POWER went down this frame, whatever MENU > Power Button says:
 	 * pressed[IN_POWER] is the turn-off, a press or a hold done
@@ -220,11 +224,17 @@ void plat_grab_next(void (*done)(SDL_Surface *frame));   /* shared: platform.c *
  * their pushes are no buttons; for the sticks' calibration and its Try It
  * (src/stickcal_screen.h) */
 void plat_sticks_raw(bool on);   /* shared: platform.c */
+/* Developer Tools' button test (src/devtools.h), on or off: every key the
+ * reader sees is passed to `watch` and no chord fires while on. */
+void plat_in_capture(bool on, void (*watch)(int type, int code, int value));   /* shared: platform.c */
 /* Where stick `stick` (DEV_STICK_L, DEV_STICK_R) is now, as the kernel last
  * reported its axes (-1800..1800, STICKCAL_FULL, where the sticks can be
  * calibrated); false where the handheld has no such stick, or before it
  * reported */
 bool plat_stick_at(int stick, int *x, int *y);   /* shared: platform.c */
+/* Whether a hand is on a stick now (src/inengine.h, ie_sticks_pushed): one
+ * off its dead middle, a button or not; for Auto Off (idle_due) */
+bool plat_sticks_pushed(void);   /* shared: platform.c */
 /* Whether the sticks can be calibrated here: the handheld's stick reader
  * (src/stickcal.h, plat_stick_gains, its own file) takes a gain for each
  * direction now, so the Sticks row shows (MENU > System, a game's Controls
@@ -246,6 +256,8 @@ void plat_input_alone(void);   /* optional: nothing, the queues emptied after */
  * chosen (src/rumble.h). True when it buzzed, or `scale` is 0 (Off); false
  * where the handheld has no motor it can run (plat_has_rumble). */
 bool plat_rumble_buzz(float scale, int ms);   /* optional: false, no motor */
+/* Hardware Check's LEDs' 5 V switch (src/devtools_hwcheck.c); optional: true */
+bool plat_lights_power(bool on);   /* optional: true, nothing to power */
 void plat_input_quit(void);   /* required */
 void plat_input_poll(in_state *st);   /* required */
 void plat_input_flush(void);   /* required */
@@ -267,13 +279,25 @@ unsigned plat_input_wait_hook(unsigned ms);   /* shared: platform.c */
  * leave `st` empty. How long that takes depends on the device - on one whose
  * input arrives in bursts as it starts, settling means waiting them out. */
 void plat_input_settle(in_state *st);   /* required */
+/* `b` pressed this frame, or held and its repeat due (src/keyrepeat.h). Up
+ * and Down are a list's, and repeat sooner the longer they are held
+ * (repeat_list_rate); every other button keeps the one pace. */
 bool in_repeat(in_state *st, in_button b);
+/* The same at the one pace for Up and Down too: the game lists (the home,
+ * the shelf, Storage's list), which go further on a hold in their own way,
+ * and what is not a list (the keyboard's grid, a model's tilt) */
+bool in_repeat_even(in_state *st, in_button b);
 /* A pair of opposite buttons, `neg` and `pos` (Up and Down, Left and Right),
  * each read once this frame by in_repeat: -1 for `neg`'s press or repeat,
  * +1 for `pos`'s (both: `pos`), 0 for neither. A repeat is true once: a
  * second in_repeat of the same button in a frame is false, so a held
  * direction read twice turns round */
 int in_repeat_axis(in_state *st, in_button neg, in_button pos);
+int in_repeat_axis_even(in_state *st, in_button neg, in_button pos);
+/* A glide of `ms` (a list's focus fill, its give) short enough to be on its
+ * row before the next repeat of a held Up or Down (repeat_glide): `ms` while
+ * neither is held or repeating faster than at first */
+unsigned in_glide_ms(const in_state *st, unsigned ms);
 
 /* Tell the input layer the process is going away. The next plat_input_poll
  * raises quit_requested, which every loop already checks. */
@@ -408,9 +432,10 @@ void plat_resident_on_quick(void (*fn)(int what, const char *path));   /* shared
 void plat_resident_on_hotkey(void (*fn)(const char *key, const char *path));   /* shared: resident.c */
 /* What the PAUSED that made plat_resident_wait return RES_PAUSED was for:
  * "reset" (Reset Game's hotkey: ask first) or "quit" (Quit's: stop),
- * "lock" (MENU's lock chord), "link" (the other linked handheld's menu:
- * held until Diatom says LINKBACK, src/link_screen.h's link_held), "" for
- * MENU's, the menu */
+ * "lock" (MENU's lock chord), "power" (POWER clicked with music playing,
+ * the launcher's own PAUSE: the lock too), "link" (the other linked
+ * handheld's menu: held until Diatom says LINKBACK, src/link_screen.h's
+ * link_held), "" for MENU's, the menu */
 const char *plat_resident_paused_for(void);   /* shared: resident.c */
 
 /* Called from inside plat_resident_wait when Diatom reports an achievement's
@@ -785,6 +810,19 @@ Uint32 plat_osd_until(void);   /* shared: platform.c */
  * settings pill shows a hold while it is under way. */
 bool plat_power_event(bool down);   /* shared: platform.c */
 bool plat_power_due(void);   /* shared: platform.c */
+/* While music plays (src/powerhold.h): `playing` says whether it does, asked
+ * as POWER goes down; such a press is a hold whatever the setting, and a
+ * click of it calls `click` at the end of that poll (plat_menu_after), on a
+ * screen of the launcher's, which locks. plat_power_clicked takes a click
+ * for a loop that reads POWER itself (the watch over a game): true once.
+ * plat_power_by_music: the press under way, or the last, went down with
+ * music playing, so its hold done is music's turn-off (the lock lets it
+ * through). */
+void plat_power_on_music(bool (*playing)(void), void (*click)(in_state *st));   /* shared: platform.c */
+bool plat_power_clicked(void);   /* shared: platform.c */
+bool plat_power_by_music(void);   /* shared: platform.c */
+/* Whether music plays now, as the hook says: false with none set */
+bool plat_music_plays(void);   /* shared: platform.c */
 int  plat_power_hold(void);   /* shared: platform.c */
 void plat_power_consume(void);   /* shared: platform.c */
 void plat_power_poll(in_state *st);   /* shared: platform.c */

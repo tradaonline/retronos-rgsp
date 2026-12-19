@@ -56,3 +56,4 @@ mountpoint   busybox   CONFIG_MOUNTPOINT    a port's script that looks for it fi
 mkswap       util-linux -                   Deponia, for its swap, which it goes on without
 swapon       util-linux -                   Deponia, for its swap
 swapoff      util-linux -                   Deponia, for its swap
+grep         grep      BR2_PACKAGE_GREP     GNU grep's options in ports' scripts, which BusyBox's grep lacks: --line-buffered (LCEReborn, "grep: unrecognized option", exit 141), -P (3 ports)

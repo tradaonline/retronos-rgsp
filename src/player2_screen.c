@@ -44,42 +44,84 @@
 #include <time.h>
 #include <unistd.h>
 
-/* ---------- NES Player 2 ---------------------------------------------------
+/* ---------- Player 2 ---------------------------------------------------------
  *
- * The in-game menu's Player 2 row on an NES game opens this page over the
- * paused game (src/p2.h, src/p2panel.h): A starts it, for a computer on the
- * cable, on the Wi-Fi network the handheld has joined, or on the handheld's
- * own Wi-Fi when an adapter is in and no network is joined, and stops it; Y
- * takes the other of the two Wi-Fi ways where both are there (a network that
- * keeps phones apart needs the handheld's own), and the page opens on the
- * way last started on that network. B closes the page, and Continue goes
- * back to the game with it on. The page says how a friend joins and who is
- * playing; a notice over the game says when one joins or leaves. Every end
- * of the game stops it (launch). */
+ * The in-game menu's Player 2 row opens this page over the paused game
+ * (src/p2.h, src/p2panel.h). Its top is the choice of who plays player 2,
+ * Off, Same Buttons and, on an NES game on a handheld with Player 2's
+ * radio and cable, a friend's phone (Computer with a computer on the cable)
+ * *(my pick in the Player 2 Row lab, 2026-12-10: one page, the heading is
+ * the choice)*. Left and Right move along them, the body shows the one under
+ * the cursor, and A takes it: Same Buttons at once, Off (which stops the
+ * phone's Player 2 too), or the phone, started at once, on a computer on
+ * the cable, on the Wi-Fi network the handheld has joined, or on the
+ * handheld's own Wi-Fi when an adapter is in and no network is joined, with
+ * no Turn On after it; A on the phone while it is on stops it. Under the
+ * phone the page is the phone's: Y takes the other of the two Wi-Fi ways
+ * where both are there (a network that keeps phones apart needs the
+ * handheld's own), and the page opens on the way last started on that
+ * network; it says how a friend joins and who is playing. B closes the page,
+ * and Continue goes back to the game with it as chosen; a notice over the
+ * game says when a friend joins or leaves. The phone wins: Same Buttons
+ * cannot be taken while the phone's Player 2 is on, and starting the phone
+ * turns it off. Every end of the game ends both (launch). */
 
 typedef struct {
 	char how[192];
 	char addr[96];
 	char who[P2PANEL_STATUS][32];
-	char way[64];
+	char col_small[192];
 } p2_bufs;
+
+/* The page's rows (p2_rows), in this order, which p2_panel reads back: the
+ * code's text, the network and its password (or the game's PIN) with what
+ * each is, the address, the line, the three choices at the top (a name, ""
+ * for none; a value for the one in force; live while it can be taken), the
+ * picture (its name, the column's sentence beside it; live unless dimmed),
+ * the small line under the sentence, a line per player, and the legend */
+enum { P2R_QR, P2R_NET, P2R_PASS, P2R_ADDR, P2R_HOW, P2R_CHOICE, P2R_PIC = P2R_CHOICE + P2PANEL_CHOICES,
+       P2R_SMALL, P2R_WHO };
+#define P2_ROWS (P2R_WHO + P2PANEL_STATUS + 1)
+static const char *const P2_PICS[] = { "", "off", "same", "phone", "computer" };
 
 /* The way last started on each network (p2.h's p2_way_of), on this handheld */
 #define P2_WAY_KEY  "p2.way"
 #define P2_WAYS_BUF 512                 /* 8 lines of a letter, 32 bytes and a break */
-/* Y's word on the handheld's own Wi-Fi is the network's name, cut past this
- * many letters so the legend keeps its three hints on one line */
-#define P2_WAY_NAME 14
 
 /* --player2 KIND: the page as a shot draws it, and the row's value with
  * --gamemenu (shot_draw_player2) */
 bool    g_shot_p2;
 p2_view g_shot_p2_view;
 
-/* The state the in-game menu's row says */
+p2_choice p2_view_chosen(const p2_view *v)
+{
+	if (v->st == P2_WAITING || v->st == P2_CONNECTED) return P2_CHOICE_PHONE;
+	return v->same ? P2_CHOICE_SAME : P2_CHOICE_OFF;
+}
+
+/* What the in-game menu's row says */
 p2_state p2_row_state(void)
 {
 	return g_shot_p2 ? g_shot_p2_view.st : p2_state_now();
+}
+
+p2_choice p2_row_choice(void)
+{
+	return g_shot_p2 ? p2_view_chosen(&g_shot_p2_view) : p2_choice_now();
+}
+
+p2_link p2_row_link(void)
+{
+	return g_shot_p2 ? g_shot_p2_view.link : p2_link_on();
+}
+
+void player2_row_step(void)
+{
+	if (p2_choice_now() == P2_CHOICE_PHONE) {
+		uisound_play(DS_SOUND_DENY);
+		return;
+	}
+	uisound_play(p2_same_set(!p2_same_on()) ? DS_SOUND_MOVE : DS_SOUND_DENY);
 }
 
 /* The page's rows, from the view: the code's text (none while it is not
@@ -87,56 +129,97 @@ p2_state p2_row_state(void)
  * them, the line that says what to do, a line per player and the key
  * legend. What src/p2panel.c draws and what the panel's copy keeps
  * (snap_record), so a shot of it is the page. */
-/* Letters, for lb_fit: a network's name is cut by how many it has */
-static int p2_letters(void *ctx, const char *s)
-{
-	int n = 0;
-
-	(void)ctx;
-	for (; *s; s++)
-		if (((unsigned char)*s & 0xC0) != 0x80) n++;
-	return n;
-}
-
 static int p2_rows(const p2_view *v, menu_row *rows, p2_bufs *b)
 {
 	const bool on = v->st == P2_WAITING || v->st == P2_CONNECTED;
-	const bool net = v->link == P2_NETWORK;
-	const bool code = on && (v->link == P2_HOTSPOT || net) && !v->starting && !v->joining &&
-	                  !v->closing && v->qr && v->qr[0];
+	const bool net = v->link == P2_NETWORK, cable = v->link == P2_CABLE;
+	const bool busy = v->starting || v->joining || v->closing;
+	const int chosen = (int)p2_view_chosen(v);
+	const int nchoice = v->phone ? P2PANEL_CHOICES : 2;
+	const int cur = v->cur >= 0 && v->cur < nchoice ? v->cur : 0;
+	/* Under the phone: its own page while it is on, on its way, or after a
+	 * failure; before it starts, what it is */
+	const bool phone_page = cur == P2_CHOICE_PHONE && (on || busy || v->st == P2_FAILED);
+	const bool code = phone_page && on && (v->link == P2_HOTSPOT || net) && !busy && v->qr && v->qr[0];
+	const char *col_big = NULL;
+	p2pic pic = P2PIC_NONE;
+	bool pic_dim = false;
 	const char *legend;
 	key_hint h[3];
 	int n = 0, k, nh = 0;
 
-	/* The stop's moment: the hotspot's says the Wi-Fi is coming back */
+	b->col_small[0] = '\0';
+	/* The line under the top. The stop's moment says so whatever is under
+	 * the cursor (A on Off stops it too), the hotspot's that the Wi-Fi is
+	 * coming back */
 	if (v->closing && v->link == P2_HOTSPOT) snprintf(b->how, sizeof b->how, "%s", T(S_XFER_CLOSING_HOTSPOT));
 	else if (v->closing) snprintf(b->how, sizeof b->how, "%s", T(S_PLAYER2_STOPPING));
+	else if (cur == P2_CHOICE_OFF) snprintf(b->how, sizeof b->how, "%s", T(S_PLAYER2_OFF_HOW));
+	else if (cur == P2_CHOICE_SAME) snprintf(b->how, sizeof b->how, "%s", T(S_PLAYER2_SAME_HOW));
 	else if (v->starting) snprintf(b->how, sizeof b->how, "%s", T(S_XFER_STARTING_HOTSPOT));
 	else if (v->joining) snprintf(b->how, sizeof b->how, T(S_PLAYER2_JOINING), v->net ? v->net : "");
 	else if (v->st == P2_FAILED) snprintf(b->how, sizeof b->how, "%s", T(S_PLAYER2_FAILED));
 	else if (code) snprintf(b->how, sizeof b->how, "%s", T(S_PLAYER2_SCAN));
-	/* The name, which is what a person types: retronosflip.local/play */
-	else if (on && v->link == P2_CABLE) snprintf(b->how, sizeof b->how, T(S_PLAYER2_CABLE), v->url);
-	else if (v->link == P2_HOTSPOT) snprintf(b->how, sizeof b->how, "%s", T(S_PLAYER2_INTRO_WIFI));
-	else if (net) snprintf(b->how, sizeof b->how, T(S_PLAYER2_INTRO_NETWORK), v->net ? v->net : "");
-	else if (v->link == P2_CABLE) snprintf(b->how, sizeof b->how, "%s", T(S_PLAYER2_INTRO_CABLE));
-	else snprintf(b->how, sizeof b->how, "%s", T(S_PLAYER2_NO_LINK));
+	/* The name, which is what a person types: zyperos.local/play */
+	else if (on && cable) snprintf(b->how, sizeof b->how, T(S_PLAYER2_CABLE), v->url);
+	else snprintf(b->how, sizeof b->how, "%s", T(cable ? S_PLAYER2_COMPUTER_HOW : S_PLAYER2_PHONE_HOW));
 	/* On the cable, the port's word about which cable, where it has one
 	 * (usbport.h: a host by default, whose USB-C to USB-C cable makes the
-	 * computer wait), as File Transfer's way in says it */
-	if (!v->closing && !v->starting && v->st != P2_FAILED && v->link == P2_CABLE &&
-	    plat_usb_port()->cable_hint) {
+	 * computer wait), as File Transfer's way in says it: after the address
+	 * while it is on, under the sentence before */
+	if (cur == P2_CHOICE_PHONE && on && cable && !v->closing && plat_usb_port()->cable_hint) {
 		size_t at = strlen(b->how);
 
 		snprintf(b->how + at, sizeof b->how - at, " %s", T(plat_usb_port()->cable_hint));
 	}
 
+	/* The body beside the picture, for a choice that is not the phone's own
+	 * page *(the lab's words, 2026-12-10)* */
+	if (cur == P2_CHOICE_OFF) {
+		pic = P2PIC_OFF;
+		col_big = T(S_PLAYER2_OFF_BODY);
+		if (on) snprintf(b->col_small, sizeof b->col_small, "%s", T(S_PLAYER2_OFF_STOPS));
+	} else if (cur == P2_CHOICE_SAME) {
+		pic = P2PIC_SAME;
+		col_big = T(S_PLAYER2_SAME_BODY);
+		snprintf(b->col_small, sizeof b->col_small, "%s", T(on ? S_PLAYER2_SAME_TAKEN : S_PLAYER2_SAME_PASS));
+	} else if (!phone_page) {
+		/* The phone before it starts: what it is, and what A does; with
+		 * nothing to start it over (no adapter, no computer, no network)
+		 * the picture dimmed and what to plug in */
+		pic = cable ? P2PIC_COMPUTER : P2PIC_PHONE;
+		if (v->link == P2_NO_LINK) {
+			pic_dim = true;
+			col_big = T(S_PLAYER2_NO_LINK);
+		} else {
+			col_big = cable ? T(S_PLAYER2_INTRO_CABLE) : net ? NULL : T(S_PLAYER2_INTRO_WIFI);
+			if (net) {
+				static char intro[192];
+
+				snprintf(intro, sizeof intro, T(S_PLAYER2_INTRO_NETWORK), v->net ? v->net : "");
+				col_big = intro;
+			}
+			snprintf(b->col_small, sizeof b->col_small, "%s", T(cable ? S_PLAYER2_START_CABLE : S_PLAYER2_START_CODE));
+			if (cable && plat_usb_port()->cable_hint) {
+				size_t at = strlen(b->col_small);
+
+				snprintf(b->col_small + at, sizeof b->col_small - at, " %s", T(plat_usb_port()->cable_hint));
+			}
+		}
+	} else if (!code) {
+		/* The phone's page with no code to show (its start, its stop, the
+		 * cable, a failure): its picture keeps the code's place */
+		pic = cable ? P2PIC_COMPUTER : P2PIC_PHONE;
+	}
+
 	/* On the network the code opens the page with the PIN in it, and beside
-	 * it the network's name and the PIN where the hotspot's network and
-	 * password are (`live` says the value is the PIN, drawn at title size) */
+	 * it the network's name and the game's PIN where the hotspot's network
+	 * and password are, the PIN named as the game's own so it never reads as
+	 * the network's password (`live` says the value is the PIN, drawn at
+	 * title size) */
 	rows[n++] = (menu_row){ code ? v->qr : "", NULL, false };
 	rows[n++] = (menu_row){ T(S_HOTPANEL_NETWORK), code ? (net ? v->net : v->ssid) : NULL, false };
-	if (net) rows[n++] = (menu_row){ "PIN", code ? v->pin : NULL, true };
+	if (net) rows[n++] = (menu_row){ T(S_PLAYER2_PIN), code ? v->pin : NULL, true };
 	else rows[n++] = (menu_row){ T(S_PANEL_PASSWORD), code ? v->pass : NULL, false };
 	/* The address too: on the hotspot for a phone whose sign-in page does
 	 * not open by itself once it joined, on the network for a computer or a
@@ -146,9 +229,26 @@ static int p2_rows(const p2_view *v, menu_row *rows, p2_bufs *b)
 	if (code) snprintf(b->addr, sizeof b->addr, T(S_PLAYER2_OR_OPEN), v->url);
 	rows[n++] = (menu_row){ b->addr, NULL, false };
 	rows[n++] = (menu_row){ b->how, NULL, false };
-	/* A line for each player a friend can be: player 2 on the NES, and on
-	 * a system with more, 3 and 4 the same way */
-	for (k = 0; k + 2 <= v->players && k < P2PANEL_STATUS; k++) {
+	/* The choices: Off, Same Buttons, and the phone where it is offered,
+	 * named Computer on the cable. Same Buttons cannot be taken while the
+	 * phone's Player 2 is on (the phone wins), nor the phone with nothing
+	 * to start it over */
+	for (k = 0; k < P2PANEL_CHOICES; k++) {
+		const char *name = k >= nchoice ? ""
+		                 : k == P2_CHOICE_OFF ? T(S_MENU_OFF_TITLE)
+		                 : k == P2_CHOICE_SAME ? T(S_PLAYER2_SAME)
+		                 : T(cable ? S_PLAYER2_COMPUTER : S_PLAYER2_PHONE);
+		const bool dead = (k == P2_CHOICE_SAME && on) ||
+		                  (k == P2_CHOICE_PHONE && !on && v->link == P2_NO_LINK);
+
+		rows[n++] = (menu_row){ name, k == chosen ? MENU_TICK : NULL, !dead };
+	}
+	rows[n++] = (menu_row){ P2_PICS[pic], col_big, !pic_dim };
+	rows[n++] = (menu_row){ b->col_small, NULL, false };
+	/* A line for each player a friend can be, under the phone while it is
+	 * on or on its way: player 2 on the NES, and on a system with more, 3
+	 * and 4 the same way */
+	for (k = 0; phone_page && v->st != P2_FAILED && k + 2 <= v->players && k < P2PANEL_STATUS; k++) {
 		const char *st = v->starting || v->joining ? T(S_HOTPANEL_STARTING)
 		               : !on ? T(S_MENU_OFF)
 		               : v->guests & (1u << k) ? T(S_PLAYER2_CONNECTED) : T(S_PLAYER2_WAITING);
@@ -156,28 +256,27 @@ static int p2_rows(const p2_view *v, menu_row *rows, p2_bufs *b)
 		snprintf(b->who[k], sizeof b->who[k], T(S_PLAYER2_PLAYER), k + 2);
 		rows[n++] = (menu_row){ b->who[k], st, false };
 	}
-	/* A starts or stops it ("stop", since "turn off" and "close" are one
-	 * word in Chinese); Y the other Wi-Fi way, "Own Wi-Fi" on the network
-	 * and the network's name on the handheld's own; with nothing to start it
-	 * over, only B */
-	if (on) h[nh++] = (key_hint){ "A", T(S_KEYHINT_STOP) };
-	else if (v->link != P2_NO_LINK) h[nh++] = (key_hint){ "A", T(S_KEYHINT_TURN_ON) };
-	if (v->other == P2_HOTSPOT) {
-		h[nh++] = (key_hint){ "Y", T(S_KEYHINT_OWN_WIFI) };
-	} else if (v->other == P2_NETWORK && v->net && v->net[0]) {
-		lb_fit(v->net, b->way, sizeof b->way, P2_WAY_NAME, p2_letters, NULL);
-		h[nh++] = (key_hint){ "Y", b->way };
-	}
+	/* A: under the phone while it is on, Stop ("stop", since "turn off" and
+	 * "close" are one word in Chinese); on another choice that can be taken,
+	 * Choose, or Start for the phone, which starts at once. Y the other
+	 * Wi-Fi way under the phone, the same word both ways (the page says
+	 * which one is on). B closes. */
+	if (cur == P2_CHOICE_PHONE && on) h[nh++] = (key_hint){ "A", T(S_KEYHINT_STOP) };
+	else if (cur != chosen && rows[P2R_CHOICE + cur].live)
+		h[nh++] = (key_hint){ "A", T(cur == P2_CHOICE_PHONE ? S_KEYHINT_START : S_KEYHINT_CHOOSE) };
+	if (cur == P2_CHOICE_PHONE && v->other != P2_NO_LINK)
+		h[nh++] = (key_hint){ "Y", T(S_KEYHINT_SWITCH_WIFI) };
 	h[nh++] = (key_hint){ "B", T(S_KEYHINT_CLOSE) };
 	legend = nh > 1 ? keyhints_legend(h, nh) : b_legend(S_KEYHINT_CLOSE);
 	rows[n++] = MENU_NOTE(legend);
 	return n;
 }
 
-/* The page's panel from its rows, as panel_show and the panel's copy draw
- * it (PANEL_P2), at `pose`: its lift on the screen at the panel's size, the
- * panel into the pass, as menu_panel moves its own */
-void p2_panel(app *a, const char *heading, const menu_row *rows, int n,
+/* The page's panel from its rows (p2_rows' order), as panel_show and the
+ * panel's copy draw it (PANEL_P2), the cursor at `sel`, at `pose`: its lift
+ * on the screen at the panel's size, the panel into the pass, as menu_panel
+ * moves its own */
+void p2_panel(app *a, const char *heading, const menu_row *rows, int n, int sel,
               unsigned accent, mm_pose pose)
 {
 	bool posed = pose.scale != 1.0f || pose.alpha != 1.0f, lifted = false;
@@ -185,19 +284,35 @@ void p2_panel(app *a, const char *heading, const menu_row *rows, int n,
 	SDL_Rect q;
 	int i;
 
-	if (n < 6) return;
+	if (n < P2R_WHO + 1) return;
 	memset(&p, 0, sizeof p);
 	p.heading = heading;
 	p.accent = accent;
-	p.qr = rows[0].label;
-	p.ssid = rows[1].value;
-	p.pass = rows[2].value;
-	p.ssid_what = rows[1].label;
-	p.pass_what = rows[2].label;
-	p.pass_big = rows[2].live;
-	p.addr = rows[3].label;
-	p.how = rows[4].label;
-	for (i = 5; i < n - 1 && p.nwho < P2PANEL_STATUS; i++, p.nwho++) {
+	p.qr = rows[P2R_QR].label;
+	p.ssid = rows[P2R_NET].value;
+	p.pass = rows[P2R_PASS].value;
+	p.ssid_what = rows[P2R_NET].label;
+	p.pass_what = rows[P2R_PASS].label;
+	p.pass_big = rows[P2R_PASS].live;
+	p.addr = rows[P2R_ADDR].label;
+	p.how = rows[P2R_HOW].label;
+	p.chosen = -1;
+	for (i = 0; i < P2PANEL_CHOICES; i++) {
+		const menu_row *c = &rows[P2R_CHOICE + i];
+
+		if (!c->label || !c->label[0]) break;
+		p.choice[i] = c->label;
+		p.dead[i] = !c->live;
+		if (c->value) p.chosen = i;
+	}
+	p.nchoice = i;
+	p.cur = sel >= 0 && sel < p.nchoice ? sel : 0;
+	for (i = 0; i < (int)(sizeof P2_PICS / sizeof P2_PICS[0]); i++)
+		if (rows[P2R_PIC].label && !strcmp(rows[P2R_PIC].label, P2_PICS[i])) p.pic = (p2pic)i;
+	p.pic_dim = !rows[P2R_PIC].live;
+	p.col_big = rows[P2R_PIC].value;
+	p.col_small = rows[P2R_SMALL].label;
+	for (i = P2R_WHO; i < n - 1 && p.nwho < P2PANEL_STATUS; i++, p.nwho++) {
 		p.who[p.nwho] = rows[i].label;
 		p.state[p.nwho] = rows[i].value;
 	}
@@ -287,8 +402,10 @@ static p2_link p2_other(p2_link can)
 	return P2_NO_LINK;
 }
 
-/* The page as it is now, the address shown without its http:// and slash */
-static void p2_view_now(p2_view *v, const system_cfg *q, p2_link can, bool starting, bool closing)
+/* The page as it is now, the address shown without its http:// and slash,
+ * the cursor on `cur` */
+static void p2_view_now(p2_view *v, const system_cfg *q, p2_link can, bool starting, bool closing,
+                        int cur)
 {
 	static char url[64];
 	const p2_system *sys = p2_system_of(q->core);
@@ -312,6 +429,9 @@ static void p2_view_now(p2_view *v, const system_cfg *q, p2_link can, bool start
 	v->net = g_p2_net;
 	v->pin = p2_pin();
 	v->other = p2_other(can);
+	v->phone = p2_offered(q->core, plat_player2());
+	v->same = p2_same_on();
+	v->cur = cur;
 	if (!strncmp(u, "http://", 7)) u += 7;
 	snprintf(url, sizeof url, "%s", u);
 	un = strlen(url);
@@ -321,11 +441,11 @@ static void p2_view_now(p2_view *v, const system_cfg *q, p2_link can, bool start
 
 void p2_show(app *a, const p2_view *v)
 {
-	menu_row rows[5 + P2PANEL_STATUS + 1];
+	menu_row rows[P2_ROWS];
 	p2_bufs b;
 	int n = p2_rows(v, rows, &b);
 
-	panel_show(a, PANEL_P2, T(S_PLAYER2_ROW), rows, n, -1, 0, a->tint, NULL, false, 0, NULL);
+	panel_show(a, PANEL_P2, T(S_PLAYER2_ROW), rows, n, v->cur, 0, a->tint, NULL, false, 0, NULL);
 }
 
 /* Whether a computer can play over the cable now. Where the port tells a
@@ -344,14 +464,21 @@ static bool p2_cable_ready(void)
  * start, which waits for the supplicant to stop, and its stop, which waits
  * for the Wi-Fi to come back (as File Transfer's say it, wait_panel) */
 static void p2_page_frame(app *a, SDL_Texture *bg, const system_cfg *q, p2_link can,
-                          bool starting, bool closing)
+                          bool starting, bool closing, int cur)
 {
 	p2_view v;
 
-	p2_view_now(&v, q, can, starting, closing);
+	p2_view_now(&v, q, can, starting, closing, cur);
 	paused_backdrop(a, bg, 1.0f);
 	p2_show(a, &v);
 	plat_present();
+}
+
+/* The phone's Player 2 stopped from the page, its stop's moment shown first */
+static void p2_page_stop(app *a, SDL_Texture *bg, const system_cfg *q, p2_link can, int cur)
+{
+	p2_page_frame(a, bg, q, can, false, true, cur);
+	p2_stop();
 }
 
 /* The page, from the in-game menu's row, over the paused game `bg`: true
@@ -360,6 +487,9 @@ bool player2_page(app *a, SDL_Texture *bg)
 {
 	const system_cfg *q = &a->sys.systems[shelf_owner(a, a->sys_cursor,
 	                                      a->view[a->sys_cursor].cursor)];
+	const int nchoice = p2_offered(q->core, plat_player2()) ? P2PANEL_CHOICES : 2;
+	/* The cursor starts on the one in force */
+	int cur = (int)p2_choice_now() < nchoice ? (int)p2_choice_now() : 0;
 	p2_link can = P2_NO_LINK;
 	unsigned looked = 0;
 	int lv, done = 0;
@@ -389,7 +519,7 @@ bool player2_page(app *a, SDL_Texture *bg)
 		}
 		/* Which link a start would take, looked at five times a second, so
 		 * an adapter or a computer plugged in with the page open shows */
-		if (!looked || now - looked >= 200u) {
+		if (nchoice == P2PANEL_CHOICES && (!looked || now - looked >= 200u)) {
 			looked = now ? now : 1;
 			can = p2_look();
 		}
@@ -403,27 +533,64 @@ bool player2_page(app *a, SDL_Texture *bg)
 			done = 1;
 			break;
 		}
+		/* Left and Right along the choices at the top: round at the ends on
+		 * a press, the edge heard on a held one */
+		if (!done) {
+			int d = in_repeat(&a->in, IN_RIGHT) ? 1 : in_repeat(&a->in, IN_LEFT) ? -1 : 0;
+
+			if (d) {
+				int to = cur + d;
+
+				if (to < 0 || to >= nchoice) {
+					if (a->in.pressed[d > 0 ? IN_RIGHT : IN_LEFT]) {
+						cur = (to + nchoice) % nchoice;
+						uisound_play(DS_SOUND_MOVE);
+					} else {
+						uisound_play(DS_SOUND_EDGE);
+					}
+				} else {
+					cur = to;
+					uisound_play(DS_SOUND_MOVE);
+				}
+			}
+		}
+		/* A takes the choice under the cursor */
 		if (!done && a->in.pressed[IN_ACCEPT]) {
-			if (on) {
+			if (cur == P2_CHOICE_PHONE) {
+				/* The phone: on, A stops it; off, it starts at once (no
+				 * Turn On after it), which turns Same Buttons off: the
+				 * phone wins (p2_start) */
+				if (on) {
+					uisound_play(DS_SOUND_BACK);
+					p2_page_stop(a, bg, q, can, cur);
+				} else if (can == P2_NO_LINK) {
+					uisound_play(DS_SOUND_DENY);
+				} else {
+					uisound_play(DS_SOUND_ACCEPT);
+					p2_page_frame(a, bg, q, can, can == P2_HOTSPOT, false, cur);
+					if (g_p2_joined) p2_way_keep(can);
+					if (!p2_start(q->core, can)) uisound_play(DS_SOUND_DENY);
+				}
+			} else if (cur == P2_CHOICE_SAME) {
+				/* Same Buttons, refused while the phone has player 2 */
+				if (on) uisound_play(DS_SOUND_DENY);
+				else if (!p2_same_on())
+					uisound_play(p2_same_set(true) ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
+			} else if (on) {
+				/* Off: the phone's Player 2 stopped */
 				uisound_play(DS_SOUND_BACK);
-				p2_page_frame(a, bg, q, can, false, true);
-				p2_stop();
-			} else if (can == P2_NO_LINK) {
-				uisound_play(DS_SOUND_DENY);
-			} else {
-				uisound_play(DS_SOUND_ACCEPT);
-				p2_page_frame(a, bg, q, can, can == P2_HOTSPOT, false);
-				if (g_p2_joined) p2_way_keep(can);
-				if (!p2_start(q->core, can)) uisound_play(DS_SOUND_DENY);
+				p2_page_stop(a, bg, q, can, cur);
+			} else if (p2_same_on()) {
+				uisound_play(p2_same_set(false) ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
 			}
 			plat_input_flush();
 			memset(&a->in, 0, sizeof a->in);
 		}
-		/* Y: the other Wi-Fi way. Off, the page shows it and A starts it;
-		 * on, one stops and the other starts: the hotspot's start waits for
-		 * the supplicant to stop, and its stop for the Wi-Fi to come back,
-		 * whose network p2_tick then waits for */
-		if (!done && a->in.pressed[IN_Y]) {
+		/* Y, under the phone: the other Wi-Fi way. Off, the page shows it
+		 * and A starts it; on, one stops and the other starts: the
+		 * hotspot's start waits for the supplicant to stop, and its stop for
+		 * the Wi-Fi to come back, whose network p2_tick then waits for */
+		if (!done && a->in.pressed[IN_Y] && cur == P2_CHOICE_PHONE) {
 			p2_link other = p2_other(can);
 
 			if (other == P2_NO_LINK) {
@@ -434,10 +601,9 @@ bool player2_page(app *a, SDL_Texture *bg)
 				can = p2_look();
 			} else {
 				uisound_play(DS_SOUND_ACCEPT);
-				p2_page_frame(a, bg, q, can, false, true);
-				p2_stop();
+				p2_page_stop(a, bg, q, can, cur);
 				g_p2_way = other;
-				p2_page_frame(a, bg, q, other, other == P2_HOTSPOT, false);
+				p2_page_frame(a, bg, q, other, other == P2_HOTSPOT, false, cur);
 				p2_way_keep(other);
 				if (!p2_start(q->core, other)) uisound_play(DS_SOUND_DENY);
 				can = other;
@@ -452,22 +618,28 @@ bool player2_page(app *a, SDL_Texture *bg)
 		{
 			p2_view v;
 
-			p2_view_now(&v, q, can, false, false);
+			p2_view_now(&v, q, can, false, false, cur);
 			p2_show(a, &v);
 		}
 #ifdef ZYPEROS_DESK
-		/* tools/desk's `state`: the page's heading, as a menu says its own */
-		desk_note_focus(T(S_PLAYER2_ROW), -1, "");
+		/* tools/desk's `state`: the page's name and the choice under the
+		 * cursor, as a menu says its own */
+		{
+			p2_view v;
+			menu_row rows[P2_ROWS];
+			p2_bufs b;
+
+			p2_view_now(&v, q, can, false, false, cur);
+			p2_rows(&v, rows, &b);
+			desk_note_focus(T(S_PLAYER2_ROW), cur, rows[P2R_CHOICE + cur].label);
+		}
 #endif
 		plat_present();
 		ui_frame_rest(8);
 	}
 	/* Closed after a failure: what it left goes too, so the row says off and
 	 * the Wi-Fi the player had is back */
-	if (p2_state_now() == P2_FAILED) {
-		p2_page_frame(a, bg, q, can, false, true);
-		p2_stop();
-	}
+	if (p2_state_now() == P2_FAILED) p2_page_stop(a, bg, q, can, cur);
 	panel_close(a, lv, false);
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
@@ -544,19 +716,25 @@ static int p2op_guests(void)
 
 static void p2op_unshare(void) { unlink(P2S_PATH); }
 
-/* "Player 2 joined" over the game, in the queue with the other pop-ups */
+/* "Player 2" over "Joined the game" over the game, in the queue with the
+ * other pop-ups: the player's own name over what happened, the one name the
+ * row and the friend's page use too, never Multiplayer *(the confusing
+ * points of the Player 2 Row lab, 2026-12-10)* */
 static void p2op_notice(p2_news what, int player)
 {
-	char body[96];
+	char head[48];
 
 	if (what == P2_STOPPED) {
-		snprintf(body, sizeof body, "%s", T(S_PLAYER2_STOPPED));
+		snprintf(head, sizeof head, "%s", T(S_PLAYER2_ROW));
 		fprintf(stderr, "player 2: said it stopped\n");
 	} else {
-		snprintf(body, sizeof body, T(what == P2_JOINED ? S_PLAYER2_JOINED : S_PLAYER2_LEFT), player);
+		snprintf(head, sizeof head, T(S_PLAYER2_PLAYER), player);
 		fprintf(stderr, "player 2: player %d %s\n", player, what == P2_JOINED ? "joined" : "left");
 	}
-	notice_queue(NQ_SET, 0, 3000, T(S_PLAYER2_NOTICE), body, NULL, 0, 0);
+	notice_queue(NQ_SET, 0, 3000, head,
+	             T(what == P2_STOPPED ? S_PLAYER2_STOPPED : what == P2_JOINED ? S_PLAYER2_JOINED
+	                                                                        : S_PLAYER2_LEFT),
+	             NULL, 0, 0);
 }
 
 /* The page's words in the language the handheld is in, as hare's /i18n.js */
@@ -579,7 +757,7 @@ static bool p2op_net_addr(char *addr, unsigned n)
 	return true;
 }
 
-/* retronosflip.local on the network, probed for first as Wi-Fi File Transfer's
+/* zyperos.local on the network, probed for first as Wi-Fi File Transfer's
  * is (another ZyperOS may be on it); Developer Mode's SSH over Wi-Fi has the
  * same name on the same address, which goes on as it is (mdns.h), and keeps
  * it after (p2op_mdns_stop) */

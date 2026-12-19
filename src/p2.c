@@ -18,6 +18,29 @@ static const p2_system SYSTEMS[] = {
 	{ "fceumm", 0x01FDu, 2 },
 };
 
+/* The systems Same Buttons is offered on (p2.h), by their tags in
+ * config/systems.cfg: every console here whose controller 2 a game in turns
+ * reads, as listed in the Take Turns lab (2026-12-10). Not the Nintendo 64 or
+ * the Dreamcast yet (each after a test of its own), and none with one
+ * controller: the Game Boy, the Game Boy Color and the Game Boy Advance play
+ * two players over the Link Cable, and the Game Gear, the Lynx, the Neo Geo
+ * Pocket, the WonderSwan, the Virtual Boy and the handhelds after them had
+ * one controller each. */
+static const char *const SAME_SYSTEMS[] = {
+	"A2600", "COLECO", "A5200", "VECTREX", "SG1000", "NES", "MSX2", "A7800", "SMS", "MD",
+	"PCE", "NEOGEO", "SFC", "SEGACD", "3DO", "32X", "SATURN", "PS1", "NEOCD", "TIC80",
+	"ARCADE", "MAME",
+};
+
+bool p2_same_offered(const char *tag)
+{
+	size_t i;
+
+	for (i = 0; tag && i < sizeof SAME_SYSTEMS / sizeof SAME_SYSTEMS[0]; i++)
+		if (!strcmp(tag, SAME_SYSTEMS[i])) return true;
+	return false;
+}
+
 const p2_system *p2_system_of(const char *core)
 {
 	size_t i;
@@ -159,6 +182,8 @@ bool p2_answer(const char *line, bool *on, unsigned *buttons, int *players)
 #define LEAVE_GRACE_MS 5000
 
 static const p2_ops *g_ops;
+/* Same Buttons, on for this play of the game (p2_same_set) */
+static bool g_same;
 
 static struct {
 	p2_state st;
@@ -336,6 +361,14 @@ bool p2_start(const char *core, p2_link l)
 	 * hostapd's late answers. */
 	for (i = 0; i < STALE_MAX && g_ops->answer("PLAYER2\t", ans, sizeof ans, 0); i++)
 		fprintf(stderr, "player 2: an old answer read away: %s\n", ans + 8);
+	/* The phone wins: Same Buttons goes before the phone's guest takes
+	 * port 1, so the guest is player 2 alone and Same Buttons does not come
+	 * back when the phone stops (Diatom turns it off at SETPLAYER2 on=1
+	 * too, the one owner of port 1 kept at both ends) */
+	if (g_same && !p2_same_set(false)) {
+		g_same = false;
+		fprintf(stderr, "player 2: same buttons not said off; the phone's on=1 turns it off\n");
+	}
 	/* On the network the game's PIN first, made once in a game, so a page
 	 * that comes back after a stop and a start still has the right one.
 	 * p2d's count of wrong PINs for it lasts as long (P2_WRONG_FILE), so a
@@ -548,6 +581,8 @@ void p2_tick(unsigned now_ms)
 void p2_game_over(void)
 {
 	memset(g_pin, 0, sizeof g_pin);
+	/* Same Buttons is this play's alone, and Diatom's ends with the game */
+	g_same = false;
 	if (g.st != P2_OFF) game_ended(NULL);
 }
 
@@ -642,4 +677,77 @@ const char *p2_join_code(void)
 	if (!*u) return "";
 	snprintf(code, sizeof code, "%s#%s", u, g_pin);
 	return code;
+}
+
+/* ---- Same Buttons -------------------------------------------------------- */
+
+bool p2_same_answer(const char *line, bool *on)
+{
+	const char *p;
+
+	if (!line || strncmp(line, "SAME\t", 5)) return false;
+	for (p = line + 5; *p; ) {
+		size_t len = strcspn(p, "\t");
+
+		if (len > 3 && !strncmp(p, "on=", 3)) {
+			if (on) *on = p[3] == '1';
+			return true;
+		}
+		p += len;
+		if (*p) p++;
+	}
+	return false;
+}
+
+bool p2_same_set(bool on)
+{
+	char ans[64];
+	bool now = false;
+	int i;
+
+	if (!g_ops) return false;
+	/* The phone wins: while a friend's phone can join, Same Buttons is not
+	 * offered, and the page and the row say deny */
+	if (on && (g.st == P2_WAITING || g.st == P2_CONNECTED)) return false;
+	/* As p2_start's PLAYER2: an answer nothing read is not this one's */
+	for (i = 0; i < STALE_MAX && g_ops->answer("SAME\t", ans, sizeof ans, 0); i++)
+		fprintf(stderr, "player 2: an old same buttons answer read away: %s\n", ans);
+	if (!g_ops->resident(on ? "SETSAME\ton=1" : "SETSAME\ton=0")) {
+		fprintf(stderr, "player 2: no game to ask for same buttons\n");
+		return false;
+	}
+	if (!g_ops->answer("SAME\t", ans, sizeof ans, ANSWER_MS) || !p2_same_answer(ans, &now)) {
+		/* No answer in time is no answer: one that comes late would turn
+		 * the buttons into player 2's with nothing saying so */
+		fprintf(stderr, "player 2: the game did not answer same buttons\n");
+		if (on) g_ops->resident("SETSAME\ton=0");
+		g_same = false;
+		return !on;
+	}
+	g_same = now;
+	fprintf(stderr, "player 2: same buttons %s\n", now ? "on" : "off");
+	return now == on;
+}
+
+bool p2_same_on(void)
+{
+	return g_same;
+}
+
+p2_choice p2_choice_now(void)
+{
+	if (g.st == P2_WAITING || g.st == P2_CONNECTED) return P2_CHOICE_PHONE;
+	return g_same ? P2_CHOICE_SAME : P2_CHOICE_OFF;
+}
+
+p2_say p2_said(p2_choice was, p2_choice now)
+{
+	if (was == now) return P2_SAY_NOTHING;
+	if (now == P2_CHOICE_PHONE) return was == P2_CHOICE_SAME ? P2_SAY_SAME_OFF : P2_SAY_NOTHING;
+	return P2_SAY_ROW;
+}
+
+bool p2_waiting_said(p2_choice now, p2_state st)
+{
+	return now == P2_CHOICE_PHONE && st == P2_WAITING;
 }

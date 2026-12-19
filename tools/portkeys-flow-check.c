@@ -137,6 +137,9 @@ static bool batt_now(int *pct, bool *charging, int *mv)
 	*charging = batt_charging;
 	return true;
 }
+static int save_shows, save_pct, save_drops;
+static void batt_save_show(int pct) { save_shows++; save_pct = pct; }
+static void batt_save_drop(void) { save_drops++; }
 /* The in-game menu (menu_show, outside the extracted code): how often it was
  * asked for, what it answers, and the power key's file read after it */
 static int menu_shows, menu_answer;
@@ -449,6 +452,7 @@ static void reset(void)
 	powfd = -1; kills = kill_sig = 0; kill_pid = 0; parent_pid = 4242;
 	batt_next = 0; batt_run = (batt_empty){ 0 }; batt_said = BATT_FINE;
 	batt_len = batt_i = 0; batt_charging = false; memset(batt_mv_seq, 0, sizeof batt_mv_seq);
+	batt_save_said = false; save_shows = save_pct = save_drops = 0;
 	menu_shows = 0; menu_answer = 1;
 	lowbat_calls = lowbat_pct = 0; lowbat_charging = false; vbl_fd = -1; vbl_reads = 0;
 	powerhold_set_mode(false); PW = (powerhold){ 0 }; pw_shown = false;

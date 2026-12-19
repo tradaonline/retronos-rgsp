@@ -1251,11 +1251,13 @@ void storage_screen(app *a)
 			store_rows(v);
 			v->pg.sel = v->main_sel < v->nrows ? v->main_sel : 0;
 		} else if (v->nrows > 0) {
-			in_button b = in_repeat(&a->in, IN_UP) ? IN_UP : in_repeat(&a->in, IN_DOWN) ? IN_DOWN : IN_NONE;
+			in_button b = in_repeat_even(&a->in, IN_UP) ? IN_UP : in_repeat_even(&a->in, IN_DOWN) ? IN_DOWN : IN_NONE;
 
 			if (b != IN_NONE) {
 				/* A press a row; held, a letter in A to Z and five rows
-				 * in the others, further the longer it is held */
+				 * in the others, further the longer it is held, at the
+				 * one pace (in_repeat_even): the further step is how it
+				 * goes faster */
 				if (!a->in.pressed[b]) {
 					int to = store_held(v, b == IN_DOWN ? 1 : -1,
 					                    SDL_GetTicks() - a->in.down_since[b]);

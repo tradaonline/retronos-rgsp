@@ -9,6 +9,7 @@
 #include "gamedel.h"
 #include "gamern.h"
 #include "homesys.h"
+#include "macfiles.h"
 #include "mp4c.h"
 #include "mp4keys.h"   /* MP4_TAG */
 #include "pico8.h"
@@ -920,7 +921,7 @@ static bool shots_read_dir(const char *dir, bool openbor, int si, shot_found **f
 		long when;
 		size_t len = strlen(e->d_name);
 
-		if (e->d_name[0] == '.' || len >= sizeof (*f)->file) continue;
+		if (card_hidden_name(e->d_name) || len >= sizeof (*f)->file) continue;
 		if (openbor) {
 			/* No time in OpenBOR's name: its file's, as its wall clock */
 			struct stat st;
@@ -1370,7 +1371,7 @@ static void mp4_tidy_singles(void)
 	/* Listed first, moved after: renaming out of a folder being read is
 	 * allowed to show or skip entries. */
 	while ((e = readdir(d))) {
-		if (e->d_name[0] == '.' || !ml_is_audio(e->d_name)) continue;
+		if (card_hidden_name(e->d_name) || !ml_is_audio(e->d_name)) continue;
 		if (snprintf(from, sizeof from, "%s/%s", music, e->d_name) >= (int)sizeof from ||
 		    stat(from, &st) != 0 || !S_ISREG(st.st_mode) ||
 		    strlen(e->d_name) >= sizeof loose[0])
@@ -1872,7 +1873,7 @@ static void roms_dirs_read(roms_dirs *d)
 	d->read = true;
 	if (!(dh = opendir(P_ROMS))) return;
 	while ((e = readdir(dh))) {
-		if (e->d_name[0] == '.') continue;
+		if (card_hidden_name(e->d_name)) continue;
 		if (e->d_type != DT_DIR && e->d_type != DT_UNKNOWN) continue;
 		if (e->d_type == DT_UNKNOWN) {
 			char p[LIB_PATH * 2];

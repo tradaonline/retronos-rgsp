@@ -445,6 +445,7 @@ void plat_resident_on_hotkey(void (*fn)(const char *key, const char *path)) { d_
  * which no reason matched, and a pulled cable opened the in-game menu
  * instead of the Link Lost question. */
 static char d_pause_for[16];
+static bool d_lock_asked;
 /* PAUSE sent for the lid shut over the game (plat_lid_close_take): its
  * PAUSED is the lock's, as MENU's lock chord's would be */
 static bool d_lid_pause;
@@ -605,6 +606,7 @@ bool plat_resident_send(const plat_game_run *run)
 	 * menu and the answer must survive those. */
 	d_got_running = 0;
 	d_start_err_set = 0;
+	d_lock_asked = false;
 
 	{
 		char *l;
@@ -1256,7 +1258,9 @@ static int diatom_wait(void)
 	int autostop_s = getenv("ZYPEROS_AUTOSTOP_S") ? atoi(getenv("ZYPEROS_AUTOSTOP_S")) : 0;
 	/* Stale presses drained; but a hold that comes due here is the hold, and
 	 * one under way goes on, so Diatom is told of it */
-	bool power = device_power_pressed() && powerhold_mode();
+	bool power = device_power_pressed() && (powerhold_mode() || plat_power_by_music());
+
+	(void)plat_power_clicked();
 
 	d_hold_told = false;
 	d_power_hold(power);
@@ -1305,6 +1309,8 @@ static int diatom_wait(void)
 						fl = 0;
 					}
 					snprintf(d_pause_for, sizeof d_pause_for, "%.*s", fl, f ? f + 5 : "");
+					if (d_lock_asked && !fl) snprintf(d_pause_for, sizeof d_pause_for, "%s", "power");
+					d_lock_asked = false;
 					if (d_lid_pause && !d_pause_for[0]) snprintf(d_pause_for, sizeof d_pause_for, "lock");
 					d_lid_pause = false;
 				}
@@ -1456,6 +1462,10 @@ static int diatom_wait(void)
 			dsend("STOP");
 		}
 		power = false;
+		if (plat_power_clicked() && !sent_stop && !d_lock_asked && dsend("PAUSE")) {
+			fprintf(stderr, "resident: POWER clicked with music playing: paused for the lock\n");
+			d_lock_asked = true;
+		}
 		/* The battery about to run out: as the power button, so the game
 		 * saves on its way out rather than the PMIC cutting it off. */
 		if (!sent_stop && d_battery_empty && d_battery_empty()) {

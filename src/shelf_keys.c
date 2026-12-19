@@ -143,13 +143,13 @@ void update_systems(app *a)
 	 * on every layout */
 	bool grid = a->home_layout == HOME_GRID;
 
-	if (in_repeat(&a->in, back)) {
+	if (in_repeat_even(&a->in, back)) {
 		sb = back;
 		if (!grid || a->sys_cursor > 0 || a->in.pressed[back]) {
 			a->sys_cursor = (a->sys_cursor - 1 + n) % n; dir = -1;
 		}
 	}
-	if (in_repeat(&a->in, fwd)) {
+	if (in_repeat_even(&a->in, fwd)) {
 		sb = fwd;
 		if (!grid || a->sys_cursor < n - 1 || a->in.pressed[fwd]) {
 			a->sys_cursor = (a->sys_cursor + 1) % n; dir = +1;
@@ -167,7 +167,7 @@ void update_systems(app *a)
 		if (sb != IN_NONE) a->home.grid_ax = -1;
 		/* Each button read once: a repeat is true once a frame, so a
 		 * second read of a held Down was false and turned it round */
-		int d = in_repeat_axis(&a->in, IN_UP, IN_DOWN);
+		int d = in_repeat_axis_even(&a->in, IN_UP, IN_DOWN);
 
 		if (d) {
 			int step;
@@ -182,8 +182,8 @@ void update_systems(app *a)
 			if (step >= 0) to = step;
 			sb = d > 0 ? IN_DOWN : IN_UP;
 		}
-		if (in_repeat(&a->in, IN_L1)) { to = gg_page(to, n, page, -1, a->in.pressed[IN_L1]); sb = IN_L1; a->home.grid_ax = -1; }
-		if (in_repeat(&a->in, IN_R1)) { to = gg_page(to, n, page, +1, a->in.pressed[IN_R1]); sb = IN_R1; a->home.grid_ax = -1; }
+		if (in_repeat_even(&a->in, IN_L1)) { to = gg_page(to, n, page, -1, a->in.pressed[IN_L1]); sb = IN_L1; a->home.grid_ax = -1; }
+		if (in_repeat_even(&a->in, IN_R1)) { to = gg_page(to, n, page, +1, a->in.pressed[IN_R1]); sb = IN_R1; a->home.grid_ax = -1; }
 		if (to != a->sys_cursor) dir = to > a->sys_cursor ? 1 : -1;
 		a->sys_cursor = to;
 		if (a->sys_cursor == was) dir = 0;
@@ -198,12 +198,12 @@ void update_systems(app *a)
 	}
 	/* L1/R1 jump three systems, round the ends as a step goes (home_jump),
 	 * the row moving all the way in the press's direction */
-	if (in_repeat(&a->in, IN_L1)) { a->sys_cursor = home_jump(a->sys_cursor, n, -1); dir = -1; sb = IN_L1; }
-	if (in_repeat(&a->in, IN_R1)) { a->sys_cursor = home_jump(a->sys_cursor, n, +1); dir = +1; sb = IN_R1; }
+	if (in_repeat_even(&a->in, IN_L1)) { a->sys_cursor = home_jump(a->sys_cursor, n, -1); dir = -1; sb = IN_L1; }
+	if (in_repeat_even(&a->in, IN_R1)) { a->sys_cursor = home_jump(a->sys_cursor, n, +1); dir = +1; sb = IN_R1; }
 	/* Up and down do the same, one group at a time: three systems by release
 	 * date, and an initial by A to Z (home_letter_jump). Built on the press,
 	 * from the names in memory - nothing is read. */
-	int ud = in_repeat_axis(&a->in, IN_UP, IN_DOWN);
+	int ud = in_repeat_axis_even(&a->in, IN_UP, IN_DOWN);
 
 	if (ud) {
 		int d = ud;
@@ -337,11 +337,11 @@ int shelf_move(app *a, sysview *v)
 
 		page = cols * GG_ROWS;
 		jup = jdn = IN_NONE;
-		if (in_repeat(&a->in, IN_UP)) {
+		if (in_repeat_even(&a->in, IN_UP)) {
 			if (to >= cols) to -= cols;
 			sb = IN_UP;
 		}
-		if (in_repeat(&a->in, IN_DOWN)) {
+		if (in_repeat_even(&a->in, IN_DOWN)) {
 			if (to / cols < (n - 1) / cols) to = to + cols < n ? to + cols : n - 1;
 			sb = IN_DOWN;
 		}
@@ -357,14 +357,14 @@ int shelf_move(app *a, sysview *v)
 	{
 		const bool stops = v->listed || v->grid;
 
-		if (in_repeat(&a->in, back)) {
+		if (in_repeat_even(&a->in, back)) {
 			int to = stops ? menu_step_index(n, v->cursor, -1, a->in.pressed[back]) : (v->cursor - 1 + n) % n;
 
 			if (to != v->cursor) dir = -1;
 			v->cursor = to;
 			sb = back;
 		}
-		if (in_repeat(&a->in, fwd)) {
+		if (in_repeat_even(&a->in, fwd)) {
 			int to = stops ? menu_step_index(n, v->cursor, +1, a->in.pressed[fwd]) : (v->cursor + 1) % n;
 
 			if (to != v->cursor) dir = +1;
@@ -372,8 +372,8 @@ int shelf_move(app *a, sysview *v)
 			sb = fwd;
 		}
 	}
-	if (jdn != IN_NONE && in_repeat(&a->in, jdn))  { v->cursor = shelf_letter_jump(v, +1); sb = jdn; }
-	if (jup != IN_NONE && in_repeat(&a->in, jup))  { v->cursor = shelf_letter_jump(v, -1); sb = jup; }
+	if (jdn != IN_NONE && in_repeat_even(&a->in, jdn))  { v->cursor = shelf_letter_jump(v, +1); sb = jdn; }
+	if (jup != IN_NONE && in_repeat_even(&a->in, jup))  { v->cursor = shelf_letter_jump(v, -1); sb = jup; }
 	/* L1/R1 jump a screenful, so a long shelf is crossable. On the list and
 	 * the grid they page as every list does (gg_page, DESIGN.md 11.3): on
 	 * to the end, then a press round and a held one stopping there. The
@@ -384,12 +384,12 @@ int shelf_move(app *a, sysview *v)
 	{
 		const bool pages = v->listed || v->grid;
 
-		if (in_repeat(&a->in, IN_L1)) {
+		if (in_repeat_even(&a->in, IN_L1)) {
 			v->cursor = pages ? gg_page(v->cursor, n, page, -1, a->in.pressed[IN_L1])
 			                  : ((v->cursor - page) % n + n) % n;
 			sb = IN_L1;
 		}
-		if (in_repeat(&a->in, IN_R1)) {
+		if (in_repeat_even(&a->in, IN_R1)) {
 			v->cursor = pages ? gg_page(v->cursor, n, page, +1, a->in.pressed[IN_R1]) : (v->cursor + page) % n;
 			sb = IN_R1;
 		}

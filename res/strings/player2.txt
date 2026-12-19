@@ -1,13 +1,18 @@
-# NES Player 2 on the handheld (src/p2.c, src/p2panel.c, src/main.c): the
-# in-game menu's row on an NES game, the page it opens over the paused game
-# (how a friend joins, on the Wi-Fi network the handheld has joined, on the
-# handheld's own Wi-Fi or a computer on the USB cable, and who is playing),
-# and the notices over the game as a player joins or leaves. The play page itself, on the friend's phone, is
-# play.txt's. Its words for the network and the password are hotpanel.txt's
-# and panel.txt's, its keys keyhint.txt's.
+# Player 2 on the handheld (src/p2.c, src/p2panel.c, src/player2_screen.c):
+# the in-game menu's row on a game of a system with a second controller, and
+# the one page it opens over the paused game, whose top is the choice of who
+# plays player 2: Off, Same Buttons (the handheld's own buttons are player 2's
+# too, for a game played in turns) or a friend's phone (a computer on the USB
+# cable), on the NES; under the phone, how a friend joins (on the Wi-Fi
+# network the handheld has joined, on the handheld's own Wi-Fi or a computer
+# on the USB cable) and who is playing. And what is said over the game: the
+# pop-up at each change, the notices as a player joins or leaves. The play
+# page itself, on the friend's phone, is play.txt's. Its words for the network
+# and the password are hotpanel.txt's and panel.txt's, its keys keyhint.txt's.
+# One name for the feature everywhere: Player 2 (never Multiplayer).
 
 [player2.row]
-note = The in-game menu's row on an NES game, and the heading of the page it opens: a friend plays the game as player 2 on their phone or computer. As play.state.player with 2.
+note = The in-game menu's row on a game of a system with a second controller (NES, SNES, Genesis, PlayStation...): who plays player 2 there, the handheld's own buttons or a friend's phone. Also the small line of the pop-up and the notices over the game. As play.state.player with 2.
 en = Player 2
 zh-Hans = 玩家 2
 es = Jugador 2
@@ -18,8 +23,212 @@ ja = プレイヤー 2
 it = Giocatore 2
 vi = Người chơi 2
 
+[player2.same]
+note = Same Buttons: the handheld's own buttons play player 1 and player 2 at once, for a game played in turns on one handheld (the players pass it). A choice at the top of the Player 2 page, the row's value while it is on, and the small line of the pop-up when a friend's phone took player 2 from it. Title Case in English; short: three choices share the page's top.
+en = Same Buttons
+zh-Hans = 共用按键
+es = Mismos botones
+pt-BR = Mesmos botões
+fr = Mêmes boutons
+de = Gleiche Tasten
+ja = 同じボタン
+it = Stessi tasti
+vi = Cùng nút bấm
+
+[player2.phone]
+note = A choice at the top of the Player 2 page: a friend plays player 2 on their phone, on a Wi-Fi network. As the glossary's phone, begun with a capital.
+en = Phone
+zh-Hans = 手机
+es = Celular
+pt-BR = Celular
+fr = Téléphone
+de = Handy
+ja = スマホ
+it = Telefono
+vi = Điện thoại
+
+[player2.computer]
+note = The same choice with a computer on the USB cable: the friend plays in that computer's browser. As the glossary's computer, begun with a capital.
+en = Computer
+zh-Hans = 电脑
+es = Computadora
+pt-BR = Computador
+fr = Ordinateur
+de = Computer
+ja = パソコン
+it = Computer
+vi = Máy tính
+
+[player2.phone_state]
+note = The Player 2 row's value while a friend's phone can play: who, then the state, %s being player2.waiting or player2.connected (Phone · Waiting). Also the large line of the notice over the game while it waits.
+en = Phone · %s
+zh-Hans = 手机 · %s
+es = Celular · %s
+pt-BR = Celular · %s
+fr = Téléphone · %s
+de = Handy · %s
+ja = スマホ · %s
+it = Telefono · %s
+vi = Điện thoại · %s
+
+[player2.computer_state]
+note = The same with a computer on the USB cable: %s being player2.waiting or player2.connected (Computer · Connected). Short: it shares the in-game menu's row with player2.row, so Spanish and Portuguese say PC here, as portmaster.txt does (Computadora and Computador with Esperando and Aguardando slide off the row).
+en = Computer · %s
+zh-Hans = 电脑 · %s
+es = PC · %s
+pt-BR = PC · %s
+fr = Ordinateur · %s
+de = Computer · %s
+ja = パソコン · %s
+it = Computer · %s
+vi = Máy tính · %s
+
+[player2.off_how]
+note = On the Player 2 page with Off under the cursor, under its top: what Off is. One short line; "player 2" here is the game's second player.
+en = Nobody plays player 2.
+zh-Hans = 没有人操作玩家 2。
+es = Nadie juega como jugador 2.
+pt-BR = Ninguém joga como jogador 2.
+fr = Personne ne joue le joueur 2.
+de = Niemand spielt Spieler 2.
+ja = プレイヤー 2 は誰も操作しません。
+it = Nessuno gioca come giocatore 2.
+vi = Không ai chơi vai người chơi 2.
+
+[player2.off_body]
+note = On the Player 2 page with Off under the cursor, beside its picture: the handheld's buttons are player 1 only, as in a game played alone.
+en = Only your buttons play, as player 1.
+zh-Hans = 只有你的按键操作玩家 1。
+es = Solo tus botones juegan, como jugador 1.
+pt-BR = Só os seus botões jogam, como jogador 1.
+fr = Seuls vos boutons jouent, en tant que joueur 1.
+de = Nur deine Tasten spielen, als Spieler 1.
+ja = ボタンはプレイヤー 1 だけを操作します。
+it = Solo i tuoi tasti giocano, come giocatore 1.
+vi = Chỉ nút trên máy hoạt động, với vai người chơi 1.
+
+[player2.off_stops]
+note = On the Player 2 page with Off under the cursor while a friend's phone or computer can play: A on Off stops it. Small, under player2.off_body.
+en = Choosing it stops your friend's Player 2.
+zh-Hans = 选择它会停止朋友的玩家 2。
+es = Elegirlo detiene el Jugador 2 de tu amigo.
+pt-BR = Escolher isso para o Jogador 2 do seu amigo.
+fr = Le choisir arrête le Joueur 2 de votre ami.
+de = Damit beendest du Spieler 2 deines Freundes.
+ja = 選ぶと、友だちのプレイヤー 2 が停止します。
+it = Sceglierlo ferma il Giocatore 2 del tuo amico.
+vi = Chọn mục này sẽ dừng Người chơi 2 của bạn bè.
+
+[player2.same_how]
+note = On the Player 2 page with Same Buttons under the cursor, under its top: what it is for. One short line.
+en = One handheld, two players, in turns.
+zh-Hans = 一台掌机，两位玩家轮流玩。
+es = Una consola, dos jugadores, por turnos.
+pt-BR = Um portátil, dois jogadores, em turnos.
+fr = Une console, deux joueurs, chacun son tour.
+de = Ein Handheld, zwei Spieler, abwechselnd.
+ja = 1 台の本体で、2 人が交代で遊びます。
+it = Una console, due giocatori, a turno.
+vi = Một máy, hai người chơi, thay phiên nhau.
+
+[player2.same_body]
+note = On the Player 2 page with Same Buttons under the cursor, beside its picture: the handheld's buttons are both controllers at once.
+en = Your buttons play player 1 and player 2 together.
+zh-Hans = 你的按键同时操作玩家 1 和玩家 2。
+es = Tus botones juegan como jugador 1 y jugador 2 a la vez.
+pt-BR = Seus botões jogam como jogador 1 e jogador 2 juntos.
+fr = Vos boutons jouent le joueur 1 et le joueur 2 en même temps.
+de = Deine Tasten spielen Spieler 1 und Spieler 2 zugleich.
+ja = ボタンでプレイヤー 1 と 2 を同時に操作します。
+it = I tuoi tasti giocano come giocatore 1 e giocatore 2 insieme.
+vi = Nút bấm trên máy điều khiển cả người chơi 1 và 2.
+
+[player2.same_pass]
+note = On the Player 2 page with Same Buttons under the cursor, small, under player2.same_body: the players hand the handheld over at each turn of the game, and nothing else is pressed.
+en = Pass the handheld at each turn; nothing to press.
+zh-Hans = 每回合把掌机交给对方即可，无需按任何键。
+es = Pasa la consola en cada turno; no hay que pulsar nada.
+pt-BR = Passe o portátil a cada turno; não precisa apertar nada.
+fr = Passez la console à chaque tour : rien à appuyer.
+de = Gib das Handheld bei jedem Zug weiter, ohne etwas zu drücken.
+ja = 番が来たら本体を渡すだけで、操作は不要です。
+it = Passa la console a ogni turno: non serve premere nulla.
+vi = Chuyển máy khi tới lượt; không cần bấm gì thêm.
+
+[player2.same_taken]
+note = On the Player 2 page with Same Buttons under the cursor while a friend's phone or computer can play (the phone wins, so Same Buttons cannot be chosen): Off first stops it. Small, under player2.same_body; "Off" as menu.off_title says it.
+en = Your friend has player 2 now: choose Off first.
+zh-Hans = 朋友正在操作玩家 2：请先选择关闭。
+es = Tu amigo tiene el jugador 2: elige Desactivado primero.
+pt-BR = Seu amigo está com o jogador 2: escolha Desativado primeiro.
+fr = Votre ami a le joueur 2 : choisissez d'abord Désactivé.
+de = Dein Freund spielt gerade Spieler 2: wähle zuerst Aus.
+ja = いまは友だちがプレイヤー 2 です。先にオフを選んでください。
+it = Il tuo amico ha il giocatore 2: scegli prima Disattivo.
+vi = Bạn bè đang giữ người chơi 2: hãy chọn Tắt trước.
+
+[player2.phone_how]
+note = On the Player 2 page with Phone under the cursor before it starts, under its top: what it is. One short line.
+en = A friend plays player 2 on a phone.
+zh-Hans = 朋友用手机操作玩家 2。
+es = Un amigo juega como jugador 2 en su celular.
+pt-BR = Um amigo joga como jogador 2 no celular.
+fr = Un ami joue le joueur 2 sur son téléphone.
+de = Ein Freund spielt Spieler 2 am Handy.
+ja = 友だちがスマホでプレイヤー 2 を操作します。
+it = Un amico gioca come giocatore 2 sul telefono.
+vi = Bạn bè chơi vai người chơi 2 trên điện thoại.
+
+[player2.computer_how]
+note = The same with a computer on the USB cable (the choice is Computer there).
+en = A friend plays player 2 on a computer.
+zh-Hans = 朋友用电脑操作玩家 2。
+es = Un amigo juega como jugador 2 en una computadora.
+pt-BR = Um amigo joga como jogador 2 no computador.
+fr = Un ami joue le joueur 2 sur un ordinateur.
+de = Ein Freund spielt Spieler 2 am Computer.
+ja = 友だちがパソコンでプレイヤー 2 を操作します。
+it = Un amico gioca come giocatore 2 sul computer.
+vi = Bạn bè chơi vai người chơi 2 trên máy tính.
+
+[player2.start_code]
+note = On the Player 2 page with Phone under the cursor before it starts, small, under the line that says how a friend joins: A starts it at once, and the QR code a phone scans takes the picture's place.
+en = A starts it; the code shows here.
+zh-Hans = 按 A 开始，二维码会显示在这里。
+es = A lo inicia; el código aparece aquí.
+pt-BR = A inicia; o código aparece aqui.
+fr = A le démarre : le code s'affiche ici.
+de = A startet es; der Code erscheint hier.
+ja = A で開始すると、ここにコードが出ます。
+it = A lo avvia; il codice compare qui.
+vi = Bấm A để bắt đầu; mã sẽ hiện ở đây.
+
+[player2.start_cable]
+note = The same with a computer on the USB cable: A starts it, and the page says the address to open on the computer.
+en = A starts it; the address shows here.
+zh-Hans = 按 A 开始，地址会显示在这里。
+es = A lo inicia; la dirección aparece aquí.
+pt-BR = A inicia; o endereço aparece aqui.
+fr = A le démarre : l'adresse s'affiche ici.
+de = A startet es; die Adresse erscheint hier.
+ja = A で開始すると、ここにアドレスが出ます。
+it = A lo avvia; l'indirizzo compare qui.
+vi = Bấm A để bắt đầu; địa chỉ sẽ hiện ở đây.
+
+[player2.pin]
+note = On the Player 2 page on a Wi-Fi network the handheld has joined: what the four digits beside the code are, the game's own PIN, which the friend's page asks for (not the network's password). PIN is never translated.
+en = Game PIN
+zh-Hans = 游戏 PIN
+es = PIN del juego
+pt-BR = PIN do jogo
+fr = PIN du jeu
+de = Spiel-PIN
+ja = ゲームの PIN
+it = PIN del gioco
+vi = Mã PIN game
+
 [player2.waiting]
-note = A value, begun with a capital: the Player 2 row's, and the page's beside a player, while Player 2 is on and that player has not joined yet. As xfer.waiting.
+note = A state, begun with a capital: on the Player 2 page beside a player, and in the row's value after its way (player2.phone_state), while Player 2 is on and that player has not joined yet. As xfer.waiting.
 en = Waiting
 zh-Hans = 等待中
 es = Esperando
@@ -31,7 +240,7 @@ it = In attesa
 vi = Đang chờ
 
 [player2.connected]
-note = A value, begun with a capital: the Player 2 row's, and the page's beside a player, while that player's browser plays the game.
+note = A state, begun with a capital: on the Player 2 page beside a player, and in the row's value after its way (player2.phone_state), while that player's browser plays the game.
 en = Connected
 zh-Hans = 已连接
 es = Conectado
@@ -54,41 +263,29 @@ ja = プレイヤー %d
 it = Giocatore %d
 vi = Người chơi %d
 
-[player2.notice]
-note = The small line of the notice over the game when a friend's browser joins or leaves (player2.joined, player2.left under it): friends playing a game on the handheld from their phones. As play.name.
-en = Multiplayer
-zh-Hans = 多人游戏
-es = Multijugador
-pt-BR = Multijogador
-fr = Multijoueur
-de = Mehrspieler
-ja = マルチプレイ
-it = Multigiocatore
-vi = Chơi nhiều người
-
 [player2.joined]
-note = The notice over the game when a friend's browser starts to play: %d is the player's number, 2 to 4.
-en = Player %d joined
-zh-Hans = 玩家 %d 已加入
-es = Jugador %d se unió
-pt-BR = Jogador %d entrou
-fr = Joueur %d a rejoint la partie
-de = Spieler %d ist dabei
-ja = プレイヤー %d が参加しました
-it = Giocatore %d si è unito
-vi = Người chơi %d đã tham gia
+note = The large line of the notice over the game when a friend's browser starts to play, under player2.player (Player 2) as its small line.
+en = Joined the game
+zh-Hans = 已加入游戏
+es = Se unió a la partida
+pt-BR = Entrou no jogo
+fr = A rejoint la partie
+de = Ist dabei
+ja = 参加しました
+it = Si è unito alla partita
+vi = Đã tham gia game
 
 [player2.left]
-note = The notice over the game when a friend's browser stops playing (closed, or the phone went out of range): %d is the player's number.
-en = Player %d left
-zh-Hans = 玩家 %d 已离开
-es = Jugador %d salió
-pt-BR = Jogador %d saiu
-fr = Joueur %d a quitté la partie
-de = Spieler %d ist raus
-ja = プレイヤー %d が退出しました
-it = Giocatore %d è uscito
-vi = Người chơi %d đã rời đi
+note = The large line of the notice over the game when a friend's browser stops playing (closed, or the phone went out of range), under player2.player (Player 2).
+en = Left the game
+zh-Hans = 已离开游戏
+es = Salió de la partida
+pt-BR = Saiu do jogo
+fr = A quitté la partie
+de = Ist raus
+ja = 退出しました
+it = Ha lasciato la partita
+vi = Đã rời khỏi game
 
 [player2.scan]
 note = On the Player 2 page beside the QR code, over the network's name and password (or its PIN): the friend's phone camera reads the code, joins the handheld's Wi-Fi or opens the page on the network both are on, and the play page opens on the phone by itself. Wrapped onto two lines at most.
@@ -103,7 +300,7 @@ it = Inquadra con la fotocamera del telefono: il gioco si apre.
 vi = Quét bằng camera điện thoại để mở game.
 
 [player2.cable]
-note = On the Player 2 page with a computer on the USB cable: %s is the address to type in its browser, retronosflip.local/play. Wrapped onto two lines at most.
+note = On the Player 2 page with a computer on the USB cable: %s is the address to type in its browser, zyperos.local/play. Wrapped onto two lines at most.
 en = Open %s on the computer.
 zh-Hans = 在电脑上打开 %s。
 es = Abre %s en la computadora.
@@ -187,16 +384,16 @@ it = Giocatore 2 ha avuto un problema e si è fermato.
 vi = Người chơi 2 gặp sự cố và đã dừng.
 
 [player2.stopped]
-note = The notice over the game, under player2.notice, when Player 2 stopped by itself during the game (its server ended, or the Wi-Fi it made or was on went away): the friend can no longer play, and MENU's Player 2 row starts it again. Short: a notice's large line.
-en = Player 2 stopped
-zh-Hans = 玩家 2 已停止
-es = Jugador 2 se detuvo
-pt-BR = Jogador 2 parou
-fr = Joueur 2 s'est arrêté
-de = Spieler 2 wurde beendet
-ja = プレイヤー 2 が停止しました
-it = Giocatore 2 si è fermato
-vi = Người chơi 2 đã dừng
+note = The large line of the notice over the game, under player2.row (Player 2), when Player 2 stopped by itself during the game (its server ended, or the Wi-Fi it made or was on went away): the friend can no longer play, and MENU's Player 2 row starts it again. Short.
+en = Stopped
+zh-Hans = 已停止
+es = Se detuvo
+pt-BR = Parou
+fr = Arrêté
+de = Beendet
+ja = 停止しました
+it = Si è fermato
+vi = Đã dừng
 
 [player2.or_open]
 note = On the Player 2 page under the network's password, beside the QR code: for a phone whose sign-in page does not open by itself once it joined the Wi-Fi, the address to open in its browser, %s being 10.42.1.1/play; on the handheld's home network, under its PIN, the address there, 192.168.1.73/play, for a computer or a phone that types it. One short line.

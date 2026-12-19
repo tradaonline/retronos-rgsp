@@ -329,14 +329,26 @@ ja = スキップ
 it = Salta
 vi = Bỏ qua
 
-[keyhint.own_wifi]
-note = A button hint's word, beside its button's glyph (src/keyhints.h): NES Player 2's page on a Wi-Fi network: Y makes a Wi-Fi network of the handheld's own for the game instead (player2.intro_wifi), for a network that keeps phones apart. Short, a hint's capitals as the tiles' hints have them (Title Case in English).
-en = Own Wi-Fi
-zh-Hans = 专用 Wi-Fi
-es = Wi-Fi propio
-pt-BR = Wi-Fi próprio
-fr = Wi-Fi dédié
-de = Eigenes WLAN
-ja = 専用 Wi-Fi
-it = Wi-Fi dedicato
-vi = Wi-Fi riêng
+[keyhint.switch_wifi]
+note = A button hint's word, beside its button's glyph (src/keyhints.h): the Player 2 page under Phone, on a Wi-Fi network the handheld has joined or on its own: Y takes the other of the two Wi-Fi ways (the handheld's own for a network that keeps phones apart, and back). The same word both ways; the page says which one is on. Short, a hint's capitals as the tiles' hints have them (Title Case in English).
+en = Switch Wi-Fi
+zh-Hans = 切换 Wi-Fi
+es = Cambiar Wi-Fi
+pt-BR = Trocar Wi-Fi
+fr = Changer de Wi-Fi
+de = WLAN wechseln
+ja = Wi-Fi 切替
+it = Cambia Wi-Fi
+vi = Đổi Wi-Fi
+
+[keyhint.start]
+note = A button hint's word, beside its button's glyph (src/keyhints.h): the Player 2 page with Phone (or Computer) under the cursor: A starts it at once. Short, a hint's capitals (Title Case in English).
+en = Start
+zh-Hans = 开始
+es = Iniciar
+pt-BR = Iniciar
+fr = Démarrer
+de = Starten
+ja = 開始
+it = Avvia
+vi = Bắt đầu

@@ -171,6 +171,54 @@ ja = 最初から始めました
 it = Ripartito dall'inizio
 vi = Bắt đầu lại từ đầu
 
+[popup.savechanged_head]
+note = Over a game as it starts, first line, when its in-game save (its battery save, the .srm file) is not the one its resume point was made with: a save put in over File Transfer or from a computer, or one from another emulator. The resume point would bring back the old save, so the game starts from the save on the card instead (src/resumesave.h). Under it popup.savechanged_body. Short.
+en = The game's save changed
+zh-Hans = 游戏存档已更改
+es = Cambió la partida guardada
+pt-BR = O save do jogo mudou
+fr = Sauvegarde modifiée
+de = Spielstand geändert
+ja = ゲームのセーブが変わりました
+it = Salvataggio cambiato
+vi = Bản lưu game đã đổi
+
+[popup.savechanged_body]
+note = Under popup.savechanged_head: the game started from its in-game save on the card, not from where it was left. Short: the large line.
+en = Started from the game's save
+zh-Hans = 已从游戏存档开始
+es = Empezó desde la partida
+pt-BR = Começou do save do jogo
+fr = Reprise depuis la sauvegarde
+de = Vom Spielstand gestartet
+ja = ゲームのセーブから始めました
+it = Partito dal salvataggio
+vi = Bắt đầu từ bản lưu game
+
+[popup.bios_head]
+note = Over a Nintendo DS game as it starts, first line, when its resume point was made with other BIOS files than this handheld's Bios folder has (DS BIOS dumps, or none): the DS core cannot go on from it, so the game starts from its own in-game save (src/dsbios.h). Under it popup.bios_body.
+en = Resume made with other BIOS files
+zh-Hans = 进度是用其他 BIOS 文件存的
+es = Se guardó con otra BIOS
+pt-BR = Salvo com outra BIOS
+fr = Reprise faite avec un autre BIOS
+de = Mit anderen BIOS-Dateien gesichert
+ja = 別の BIOS で作った続きです
+it = Ripresa fatta con un altro BIOS
+vi = Bản tiếp tục tạo với BIOS khác
+
+[popup.bios_body]
+note = Under popup.bios_head: the game started from its own in-game save (its battery save), not from where it was left. Short: the large line.
+en = Started from the game's save
+zh-Hans = 已从游戏存档开始
+es = Empezó desde la partida
+pt-BR = Começou do save do jogo
+fr = Reprise depuis la sauvegarde
+de = Vom Spielstand gestartet
+ja = ゲームのセーブから始めました
+it = Partito dal salvataggio
+vi = Bắt đầu từ bản lưu game
+
 [popup.stick]
 note = The pop-up as R2 turns a PSP game's d-pad into its analog stick or back, first line: the PSP's analog stick. Under it popup.stick_on or popup.stick_off.
 en = Analog stick

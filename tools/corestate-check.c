@@ -4,10 +4,14 @@
  * made-up files, each core by the name it gives itself, and the decision: an
  * N64 game left on Mupen64Plus-Next starts fresh on ParallelN64, and the other
  * way round, while a state of the core running now, of a core the shelf does
- * not list, or no Diatom state at all goes to Diatom as before. Plain C,
- * scratch files under build-native/corestate. */
+ * not list, or no Diatom state at all goes to Diatom as before. And every
+ * shelf of config/systems.cfg with two libretro cores or more has each of
+ * them in corestate's table: a core missing there would leave the other's
+ * resume point to Diatom, which refuses it, and the game would start fresh
+ * with nothing said. Plain C, scratch files under build-native/corestate. */
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 
@@ -38,6 +42,46 @@ static void state(const char *path, const char *magic, uint32_t version, const c
 	fclose(f);
 }
 
+/* Each shelf of config/systems.cfg with two libretro cores or more (a
+ * "run:" program or a port is not one, nor a Diatom state's writer): every
+ * one of them in corestate's table. How many such shelves, -1 for no file. */
+static int shelves_named(void)
+{
+	FILE *f = fopen("config/systems.cfg", "r");
+	char line[1024];
+	int shelves = 0;
+
+	if (!f) return -1;
+	while (fgets(line, sizeof line, f)) {
+		char *field[5], *p = line, *c, *next, what[160];
+		const char *cores[8];
+		int i, n = 0, k;
+
+		if (strncmp(line, "sys|", 4)) continue;
+		for (i = 0; i < 5 && p; i++) {
+			field[i] = p;
+			p = strchr(p, '|');
+			if (p) *p++ = '\0';
+		}
+		if (i < 5) continue;
+		for (c = field[3]; c && *c && n < 8; c = next) {
+			next = strchr(c, ',');
+			if (next) *next++ = '\0';
+			while (*c == ' ') c++;
+			if (strncmp(c, "run:", 4) && strcmp(c, "port")) cores[n++] = c;
+		}
+		if (n < 2) continue;
+		shelves++;
+		for (k = 0; k < n; k++) {
+			snprintf(what, sizeof what, "the %s shelf's %s is in corestate's table (%s)",
+			         field[4], cores[k], cst_library(cores[k]) ? cst_library(cores[k]) : "none");
+			CHECK(cst_library(cores[k]) != NULL, what);
+		}
+	}
+	fclose(f);
+	return shelves;
+}
+
 int main(void)
 {
 	static const char *N64 = "parallel_n64,mupen64plus_next";
@@ -64,6 +108,19 @@ int main(void)
 	CHECK(!cst_other_core("Snes9x", "snes9x", "snes9x2010,snes9x") &&
 	      !cst_other_core("Snes9x 2010", "snes9x2010", "snes9x2010,snes9x"),
 	      "left on a Snes9x, started on the same: a resume");
+	/* The Game Boy Advance's two: mGBA and gpSP */
+	CHECK(cst_library("gpsp") && !strcmp(cst_library("gpsp"), "gpSP"), "gpSP by its own name");
+	CHECK(cst_other_core("mGBA", "gpsp", "mgba,gpsp") && cst_other_core("gpSP", "mgba", "mgba,gpsp"),
+	      "a GBA game left on one, started on the other: fresh, both ways");
+	CHECK(!cst_other_core("gpSP", "gpsp", "mgba,gpsp") && !cst_other_core("mGBA", "mgba", "mgba,gpsp"),
+	      "left on gpSP or mGBA, started on the same: a resume");
+	CHECK(!cst_other_core("Gambatte", "gpsp", "mgba,gpsp"),
+	      "a state of a core the GBA shelf does not list: to Diatom as before");
+	{
+		int n = shelves_named();
+
+		CHECK(n >= 5, "config/systems.cfg read: the GB, GBC, SNES, N64 and GBA shelves have two cores");
+	}
 
 	snprintf(p, sizeof p, "%s/mupen.state", D);
 	state(p, "DIATOMST", 1, "Mupen64Plus-Next");

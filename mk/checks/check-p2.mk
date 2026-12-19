@@ -28,4 +28,12 @@ CHECKS += check-p2
 #| from the hotspot, p2d once the address comes, looked
 #| at four times a second, and the failure after 30 s; the address gone or another one a failure
 #| said once; the hotspot instead where it was chosen on that network, and the way last started on
-#| each network kept, newest first, 8 at most
+#| each network kept, newest first, 8 at most; Same Buttons offered on exactly its list of systems by tag (NES, SNES, Genesis, Master
+#| System, SG-1000, TurboGrafx-16, Atari 2600/5200/7800, ColecoVision, Neo Geo, Arcade, MAME, PS1,
+#| Saturn, Sega CD, 32X, 3DO, Neo Geo CD, MSX2, Vectrex, TIC-80), every system in
+#| `config/systems.cfg` in that list or in the one it is not offered on; `SETSAME` and its `SAME`
+#| answer, an old answer read away first, a refusal and no answer said (and told off); the phone
+#| wins: `SETSAME on=0` before `SETPLAYER2 on=1`, Same Buttons refused with nothing sent while
+#| the phone is on, not back after its stop; off at the game's end; and what is said over the game
+#| as it goes on after the menu (the row's words at each change, Same Buttons over Off when the
+#| phone took it, the notice while the phone waits)

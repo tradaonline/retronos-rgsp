@@ -297,11 +297,17 @@ int gm_tab_rows(const gm_ui *u, gm_tab t, gm_row *ids)
 	return n;
 }
 
-const char *gm_player2_value(p2_state st)
+const char *gm_player2_value(p2_choice c, p2_state st, p2_link l)
 {
-	if (st == P2_WAITING) return T(S_PLAYER2_WAITING);
-	if (st == P2_CONNECTED) return T(S_PLAYER2_CONNECTED);
-	return T(S_MENU_OFF);
+	static char v[96];
+
+	if (c == P2_CHOICE_PHONE && (st == P2_WAITING || st == P2_CONNECTED)) {
+		snprintf(v, sizeof v, T(l == P2_CABLE ? S_PLAYER2_COMPUTER_STATE : S_PLAYER2_PHONE_STATE),
+		         T(st == P2_CONNECTED ? S_PLAYER2_CONNECTED : S_PLAYER2_WAITING));
+		return v;
+	}
+	if (c == P2_CHOICE_SAME) return T(S_PLAYER2_SAME);
+	return T(S_MENU_OFF_TITLE);
 }
 
 const char *gm_link_value(link_state st)
@@ -437,7 +443,11 @@ int gm_rows(const gm_ui *u, gm_tab t, menu_row *out, gm_bufs *b)
 		              ? MENU_SND_RING
 		              /* Strength stops at 10% and 100%, heard by whether it
 		               * moved, and A does nothing on it */
-		              : ids[i] == GM_STRENGTH ? MENU_SND_NO_A : 0;
+		              : ids[i] == GM_STRENGTH ? MENU_SND_NO_A
+		              /* Player 2's Left and Right turn Same Buttons, or deny
+		               * while a friend's phone has player 2; A opens its page:
+		               * each heard from its handler */
+		              : ids[i] == GM_PLAYER2 ? MENU_SND_OWN : 0;
 	}
 	return n;
 }

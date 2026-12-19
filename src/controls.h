@@ -118,6 +118,11 @@ typedef struct {
 	 * the d-pad row says the stick (the N64's Control Stick, the others'
 	 * analog stick). */
 	int         stick;
+	/* The core the game runs on, its own or its shelf's (core_game_get):
+	 * a system whose two cores give a button different work says the
+	 * running one's (the GBA's L2 and R2, mGBA's own turbo, nothing on
+	 * gpSP). NULL says the system's first table, its default core's. */
+	const char *core;
 } ctl_game;
 
 enum { CTL_STICK_TABLE, CTL_STICK_OFF, CTL_STICK_ON };
@@ -198,6 +203,12 @@ bool ctl_game_known(const char *tag);
  * under SELECT gives a core with none its R1 and L1 (diatom/src/chord.h). */
 bool ctl_has_states(const char *tag);
 
+/* Whether a system's games can hear the Microphone hotkey (src/hotkeys.h):
+ * the DS's, whose core opens libretro's microphone as a game reads its own.
+ * Its pages list the hotkey; every other system's leave it out, as Diatom
+ * leaves SELECT+Y the game's there. */
+bool ctl_has_mic(const char *tag);
+
 /* Two values said as one, the way the pages pair buttons: "Turbo A" and
  * "Turbo B" are "Turbo A/B", "L trigger" and "R trigger" "L/R trigger", the
  * same twice is itself, and anything else "C/B". Into out (cap bytes);
@@ -215,15 +226,16 @@ bool ctl_pair_value(const char *a, const char *b, char *out, int cap);
  * order of the table, then Turbo of each face in the same order, then
  * Nothing. A slot that says what Diatom does with the handheld's button
  * (the PSP's R2, the d-pad as the stick) is no button of the core's and no
- * choice. Into out, at most max; the count. 0 for a system this does not
- * know. */
-int ctl_remap_choices(const char *tag, const char *ext, const char *map,
+ * choice. `core` is the game's (ctl_game's), NULL for the system's default.
+ * Into out, at most max; the count. 0 for a system this does not know. */
+int ctl_remap_choices(const char *tag, const char *ext, const char *core, const char *map,
                       rm_choice *out, int max);
 
 /* A choice as the core names it, in the language that is on: its name (shapes
  * for the PlayStation and the PSP), "Turbo %s", or the Nothing string; ""
  * for a target the core names nothing (an NES game's L1, the PSP's R2). */
-void ctl_remap_say(const char *tag, const char *ext, rm_choice c, char *out, size_t n);
+void ctl_remap_say(const char *tag, const char *ext, const char *core, rm_choice c,
+                   char *out, size_t n);
 
 /* The layout where each face cap gives the button it names, in letters, for
  * a system whose faces are lettered A, B, X, Y in the table and carry at

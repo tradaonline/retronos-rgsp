@@ -29,6 +29,18 @@
  * (powerhold_set_mode): the launcher from its database at start and from the
  * row, portkeys from the same database as a port starts.
  *
+ * WHILE MUSIC PLAYS (1.1.2), one rule for every player, Press or Hold: a
+ * click of POWER locks the handheld and the music goes on (the one lock,
+ * src/menukeys_screen.h), and POWER held for POWERHOLD_MS turns it off, the
+ * pill filling as in Hold mode. Asked for on the Discord (a short press of
+ * POWER as a lock screen, to keep the music going), and my pick, 2026-12-10:
+ * the click locks and the hold turns off whatever the row says, so a player
+ * on Press sees the hold too. Music is MP4 playing a song, a book or a video
+ * (2026-12-11, my pick: the lock keeps a video's picture lit and its sound
+ * going): not paused, not the menu's own music. With none playing the row is as it always was. Whether music
+ * plays is asked as the key goes down (powerhold_key_music), and that press
+ * stays what it was if the music stops or starts while it is held.
+ *
  * Plain C, no SDL, so tools/powerhold-check.c and portkeys link it. */
 #ifndef ZYPEROS_POWERHOLD_H
 #define ZYPEROS_POWERHOLD_H
@@ -46,6 +58,10 @@ typedef struct {
 	bool     down;      /* the key is down, as its last event said */
 	bool     fired;     /* this time down has turned the handheld off, or was
 	                     * taken for something else (powerhold_consume) */
+	bool     music;     /* this time down (or the last) was with music
+	                     * playing: a hold whatever the mode, a click locks */
+	bool     clicked;   /* ...and it was let go before its hold was done: a
+	                     * click, until powerhold_clicked takes it */
 	unsigned since;     /* when it went down */
 } powerhold;
 
@@ -54,15 +70,23 @@ void powerhold_set_mode(bool hold);
 bool powerhold_mode(void);
 
 /* The key went down (`down`) or up at `now`. True when this is the turn-off:
- * the press, in Press mode. A down while already down (a repeat) is nothing. */
+ * the press, in Press mode. A down while already down (a repeat) is nothing.
+ * powerhold_key_music says too whether music plays as it goes down (read
+ * only then): such a press is a hold in either mode, and let go before
+ * POWERHOLD_MS it is a click (powerhold_clicked) and no turn-off. */
 bool powerhold_key(powerhold *p, bool down, unsigned now);
+bool powerhold_key_music(powerhold *p, bool down, unsigned now, bool music);
+
+/* True once for a click of a press with music playing: the lock's, for the
+ * one that reads it. A new press forgets one nobody took. */
+bool powerhold_clicked(powerhold *p);
 
 /* True once per time down, when a hold in Hold mode reaches POWERHOLD_MS */
 bool powerhold_due(powerhold *p, unsigned now);
 
-/* How far the hold has got, 0 to 1000, while the key is down in Hold mode and
- * has not fired; -1 when no hold is under way (Press mode, the key up, or the
- * hold done) */
+/* How far the hold has got, 0 to 1000, while the key is down in Hold mode (or
+ * with music playing) and has not fired; -1 when no hold is under way (Press
+ * mode, the key up, or the hold done) */
 int powerhold_permille(const powerhold *p, unsigned now);
 
 /* Milliseconds until powerhold_due fires, for a wait to end in time; -1 when

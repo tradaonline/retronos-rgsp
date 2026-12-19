@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "esmedia.h"
 #include "cartlabel.h"
+#include "macfiles.h"
 #include "snaps.h"
 #include "titletext.h"
 
@@ -439,7 +440,7 @@ static void table_stems(es_index *x, const char *roms, const es_name *const *tab
 			while ((e = readdir(d))) {
 				size_t len = strlen(e->d_name);
 
-				if (e->d_name[0] == '.') continue;
+				if (card_hidden_name(e->d_name)) continue;
 				/* every name of every table this folder is in */
 				for (int u = 0; u < ntables; u++)
 					for (int j = 0; j < sizes[u]; j++) {

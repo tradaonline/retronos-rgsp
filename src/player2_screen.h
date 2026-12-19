@@ -2,9 +2,11 @@
 #ifndef ZYPEROS_PLAYER2_SCREEN_H
 #define ZYPEROS_PLAYER2_SCREEN_H
 
-/* NES Player 2's page (DESIGN.md 11.38, src/p2.h): the page over a paused
- * game or over the shelf, its rows and its view, and p2_ops, what Player 2
- * is done with on the device. The code is src/player2_screen.c. */
+/* The Player 2 page (DESIGN.md 11.43, src/p2.h): one page over the paused
+ * game whose top is the choice of who plays player 2, Off, Same Buttons or a
+ * friend's phone (Computer on the cable), with the body of the choice under
+ * the cursor; its rows and its view, and p2_ops, what Player 2 is done with
+ * on the device. The code is src/player2_screen.c. */
 #include "app.h"
 #include "panel.h"
 
@@ -24,11 +26,21 @@ typedef struct {
 	 * the game's PIN there, and the way Y takes (P2_NO_LINK: no Y) */
 	const char *net, *pin;
 	p2_link     other;
+	/* The choices at the top: the phone among them where it is offered
+	 * (plat_player2 and the game's core, p2_offered), Same Buttons on
+	 * (`same`), and the one under the cursor (`cur`, a p2_choice) */
+	bool        phone;
+	bool        same;
+	int         cur;
 } p2_view;
+
+/* Who plays player 2 as the view says it (p2_choice): a friend's phone while
+ * its Player 2 is on, else Same Buttons when it is on, else nobody */
+p2_choice p2_view_chosen(const p2_view *v);
 
 /* What main.c uses of it; each is described where it is defined */
 extern p2_view g_shot_p2_view;
-void p2_panel(app *a, const char *heading, const menu_row *rows, int n,
+void p2_panel(app *a, const char *heading, const menu_row *rows, int n, int sel,
               unsigned accent, mm_pose pose);
 void p2_show(app *a, const p2_view *v);
 void p2_setup(void);

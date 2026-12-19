@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "systemart_data.h"
+#include "homerest.h"
 
 /* Stills asked for a pass: eight, as the loader's queue is shared with the
  * covers; a shot, which has no loader, takes every one at once, for the
@@ -123,6 +124,7 @@ void home_reset(home *h, int cursor, int count, uint32_t now)
 {
     h->initialized = true; h->cursor = cursor; h->count = count;
     h->from = h->target = (float)cursor; h->moved = h->animation = now;
+    h->input_at = now; h->skip = 0; h->rested = false;
     h->grid_cols = 0;              /* the grid placed again on its next frame */
     h->grid_ax = -1;
     row_reset(&h->motion,cursor,count,now);
@@ -141,6 +143,7 @@ void home_select(home *h, int cursor, int count, int direction, uint32_t now)
         if (delta < -count/2.0f) delta += count;
     }
     h->target += delta; h->cursor = cursor; h->moved = h->animation = now;
+    h->skip = 0; h->rested = false;
     /* Bound long-running navigation without changing any rendered distance. */
     if (fabsf(h->target) > 4096) {
         float turns = floorf(h->target/count)*count;
@@ -302,6 +305,25 @@ done:
     free(a);
     free(line);
     return t;
+}
+/* The phase the sprite has been waiting for a press till DS_MS_HOME_REST,
+ * in its own count (the skip included) */
+static uint32_t rest_due(const home *h)
+{
+    int32_t d=(int32_t)(h->input_at+DS_MS_HOME_REST-h->animation);
+    return (d>0?(uint32_t)d:0)+h->skip;
+}
+void home_touch(home *h, uint32_t now)
+{
+    if (h->tracked && h->rested && h->atlas.asset>=0 && h->atlas.asset<(int)(sizeof SA_ASSETS/sizeof *SA_ASSETS)) {
+        const sa_asset *a=&SA_ASSETS[h->atlas.asset];
+        /* Its loop goes on from the end of its rest as of now */
+        uint32_t into=(now-h->animation)%a->duration_ms;
+        h->skip=(hr_wake(a)+a->duration_ms-into)%a->duration_ms;
+    }
+    h->rested=false;
+    h->tracked=true;
+    h->input_at=now;
 }
 /* Every pose's opaque texels together, in the cell's coordinates: the first
  * pose's (the top cell of `c`, ARGB8888) and the region where the others
@@ -513,7 +535,15 @@ static void sprite(home *h, SDL_Renderer *r, const home_item *item,
         /* The focus draws its atlas, the pose due written into it; any
          * other sprite its still, smaller (SA_STILL), the whole texture */
         if(active && h->atlas.asset==id && h->atlas.tex) {
-            uint32_t w; unsigned tile=frame_at(a,phase,&w);
+            uint32_t w, at=phase+h->skip; unsigned tile;
+            /* No press for DS_MS_HOME_REST: it plays to its rest pose and
+             * holds there, and asks for no more frames */
+            if(h->tracked && hr_moves(a) &&
+               at>=hr_hold_from(a,rest_due(h))) {
+                tile=hr_tile(a); w=UINT32_MAX;
+                if(!h->rested) fprintf(stderr,"home: the sprite rests\n");
+                h->rested=true;
+            } else tile=frame_at(a,at,&w);
             show_pose(&h->atlas,a,tile);
             t=h->atlas.tex;
             if(w<*wait) *wait=w;

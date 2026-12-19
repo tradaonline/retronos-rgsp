@@ -707,11 +707,13 @@ void gm_gather(app *a, gm_ui *out)
 		if (pak_system(q) && a->view[a->sys_cursor].list.count > 0)
 			u.pak = gm_pak_name(pak_get(q, a->view[a->sys_cursor].list
 			                                     .items[a->view[a->sys_cursor].cursor].file));
-		/* NES Player 2, on the cores the system table offers it on and on
-		 * a device that has it (a shot draws it on the host) */
-		if (p2_offered(q->core, plat_player2() || g_shot_p2)) {
+		/* Player 2: Same Buttons on a system in its list, on every
+		 * handheld, since it needs no radio; and NES Player 2 on a phone,
+		 * on the cores the system table offers it on and on a device that
+		 * has it (a shot draws it on the host) */
+		if (p2_same_offered(q->tag) || p2_offered(q->core, plat_player2() || g_shot_p2)) {
 			u.player2 = true;
-			u.player2_value = gm_player2_value(p2_row_state());
+			u.player2_value = gm_player2_value(p2_row_choice(), p2_row_state(), p2_row_link());
 		}
 		/* The Game Boy's Link Cable, on a shelf with Gambatte, on either
 		 * of its cores (on mGBA it asks to start again on Gambatte, my
@@ -1357,7 +1359,13 @@ ctl_game game_controls_of(app *a)
 	rm_format(&mt, map, sizeof map);
 	g = (ctl_game){ s->tag, s->name, home_label(s->tag, s->name), map,
 	                NULL, dot ? dot + 1 : "", ctl_head_fits, a, is_port(s), NULL, NULL, false,
-	                CTL_STICK_TABLE };
+	                CTL_STICK_TABLE, s->core };
+	/* The game's own core over its shelf's (core_game_get) */
+	{
+		static char own[CFG_STR];
+
+		if (sv->list.count > 0 && core_game_get(s, file, own, sizeof own)) g.core = own;
+	}
 
 	/* What the N64's C buttons page says is in the controller */
 	if (pak_system(s) && sv->list.count > 0) g.accessory = gm_pak_name(pak_get(s, file));
@@ -2603,6 +2611,14 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 		hud_page(a, c->bg);
 		return MENU_STAY;
 	}
+	/* Player 2: Left and Right turn Same Buttons on and off at once, as
+	 * On-Screen Stats' row turns its line (my pick in the Take Turns lab,
+	 * 2026-12-10), deny while a friend's phone has player 2; A opens its
+	 * page, the choice of who plays player 2 */
+	if (sel == GM_PLAYER2 && (key == IN_LEFT || key == IN_RIGHT)) {
+		player2_row_step();
+		return MENU_STAY;
+	}
 	/* Its strength, on left and right alone */
 	if (sel == GM_STRENGTH && (key == IN_LEFT || key == IN_RIGHT)) {
 		gm_step_strength(a, key == IN_LEFT ? -1 : 1);
@@ -2702,14 +2718,16 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 
 		/* Live OPTIONS from the resident, over the paused game; X on the
 		 * page is Quit, as on this menu's rows (gm_x_row) */
-		if (coreopts_page(a, q->tag, q->core, c->bg)) {
+		if (coreopts_page(a, q, c->bg)) {
 			gm_quit();
 			return MENU_DONE;
 		}
 		break;
 	}
-	/* X on the page is Quit, as on this menu's rows (gm_x_row) */
+	/* X on the page is Quit, as on this menu's rows (gm_x_row); A's
+	 * accept is the row's own to play (MENU_SND_OWN) */
 	case GM_PLAYER2:
+		uisound_play(DS_SOUND_ACCEPT);
 		if (player2_page(a, c->bg)) {
 			gm_quit();
 			return MENU_DONE;
@@ -2816,6 +2834,44 @@ static void gm_resume(app *a, SDL_Texture *bg);
  * PAUSE a game resumed from a shutdown is sent with (launch). */
 bool g_menu_unasked;
 
+/* Who played player 2 as the in-game menu opened (p2.h's p2_choice), for
+ * what is said over the game as it goes on after it (gm_p2_say); -1 when no
+ * menu of game_menu's is the one going back */
+static int g_p2_was = -1;
+
+/* Player 2's change said over the game as it goes on (p2.h's p2_said): the
+ * pop-up, as the FDS disk's and the Speed's, with the row's own words, or
+ * Same Buttons over Off when a friend's phone took player 2 from it; and the
+ * notice under it while the phone waits for a friend, so a game played on
+ * after B never hides that the handheld waits for one *(the confusing
+ * points of the Player 2 Row lab, 2026-12-10)* */
+static void gm_p2_say(void)
+{
+	p2_choice now = p2_choice_now();
+	const char *value;
+
+	if (g_p2_was < 0) return;
+	value = gm_player2_value(now, p2_state_now(), p2_link_on());
+	switch (p2_said((p2_choice)g_p2_was, now)) {
+	case P2_SAY_ROW:
+		popup_say(T(S_PLAYER2_ROW), value);
+		fprintf(stderr, "player 2: said over the game: %s / %s\n", T(S_PLAYER2_ROW), value);
+		break;
+	case P2_SAY_SAME_OFF:
+		popup_say(T(S_PLAYER2_SAME), T(S_MENU_OFF_TITLE));
+		fprintf(stderr, "player 2: said over the game: %s / %s\n", T(S_PLAYER2_SAME),
+		        T(S_MENU_OFF_TITLE));
+		break;
+	case P2_SAY_NOTHING:
+		break;
+	}
+	if (p2_waiting_said(now, p2_state_now())) {
+		notice_queue(NQ_SET, 0, 3000, T(S_PLAYER2_ROW), value, NULL, 0, 0);
+		fprintf(stderr, "player 2: the notice says it waits: %s\n", value);
+	}
+	g_p2_was = -1;
+}
+
 void game_menu(app *a)
 {
 	gm_ctx c = { 0 };
@@ -2826,6 +2882,7 @@ void game_menu(app *a)
 	if (!g_menu_unasked) uisound_play(DS_SOUND_ACCEPT);
 	g_menu_unasked = false;
 	c.a = a;
+	g_p2_was = (int)p2_choice_now();
 	if (pv && *pv) {
 		SDL_Surface *sf = IMG_Load(pv);
 
@@ -2927,6 +2984,7 @@ void game_menu(app *a)
 
 	if (c.resume) gm_resume(a, c.bg);
 	else          gm_after_say();
+	g_p2_was = -1;
 	if (c.bg) SDL_DestroyTexture(c.bg);
 	/* Nothing presents from here: the next frame on screen is the game's. */
 }
@@ -2996,6 +3054,8 @@ static void gm_resume(app *a, SDL_Texture *bg)
 		 * choice does to the game is the resume's load */
 		loadstate_resume(a, g_gm_after_kind);
 		gm_after_say();
+		/* Player 2's change, over the game from its first frame */
+		gm_p2_say();
 		plat_resident_line("RESUME");
 		/* Each with its boost past the top (src/levels.h), which this menu's
 		 * keys may have filled or folded: the brightness's opens here too,

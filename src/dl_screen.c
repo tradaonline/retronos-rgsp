@@ -2392,6 +2392,7 @@ static menu_result ra_key(app *a, void *ctx, in_button key, int sel)
 	if (sel == RA_POPUPS) {
 		if (key != IN_LEFT && key != IN_RIGHT) return MENU_STAY;
 		chv_progress_popups_set(!chv_progress_popups());
+		db_set_str(db_dev(), CHV_POPUPS_KEY, chv_progress_popups() ? "on" : "off");
 		return MENU_CHANGED;
 	}
 	if (key != IN_ACCEPT) return MENU_STAY;

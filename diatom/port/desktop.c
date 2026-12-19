@@ -791,7 +791,8 @@ static void script_load(void)
 {
 	static const char *const names[DIATOM_BTN_COUNT] = {
 		"up", "down", "left", "right", "a", "b", "x", "y",
-		"l1", "r1", "l2", "r2", "select", "start", "menu", "l3", "r3"
+		"l1", "r1", "l2", "r2", "select", "start", "menu", "l3", "r3",
+		"home"
 	};
 	const char *e = getenv("DIATOM_INPUT_SCRIPT");
 	char buf[2048], *step, *save = NULL;
@@ -817,7 +818,7 @@ static void script_load(void)
 				continue;
 			}
 			for (k = 0; k < DIATOM_BTN_COUNT; k++)
-				if (!strcmp(b + t, names[k])) *(t ? &tap : &held) |= DIATOM_BIT(k);
+				if (names[k] && !strcmp(b + t, names[k])) { *(t ? &tap : &held) |= DIATOM_BIT(k); break; }
 		}
 		g_script[g_script_n].at = strtol(step, NULL, 10);
 		g_script[g_script_n].held = held;

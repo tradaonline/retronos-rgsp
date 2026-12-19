@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* MENU > Power Button's rule (src/powerhold.h): a press turns the handheld off
  * in Press mode, a hold of POWERHOLD_MS in Hold mode, once per time down, and
- * how far a hold has got for the pill. */
+ * how far a hold has got for the pill. With music playing as it goes down,
+ * in either mode: a hold, and a click let go before it is the lock's. */
 #include <stdio.h>
 
 #include "../src/design.h"
@@ -98,6 +99,47 @@ int main(void)
 	ck(!powerhold_due(&p, t0 + 35000 + POWERHOLD_MS - 1), "Hold: the next hold starts empty");
 	ck(powerhold_due(&p, t0 + 35000 + POWERHOLD_MS), "Hold: and turns it off at its second");
 	powerhold_key(&p, false, t0 + 37000);
+
+	/* Music playing as it goes down (1.1.2): in Press mode too a hold, the
+	 * pill filling; let go early, a click, once; music asked only at the
+	 * down, and a press with none is the row's again */
+	powerhold_set_mode(false);
+	powerhold_key(&p, false, t0 + 40000);
+	ck(!powerhold_key_music(&p, true, t0 + 40000, true), "Music, Press: the press is not the turn-off");
+	ck(powerhold_permille(&p, t0 + 40000 + POWERHOLD_MS / 2) == 500, "Music, Press: the pill fills as a hold's");
+	ck(!powerhold_key_music(&p, true, t0 + 40100, false), "Music: a repeat while down is nothing");
+	ck(!powerhold_clicked(&p), "Music: no click while it is down");
+	powerhold_key_music(&p, false, t0 + 40300, false);
+	ck(powerhold_clicked(&p), "Music, Press: let go early, a click");
+	ck(!powerhold_clicked(&p), "Music: the click is taken once");
+	ck(!powerhold_due(&p, t0 + 40000 + POWERHOLD_MS * 2), "Music: a click turns nothing off");
+	powerhold_key_music(&p, true, t0 + 41000, true);
+	ck(!powerhold_due(&p, t0 + 41000 + POWERHOLD_MS - 1), "Music, Press: a millisecond short is not due");
+	ck(powerhold_due(&p, t0 + 41000 + POWERHOLD_MS), "Music, Press: held, the turn-off at POWERHOLD_MS");
+	ck(!powerhold_due(&p, t0 + 41000 + POWERHOLD_MS * 2), "Music: and only once");
+	powerhold_key_music(&p, false, t0 + 43000, false);
+	ck(!powerhold_clicked(&p), "Music: let go after the turn-off, no click");
+	powerhold_key_music(&p, true, t0 + 44000, true);
+	powerhold_consume(&p);
+	powerhold_key_music(&p, false, t0 + 44200, false);
+	ck(!powerhold_clicked(&p), "Music: a press taken for something else is no click");
+	powerhold_key_music(&p, true, t0 + 45000, true);
+	powerhold_key_music(&p, false, t0 + 45100, false);
+	powerhold_key_music(&p, true, t0 + 46000, false);
+	ck(!powerhold_clicked(&p), "Music: a click nobody took is forgotten at the next press");
+	powerhold_key_music(&p, false, t0 + 46100, false);
+	ck(powerhold_key_music(&p, true, t0 + 47000, false), "No music, Press: the press is the turn-off again");
+	ck(powerhold_permille(&p, t0 + 47100) == -1, "No music, Press: and no pill");
+	powerhold_key_music(&p, false, t0 + 47200, false);
+	ck(!powerhold_clicked(&p), "No music, Press: no click");
+	powerhold_set_mode(true);
+	powerhold_key_music(&p, true, t0 + 48000, true);
+	powerhold_key_music(&p, false, t0 + 48300, false);
+	ck(powerhold_clicked(&p), "Music, Hold: let go early, a click too");
+	powerhold_key_music(&p, true, t0 + 49000, false);
+	powerhold_key_music(&p, false, t0 + 49300, false);
+	ck(!powerhold_clicked(&p), "No music, Hold: let go early is nothing, as before");
+	ck(!powerhold_due(&p, t0 + 49000 + POWERHOLD_MS * 2), "No music, Hold: and turns nothing off");
 
 	/* Across the clock's wrap */
 	powerhold_key(&p, false, 0);

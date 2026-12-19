@@ -35,6 +35,7 @@ typedef struct {
 	float cx, cy, scale, deg, pitch, op;
 	float on[TD_KEYS], press[TD_KEYS];
 	float arm[4];
+	float stick[2][2];
 	bool tabs;
 	float tab_ring;
 } td_pose;
@@ -77,6 +78,8 @@ void td_bounds(const td_pose *p, SDL_FRect *out);
  * for the shot checks. Grows `reach` (w -1 empty), when given, to what it
  * reaches, from the box's corner. */
 bool td_box_holds(const char *what, const td_pose *p, SDL_Rect box, SDL_FRect *reach);
+td_view td_view_for(const td_model *m, unsigned keys);
+bool td_key_spot(const td_pose *p, td_key k, SDL_FRect *out);
 
 /* How far right the lesson block - progress, stage, check, glyph, title and
  * lines - moves to make room for the handheld, in units. */

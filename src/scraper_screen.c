@@ -1500,8 +1500,9 @@ static void scp_page(app *a, const char *only)
 			if (v->where == SCP_SYSTEMS) { v->where = SCP_PLAN; dirty = true; }
 			else break;
 		} else if (v->where == SCP_SYSTEMS && v->n) {
+			/* A grid, every way at the one pace (in_repeat_even) */
 			in_button b = in_repeat(&a->in, IN_LEFT) ? IN_LEFT : in_repeat(&a->in, IN_RIGHT) ? IN_RIGHT
-			            : in_repeat(&a->in, IN_UP) ? IN_UP : in_repeat(&a->in, IN_DOWN) ? IN_DOWN : IN_NONE;
+			            : in_repeat_even(&a->in, IN_UP) ? IN_UP : in_repeat_even(&a->in, IN_DOWN) ? IN_DOWN : IN_NONE;
 			scp_sys *f = &v->s[v->focus];
 
 			if (b != IN_NONE) {

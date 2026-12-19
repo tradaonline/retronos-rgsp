@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "home.h"
+#include "homerest.h"
+#include "design.h"
 #include "theme.h"
 #include "ui.h"
 #include "sys_menu.h"
@@ -226,6 +228,71 @@ int main(void)
     }
     assert(elapsed==gb->duration_ms);
     assert(home_draw(&h,r,HOME_GALLERY,items,5,0,"1 game","Open games",elapsed,true)==gb->frames[0].ms);
+    /* The sprite at rest (DESIGN.md 11.1, src/homerest.h): nothing pressed for
+     * DS_MS_HOME_REST, it plays to its rest pose, the first pose, holds there
+     * and asks for no more frames; a press goes on from its rest at once */
+    {
+        uint32_t now=0, draws=0, w;
+        const unsigned rest=hr_tile(gb);
+
+        assert(rest==0 && hr_moves(gb));
+        home_reset(&h,0,5,0);
+        /* Until a press has been seen the home does not rest: the shots and
+         * every caller that only draws */
+        for(now=0;now<3*DS_MS_HOME_REST;now+=gb->duration_ms/2)
+            assert(home_draw(&h,r,HOME_GALLERY,items,5,0,"1 game","Open games",now,true)!=UINT32_MAX);
+        home_reset(&h,0,5,0);
+        home_touch(&h,0);
+        /* The caller draws when the last draw said, so this is the launcher's
+         * frame loop: its draws until the sprite stops asking for one */
+        for(now=0;;) {
+            w=home_draw(&h,r,HOME_GALLERY,items,5,0,"1 game","Open games",now,true);
+            draws++;
+            if(w==UINT32_MAX) break;
+            assert(w>0 && draws<10000);
+            now+=w;
+        }
+        /* It kept playing to the 5 s mark, and rests within one loop of it,
+         * on the first pose */
+        assert(now>=DS_MS_HOME_REST && now<DS_MS_HOME_REST+gb->duration_ms);
+        assert(h.rested && h.atlas.shown==(int)rest);
+        printf("home-check: rested after %u ms, %u draws, on tile %d\n",now,draws,h.atlas.shown);
+        /* And draws nothing more, for as long as nobody presses: every time
+         * it is asked, a minute of them, it says there is no next frame and
+         * shows the same pose */
+        for(uint32_t t=now;t<now+60000;t+=7) {
+            assert(home_draw(&h,r,HOME_GALLERY,items,5,0,"1 game","Open games",t,true)==UINT32_MAX);
+            assert(h.atlas.shown==(int)rest);
+        }
+        /* A press wakes it at once, with no jump: the pose shown is the rest
+         * pose's own next step in its loop, it asks for its next frame, and
+         * its loop goes on and rests again DS_MS_HOME_REST later */
+        uint32_t press=now+60000;
+        home_touch(&h,press);
+        assert(!h.rested);
+        w=home_draw(&h,r,HOME_GALLERY,items,5,0,"1 game","Open games",press,true);
+        assert(w>0 && w<UINT32_MAX);
+        {
+            uint32_t at=0, into=hr_wake(gb);
+            unsigned want=gb->frames[0].tile;
+            for(unsigned i=0;i<gb->nframes;i++) {
+                if(into<gb->frames[i].ms) { want=gb->frames[i].tile; assert(w==gb->frames[i].ms-into); break; }
+                into-=gb->frames[i].ms; at+=gb->frames[i].ms;
+            }
+            assert(h.atlas.shown==(int)want && want!=rest);
+        }
+        for(now=press,draws=0;;) {
+            w=home_draw(&h,r,HOME_GALLERY,items,5,0,"1 game","Open games",now,true);
+            if(w==UINT32_MAX) break;
+            assert(++draws<10000);
+            now+=w;
+        }
+        assert(now-press>=DS_MS_HOME_REST && now-press<DS_MS_HOME_REST+gb->duration_ms);
+        /* A press while it still plays only puts the rest off */
+        home_touch(&h,press+1000);
+        home_touch(&h,press+2000);
+        assert(!h.rested);
+    }
     /* All configured systems, through repeated changes, stay within the budget. */
     home_item all[CFG_MAX_SYSTEMS];
     for(int i=0;i<cfg.count;i++) all[i]=(home_item){cfg.systems[i].tag,cfg.systems[i].name};

@@ -52,13 +52,24 @@ while read -r cmd pkg opt who; do
 	case $cmd in '' | '#'*) continue ;; esac
 	c=$((c + 1))
 	found=
+	bb=
 	for d in usr/bin bin usr/sbin sbin; do
 		if [ -f "$TARGET/$d/$cmd" ] && [ -x "$TARGET/$d/$cmd" ]; then
+			# A command another package provides is not BusyBox's applet
+			# (GNU grep's options, which BusyBox's grep lacks)
+			if [ "$pkg" != busybox ] && [ -L "$TARGET/$d/$cmd" ] &&
+				[ "$(basename "$(readlink "$TARGET/$d/$cmd")")" = busybox ]; then
+				bb=1
+				continue
+			fi
 			found=1
 			break
 		fi
 	done
-	if [ -z "$found" ]; then
+	if [ -z "$found" ] && [ -n "$bb" ]; then
+		echo "ports-libs: the command $cmd in the image is BusyBox's, not $pkg's ($opt): $who" >&2
+		missing=$((missing + 1))
+	elif [ -z "$found" ]; then
 		echo "ports-libs: the command $cmd is not in the image ($pkg, $opt): $who" >&2
 		missing=$((missing + 1))
 	fi

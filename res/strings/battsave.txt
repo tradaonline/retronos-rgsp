@@ -1,0 +1,28 @@
+# "Battery almost empty" over a port or your PICO-8 (DESIGN.md 11.77,
+# tools/portkeys.c): the notice at the critical battery, beside the empty
+# battery mark. A port keeps no save state, so the player saves in the game
+# itself before the handheld turns off at the empty battery.
+
+[battsave.head]
+note = The notice over a running port or PICO-8 when the battery is nearly empty (5% or less, off the charger): its heading, beside the empty battery mark. A port keeps no save state, so whatever is not saved in the game is lost when the battery runs out.
+en = Battery almost empty
+zh-Hans = 电量即将耗尽
+es = Batería casi agotada
+pt-BR = Bateria quase vazia
+fr = Batterie presque vide
+de = Akku fast leer
+ja = バッテリー残量わずか
+it = Batteria quasi scarica
+vi = Pin gần cạn
+
+[battsave.body]
+note = Under battsave.head: save in the game now (with the game's own save), as the handheld turns off at the empty battery. One line, tight: about 640 units at label size beside the mark.
+en = Save your game now.
+zh-Hans = 请立即保存游戏。
+es = Guarda tu partida ahora.
+pt-BR = Salve seu jogo agora.
+fr = Sauvegardez votre partie.
+de = Speichere jetzt dein Spiel.
+ja = 今すぐセーブしてください。
+it = Salva subito la partita.
+vi = Hãy lưu game ngay.

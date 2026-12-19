@@ -761,6 +761,8 @@ device_radios &
 #     FAT card it mounts (installer/src-tauri/src/device.rs found one on
 #     PX2BOOT, 2026-11-05) and Windows writes System Volume Information; the
 #     sweep takes them away, so one that is there again is a new visit.
+#     .fseventsd holding card_marks' no_log alone is ZyperOS's own, not a
+#     visit; one with anything else in it, or without no_log, is a Mac's.
 # Not the clock: a handheld's and a computer's can differ by years, and a
 # folder's time on FAT says little. File Transfer is a web page over the
 # cable or Wi-Fi: it writes the files sent and nothing else.
@@ -773,21 +775,46 @@ device_radios &
 # ZyperOS/: that is where Finder leaves its ._ files.
 SWEPT=$SHARED_USERDATA_PATH/swept
 card_sweep() {
-	local why='' d t0
+	local why='' d f t0
 	[ -f "$SWEPT" ] || why="no mark"
-	for d in .fseventsd .Spotlight-V100 .Trashes .TemporaryItems "System Volume Information"; do
+	for d in .Spotlight-V100 .Trashes .TemporaryItems "System Volume Information"; do
 		[ -e "$SDCARD/$d" ] && why="$d"
 	done
-	[ -n "$why" ] || return 0
-	now_s; t0=$NOW
-	rm -rf "$SDCARD/.Trashes" "$SDCARD/.Spotlight-V100" "$SDCARD/.fseventsd" \
-	       "$SDCARD/.TemporaryItems" "$SDCARD/System Volume Information"
-	nice -n 19 find "$SDCARD" -type d \( -path "$SDCARD/.userdata" -o -name .cheevos \) -prune \
-	     -o \( -name '._*' -o -name '.DS_Store' -o -name 'Thumbs.db' -o -name 'desktop.ini' \) \
-	     -type f -exec rm -f {} +
-	: > "$SWEPT"
-	now_s
-	echo "launch: swept the card for a computer's files ($why), $((NOW - t0)) s" >> "$LOG"
+	if [ -d "$SDCARD/.fseventsd" ]; then
+		[ -e "$SDCARD/.fseventsd/no_log" ] || why=.fseventsd
+		for f in "$SDCARD"/.fseventsd/* "$SDCARD"/.fseventsd/.[!.]*; do
+			[ -e "$f" ] && [ "${f##*/}" != no_log ] && why=.fseventsd
+		done
+	fi
+	if [ -n "$why" ]; then
+		now_s; t0=$NOW
+		rm -rf "$SDCARD/.Trashes" "$SDCARD/.Spotlight-V100" "$SDCARD/.fseventsd" \
+		       "$SDCARD/.TemporaryItems" "$SDCARD/System Volume Information"
+		nice -n 19 find "$SDCARD" -type d \( -path "$SDCARD/.userdata" -o -name .cheevos \) -prune \
+		     -o \( -name '._*' -o -name '.DS_Store' -o -name 'Thumbs.db' -o -name 'desktop.ini' \) \
+		     -type f -exec rm -f {} +
+		: > "$SWEPT"
+		now_s
+		echo "launch: swept the card for a computer's files ($why), $((NOW - t0)) s" >> "$LOG"
+	fi
+	card_marks
+}
+
+# The marks that keep a Mac from writing on the card at all (src/macfiles.h
+# has the same two for a second card used for games): .metadata_never_index
+# at the top, which Spotlight takes as "never index this volume", and
+# .fseventsd/no_log, which turns fseventsd's log of the volume off (Apple's
+# File System Events Programming Guide; CircuitPython and Apple's own
+# kext_tools write the same two). A Mac's index and log are the large writes
+# it makes on a card it is only shown; on my R36S's damaged stock card its
+# index went onto clusters the card's records called free, and the kernel
+# then refused the card (2026-12-17). Made where they are not, at every
+# start, after the sweep (which takes a Mac's .fseventsd away whole); a card
+# mounted read-only takes neither, and nothing is said.
+card_marks() {
+	[ -e "$SDCARD/.metadata_never_index" ] || { : > "$SDCARD/.metadata_never_index"; } 2> /dev/null
+	[ -e "$SDCARD/.fseventsd/no_log" ] ||
+		{ mkdir -p "$SDCARD/.fseventsd" && : > "$SDCARD/.fseventsd/no_log"; } 2> /dev/null
 }
 ( sleep 8
   card_sweep

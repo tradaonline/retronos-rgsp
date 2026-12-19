@@ -11,6 +11,7 @@
 #include "snaps.h"
 
 #include "db.h"
+#include "macfiles.h"
 #include "sys_menu.h"
 
 #define K_FETCH "snaps.fetch"
@@ -100,7 +101,7 @@ static unsigned long long each(const char *roms, const char *folder, const char 
 		struct stat st;
 
 		if (limit > 0 && count && *count >= limit) break;
-		if (e->d_name[0] == '.' || len < 5 || strcasecmp(e->d_name + len - 4, ext))
+		if (card_hidden_name(e->d_name) || len < 5 || strcasecmp(e->d_name + len - 4, ext))
 			continue;
 		if (snprintf(path, sizeof path, "%s/%s", dir, e->d_name) >= (int)sizeof path) continue;
 		if (stat(path, &st) != 0 || !S_ISREG(st.st_mode)) continue;
@@ -208,7 +209,7 @@ static char **stems(const char *roms, const char *folder, const char *ext, int *
 		size_t len = strlen(e->d_name);
 		char *stem;
 
-		if (e->d_name[0] == '.' || len < 5 || strcasecmp(e->d_name + len - 4, ext)) continue;
+		if (card_hidden_name(e->d_name) || len < 5 || strcasecmp(e->d_name + len - 4, ext)) continue;
 		if (*n == cap) {
 			char **w = realloc(v, (size_t)(cap = cap ? cap * 2 : 64) * sizeof *v);
 

@@ -534,6 +534,40 @@ static void capture(const device_profile *p)
 
 /* ---- the sticks --------------------------------------------------------------- */
 
+/* Auto Off's hand on stick `i` (ie_sticks_pushed), the sticks read as they
+ * are (`raw`, the calibration's and Try It's) or as buttons: a push past
+ * the dead middle but short of the d-pad's line, which is no button either
+ * way, and a whole push, which is one only while not raw, are a hand on
+ * it; let go, none */
+static void pushed(rig *r, int i, bool raw)
+{
+	const dev_stick *s = &r->p->input.stick[i];
+	const int dead = s->dead > AX_FLAT ? s->dead : AX_FLAT;
+	/* A third of the way past the dead middle: under the d-pad's half */
+	const float part = (float)(dead + (AX_MAX - dead) / 3) / AX_MAX;
+	const char *how = raw ? "read as it is" : "as buttons";
+	const char *which = i ? "right" : "left";
+	int d;
+
+	ie_sticks_raw(&r->e, raw);
+	idle(r);
+	for (d = 0; d < 4; d++) {
+		const float fx = d == 0 ? -1.0f : d == 1 ? 1.0f : 0.0f, fy = d == 2 ? -1.0f : d == 3 ? 1.0f : 0.0f;
+
+		stick(r, i, fx * part, fy * part);
+		ck(ie_sticks_pushed(&r->e) && count_true(r->st.held, IN_COUNT) == 0,
+		   "%s: the %s stick %s, pushed short of the d-pad's line: a hand on it, no button", r->p->id, which, how);
+		stick(r, i, fx, fy);
+		ck(ie_sticks_pushed(&r->e) && (count_true(r->st.held, IN_COUNT) == 0) == raw,
+		   "%s: the %s stick %s, pushed all the way: a hand on it, %s", r->p->id, which, how,
+		   raw ? "no button" : "its button");
+		stick(r, i, 0, 0);
+		ck(!ie_sticks_pushed(&r->e), "%s: the %s stick %s, let go: no hand on it", r->p->id, which, how);
+	}
+	ie_sticks_raw(&r->e, false);
+	idle(r);
+}
+
 static void sticks(const device_profile *p)
 {
 	static const float DIR[4][2] = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
@@ -550,6 +584,9 @@ static void sticks(const device_profile *p)
 		stick(&r, i, -drift, drift);
 		ck(count_true(r.st.held, IN_COUNT) == 0, "%s: the %s stick resting off its middle is still",
 		   p->id, i ? "right" : "left");
+		ck(!ie_sticks_pushed(&r.e), "%s: ...and no hand on it, for Auto Off", p->id);
+		pushed(&r, i, false);
+		pushed(&r, i, true);
 		for (d = 0; d < 4; d++) {
 			const in_button want = (in_button)(s->first + d);
 

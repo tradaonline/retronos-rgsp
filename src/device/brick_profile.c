@@ -4,6 +4,7 @@
  * tutorial's lessons and on the Controls tab (src/device/brick_model.c). */
 #include "profile.h"
 #include "brick_input.h"
+#include "brick_gpio.h"
 #include "brick_buttons.h"
 #include "../sidelights.h"   /* LIGHTS_ALL */
 
@@ -85,4 +86,5 @@ const device_profile device_profile_brick = {
 	 * voltage and its device tree gives none; Allwinner's other AXP drivers
 	 * default to 3.3 V), a 4.2 V cell whose own gauge reads its level */
 	.batt_empty_mv = 3400,
+	.gpio = DEV_GPIO(BRICK_GPIO),
 };

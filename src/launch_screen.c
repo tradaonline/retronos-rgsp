@@ -9,7 +9,10 @@
 #include "app.h"
 #include "bgm.h"
 #include "biosfile.h"
+#include "dsbios.h"
 #include "gamefile.h"
+#include "resumesave.h"
+#include "../diatom/include/diatom_save.h"
 #include "ctl.h"
 #include "hkstore.h"
 #include "ctl_channel.h"
@@ -418,6 +421,10 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * can turn it while the port runs */
 	notice_render_mark(HEAT_HEAD, HEAT_BODY, NOTICE_MARK_HEAT, PORT_HEAT_LIGHT, DS_LIGHT);
 	notice_render_mark(HEAT_HEAD, HEAT_BODY, NOTICE_MARK_HEAT, PORT_HEAT_DARK, DS_DARK);
+	/* And "Battery almost empty", for portkeys to show at the critical
+	 * battery: a port has no save state, so the player saves in it */
+	notice_render_mark(BATTSAVE_HEAD, BATTSAVE_BODY, NOTICE_MARK_BATTERY, PORT_BATT_LIGHT, DS_LIGHT);
+	notice_render_mark(BATTSAVE_HEAD, BATTSAVE_BODY, NOTICE_MARK_BATTERY, PORT_BATT_DARK, DS_DARK);
 	/* Your PICO-8's hotkeys and buttons (src/portmenu.h, src/p8pad.h): what
 	 * portkeys and PICO-8.sh are handed, and "Screenshot saved" with room
 	 * for the shot, in both themes, as Diatom's pop-up has it (on_hotkey) */
@@ -992,8 +999,10 @@ static void launch_on(app *a)
 	 * run in, whether it starts fresh, and its auto state as it was */
 	char ds_lang[16] = "";
 	bool ds_fresh = false, ds_had = false;
-	/* And by the core that left it (core_resume_fresh) */
-	bool core_fresh = false;
+	/* And by the core that left it (core_resume_fresh), by the BIOS a DS
+	 * state was made with (ds_bios_fresh), and by the battery save
+	 * (save_fresh, resumesave.h) */
+	bool core_fresh = false, bios_fresh = false, save_fresh = false;
 	struct stat ds_before;
 	unsigned waited;
 	int n = 0;
@@ -1245,6 +1254,20 @@ static void launch_on(app *a)
 	ds_fresh = ds_resume_fresh(s, romfile, st, ds_lang, sizeof ds_lang);
 	/* Nor one the shelf's other core left (src/corestate.h) */
 	core_fresh = !ds_fresh && core_resume_fresh(s, romfile, st);
+	/* Nor one made with another BIOS than DSperate has here (src/dsbios.h):
+	 * the game from its own save */
+	bios_fresh = !ds_fresh && !core_fresh && ds_bios_fresh(s, romfile, st);
+	/* Nor one made with another battery save than the card has now
+	 * (src/resumesave.h): one put in after it, the game from that save */
+	if (!ds_fresh && !core_fresh && !bios_fresh && !romm_fresh) {
+		char srm[sizeof save + 512];
+
+		save_fresh = diatom_save_file(srm, sizeof srm, save, rom, ".srm") &&
+		             rsv_save_changed(st, srm);
+		if (save_fresh)
+			fprintf(stderr, "resumesave: %s: its battery save is not the one its auto state "
+			        "was made with: starting it from the save\n", romfile);
+	}
 	ds_had = ds_lang[0] && stat(st, &ds_before) == 0;
 	quick_bind(a, o, &v->list.items[v->cursor]);
 	/* The scratch, not the Auto card - see pause_preview_path. The card is
@@ -1321,16 +1344,22 @@ static void launch_on(app *a)
 	nq_clear(&g_nq);
 	/* Said as the game starts, ahead of anything else: why it is not where
 	 * it was left */
-	if (ds_fresh || core_fresh) {
+	if (ds_fresh || core_fresh || bios_fresh || save_fresh) {
 		nq_item it;
 
 		memset(&it, 0, sizeof it);
 		it.kind = NQ_ALERT;
 		it.ms = 4000;
 		snprintf(it.head, sizeof it.head, "%s",
-		         ds_fresh ? T(S_POPUP_DSLANG_HEAD) : T(S_POPUP_CORESTATE_HEAD));
+		         ds_fresh   ? T(S_POPUP_DSLANG_HEAD)
+		       : core_fresh ? T(S_POPUP_CORESTATE_HEAD)
+		       : bios_fresh ? T(S_POPUP_BIOS_HEAD)
+		                    : T(S_POPUP_SAVECHANGED_HEAD));
 		snprintf(it.body, sizeof it.body, "%s",
-		         ds_fresh ? T(S_POPUP_DSLANG_BODY) : T(S_POPUP_CORESTATE_BODY));
+		         ds_fresh   ? T(S_POPUP_DSLANG_BODY)
+		       : core_fresh ? T(S_POPUP_CORESTATE_BODY)
+		       : bios_fresh ? T(S_POPUP_BIOS_BODY)
+		                    : T(S_POPUP_SAVECHANGED_BODY));
 		nq_push(&g_nq, &it);
 	}
 	if (active[0] || (chv_count() > 0 && !first_play)) {
@@ -1386,7 +1415,7 @@ static void launch_on(app *a)
 		aout_before_launch();
 		if (plat_resident_send(&(plat_game_run){
 		        .tag = s->tag, .core = core, .rom = rom,
-		        .resume = ds_fresh || core_fresh || g_ctl_fresh || romm_fresh ? "" : st,
+		        .resume = ds_fresh || core_fresh || bios_fresh || save_fresh || g_ctl_fresh || romm_fresh ? "" : st,
 		        .exit_state = st, .preview = pv, .card = cf,
 		        .console = console, .cheevos = active[0] ? active : NULL })) {
 			int r;
@@ -1527,6 +1556,8 @@ static void launch_on(app *a)
 					if (!strcmp(why, "quit")) gm_quit();
 					else if (!strcmp(why, "reset")) game_reset_ask(a);
 					else if (!strcmp(why, "lock")) game_lock(a);
+					/* POWER clicked with music or video playing: the same lock */
+					else if (!strcmp(why, "power")) { mk_lock_by_power(); game_lock(a); }
 					else if (!strcmp(why, "quick")) game_quick_overlay(a);
 					/* The other linked handheld's menu: this game is
 					 * held until it goes on (DESIGN.md 11.72) */
@@ -1685,7 +1716,7 @@ static void launch_on(app *a)
 			argv[n++] = (char *)aout_channels_wire(
 				aout_channels_for(g_channels, aout_dest_of(&cs, ""), plat_speaker_mono()));
 		}
-		if (!ds_fresh && !core_fresh && !g_ctl_fresh && !romm_fresh) {
+		if (!ds_fresh && !core_fresh && !bios_fresh && !save_fresh && !g_ctl_fresh && !romm_fresh) {
 			argv[n++] = (char *)"--load-state";  argv[n++] = st;
 		}
 		argv[n++] = (char *)"--state-on-exit";   argv[n++] = st;

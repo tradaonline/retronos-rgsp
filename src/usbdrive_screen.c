@@ -606,8 +606,9 @@ void usb_ask(app *a)
 			moved_sound(a, b);
 			sel = (sel + lr + n) % n;
 		}
-		/* Up and down between the grid's two rows */
-		int ud = in_repeat_axis(&a->in, IN_UP, IN_DOWN);
+		/* Up and down between the grid's two rows, at the one pace: a grid,
+		 * not a list (in_repeat_even) */
+		int ud = in_repeat_axis_even(&a->in, IN_UP, IN_DOWN);
 
 		if (ud && n > 2) {
 			in_button b = ud < 0 ? IN_UP : IN_DOWN;

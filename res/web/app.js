@@ -2125,46 +2125,105 @@ function queuePct() {
 	return all ? Math.round(done / all * 100) : 100;
 }
 
-function jobList() {
-	const ul = document.createElement('ul');
-	ul.className = 'jobs';
-	for (const j of queue) {
-		const li = document.createElement('li');
-		li.className = 'job ' + j.state;
-		const n = document.createElement('span');
-		n.className = 'n';
-		n.textContent = j.file.name;
+/* The uploads, a row a file, each made once and painted in place. Every
+ * step of every file used to make the whole list again: a folder of 2,500
+ * small files had the page make 2,500 rows three or four times for each
+ * file, so a file cost more the longer the queue behind it was, and the
+ * browser spent its time on rows nobody was looking at. Now a batch's rows
+ * are made as it is queued, and a step touches only what changed on a row;
+ * the files at the front that are done, and stay done, are passed by. The
+ * sidebar's panel keeps its rows; the sheet a phone opens keeps its own, for
+ * as long as it is open. */
+const newRows = (ul) => ({ ul, jobs: [], shown: new Map(), done: 0, cwd: cwd });
+const sideRows = newRows($('queuelist'));
+let sheetRows = null;
+
+/* What a job's row shows */
+function jobLook(j) {
+	return {
+		cls: 'job ' + j.state,
 		/* Where it is going, shown only when that is no longer what is on
 		 * screen - after navigating away, or after a drop onto a folder row. */
-		if (j.dir !== cwd) {
-			const d = document.createElement('span');
-			d.className = 'dest';
-			d.textContent = ' → ' + (j.dir.split('/').pop() || j.dir);
-			d.title = j.dir;
-			n.append(d);
-		}
-		const p = document.createElement('span');
-		p.className = 'p';
-		p.textContent = j.state === 'failed' ? j.why
-		              : j.state === 'done' ? t('job.done')
-		              : j.state === 'waiting' ? t('job.waiting')
-		              : j.state === 'held' ? t('job.not_sent')
-		              : j.state === 'paused' ? t('job.paused', pct(keptPct(j)))
-		              : pct(j.pct);
-		li.append(n, p);
-		if (j.state !== 'done' && j.state !== 'held') {
-			const bar = document.createElement('div');
-			bar.className = 'bar';
-			const fill = document.createElement('span');
-			/* A file waiting, or one that gave up, at what the handheld keeps */
-			fill.style.width = (j.state === 'paused' || j.gaveUp ? keptPct(j)
-			                    : j.state === 'failed' ? 100 : j.pct) + '%';
-			bar.append(fill);
-			li.append(bar);
-		}
-		ul.append(li);
+		dest: j.dir !== cwd ? j.dir : '',
+		p: j.state === 'failed' ? j.why
+		 : j.state === 'done' ? t('job.done')
+		 : j.state === 'waiting' ? t('job.waiting')
+		 : j.state === 'held' ? t('job.not_sent')
+		 : j.state === 'paused' ? t('job.paused', pct(keptPct(j)))
+		 : pct(j.pct),
+		/* A file waiting, or one that gave up, at what the handheld keeps */
+		bar: j.state === 'done' || j.state === 'held' ? ''
+		   : (j.state === 'paused' || j.gaveUp ? keptPct(j) : j.state === 'failed' ? 100 : j.pct) + '%',
+	};
+}
+
+function jobRow(j) {
+	const li = document.createElement('li');
+	const n = document.createElement('span');
+	n.className = 'n';
+	n.textContent = j.file.name;
+	const d = document.createElement('span');
+	d.className = 'dest';
+	n.append(d);
+	const p = document.createElement('span');
+	p.className = 'p';
+	const bar = document.createElement('div');
+	bar.className = 'bar';
+	bar.append(document.createElement('span'));
+	li.append(n, p, bar);
+	return li;
+}
+
+/* The list as the queue is: a new batch's rows in place of the last's, the
+ * rows of files queued since added, and each row's look where it changed.
+ * The queue only grows at its end or empties whole (fresh, next), so a list
+ * whose first job is the queue's, and no longer than it, is this batch's. */
+function paintRows(rows) {
+	if (rows.jobs.length > queue.length || (rows.jobs.length && rows.jobs[0] !== queue[0])) {
+		rows.ul.replaceChildren();
+		rows.jobs = [];
+		rows.shown = new Map();
+		rows.done = 0;
 	}
-	return ul;
+	/* Another folder on screen: every row's "→ folder" may change */
+	if (rows.cwd !== cwd) {
+		rows.cwd = cwd;
+		rows.done = 0;
+	}
+	if (rows.jobs.length < queue.length) {
+		const add = [];
+		for (let i = rows.jobs.length; i < queue.length; i++) {
+			const li = jobRow(queue[i]);
+			rows.jobs.push(queue[i]);
+			rows.shown.set(queue[i], { li, cls: '', dest: null, p: null, bar: null, state: null });
+			add.push(li);
+		}
+		rows.ul.append(...add);
+	}
+	for (let i = rows.done; i < rows.jobs.length; i++) {
+		const j = rows.jobs[i], was = rows.shown.get(j), li = was.li;
+		/* Done, and every file before it: nothing on these rows changes
+		 * again while this folder is on screen */
+		if (i === rows.done && j.state === 'done' && was.state === 'done' && was.cwd === cwd) { rows.done++; continue; }
+		/* Nothing its look is made of has moved: a file waiting its turn */
+		if (was.state === j.state && was.pct === j.pct && was.loaded === j.loaded &&
+		    was.why === j.why && was.gaveUp === j.gaveUp && was.cwd === cwd) continue;
+		Object.assign(was, { state: j.state, pct: j.pct, loaded: j.loaded, why: j.why, gaveUp: j.gaveUp, cwd });
+		const now = jobLook(j);
+		if (now.cls !== was.cls) li.className = was.cls = now.cls;
+		if (now.dest !== was.dest) {
+			const d = li.firstChild.lastChild;
+			d.textContent = now.dest ? ' → ' + (now.dest.split('/').pop() || now.dest) : '';
+			d.title = now.dest;
+			was.dest = now.dest;
+		}
+		if (now.p !== was.p) li.children[1].textContent = was.p = now.p;
+		if (now.bar !== was.bar) {
+			li.lastChild.hidden = !now.bar;
+			li.lastChild.firstChild.style.width = now.bar || '0%';
+			was.bar = now.bar;
+		}
+	}
 }
 
 function drawQueue() {
@@ -2173,6 +2232,7 @@ function drawQueue() {
 	$('dock').hidden = !on;
 	$('app').classList.toggle('docked', on);
 	if (!on) {
+		paintRows(sideRows);
 		if (!$('menu').hidden && $('menu').querySelector('.jobs')) closeMenu(true);
 		return;
 	}
@@ -2188,7 +2248,7 @@ function drawQueue() {
 	$('queuebar').style.width = all + '%';
 	$('queue').classList.toggle('paused', !!paused);
 	$('dock').classList.toggle('paused', !!paused);
-	$('queuelist').replaceChildren(...jobList().childNodes);
+	paintRows(sideRows);
 	/* Under the list: the address to check after a while with no answer, and
 	 * Stop sending while it waits, or Try again once it gave up */
 	$('queuecheck').textContent = checkWords();
@@ -2220,9 +2280,9 @@ function drawQueue() {
 	$('dock').setAttribute('aria-label', t('queue.dock', head, pct(all)));
 
 	/* The sheet, if it is open, follows along */
-	const open = !$('menu').hidden && $('menu').querySelector('.jobs');
-	if (open) {
-		open.replaceWith(jobList());
+	if (sheetRows && (!sheetRows.ul.isConnected || $('menu').hidden)) sheetRows = null;
+	if (sheetRows) {
+		paintRows(sheetRows);
 		$('menu').querySelector('.who').textContent = head + (held || left ? ' · ' + (held || left) : '');
 		$('menu').querySelector('.qx').replaceWith(sheetActs());
 	}
@@ -2252,7 +2312,11 @@ $('dock').addEventListener('click', () => {
 	who.className = 'who';
 	const left = held || queueLeft();
 	who.textContent = queueHead() + (left ? ' · ' + left : '');
-	openMenu([who, jobList(), sheetActs()], $('dock'));
+	const ul = document.createElement('ul');
+	ul.className = 'jobs';
+	sheetRows = newRows(ul);
+	paintRows(sheetRows);
+	openMenu([who, ul, sheetActs()], $('dock'));
 });
 $('queuestop').onclick = stopSending;
 $('queueretry').onclick = retryAll;

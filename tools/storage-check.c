@@ -194,6 +194,19 @@ static void card(void)
 	put("Roms/Ports/gtavc/data.img", 1600000);
 	put("Roms/Ports/apotris/apotris.bin", 140000);
 	put("Roms/Ports/gamelist.xml", 3000);
+	/* A Mac had the card (src/macfiles.h): its twins, Finder's .DS_Store, a
+	 * zip's __MACOSX, Spotlight's index and fseventsd's log at the top.
+	 * None of it is a system's, a port's, art, media or ZyperOS's: their
+	 * room is Other's */
+	put("Roms/Game Boy/._Tetris.gb", 4096);
+	put("Roms/Game Boy/.DS_Store", 6148);
+	put("Roms/Ports/._Celeste.sh", 4096);
+	put("Roms/Ports/__MACOSX/._StardewValley.sh", 4096);
+	put("Music/.DS_Store", 6148);
+	put("Music/__MACOSX/Artist/Album/._01 One.mp3", 4096);
+	put("Videos/._Film.mp4", 4096);
+	put(".Spotlight-V100/Store-V2/A1B2/0.indexArrays", 500000);
+	put(".fseventsd/0000000000a1b2c3", 70000);
 }
 
 static st_paths paths(void)
@@ -262,8 +275,9 @@ static void numbers(const char *when)
 	/* A system's parts: its games without .media (the set is with them),
 	 * its covers and snaps apart, its states */
 	CHECK_EQ(gb->games, on("Roms/Game Boy/Tetris.gb") + on("Roms/Game Boy/.cheevos/Tetris.set"));
+	/* a Mac's files are none of it: ._Tetris.gb, .DS_Store, .media's ._ */
 	CHECK_EQ(gb->covers, on("Roms/Game Boy/.media/Tetris.png") + on("Roms/Game Boy/.media/Old Game.png") +
-	                     on("Roms/Game Boy/.media/._Tetris.png") + on("Roms/Game Boy/.media/.before/Tetris.png") +
+	                     on("Roms/Game Boy/.media/.before/Tetris.png") +
 	                     on("Roms/Game Boy/.media/.before/Old Game.png"));
 	CHECK_EQ(gb->snaps, on("Roms/Game Boy/.media/Tetris.mp4") + on("Roms/Game Boy/.media/Old Game.mp4"));
 	CHECK_EQ(gb->states, on(".userdata/shared/.zyperos/Game Boy/Tetris.gb.1.state") +
@@ -365,6 +379,9 @@ static void numbers(const char *when)
 	CHECK_EQ(c.cat[STC_ZYPEROS], c.zyperos + c.emulators + c.partitions);
 	for (k = 0; k < STC_COUNT; k++) cats += c.cat[k];
 	CHECK_EQ(cats + c.free, c.total);
+	/* ...and a Mac's files, counted in none of the parts above, are Other's */
+	CHECK(c.cat[STC_OTHER] >= on(".Spotlight-V100/Store-V2/A1B2/0.indexArrays") + on(".fseventsd/0000000000a1b2c3") +
+	                          on("Roms/Game Boy/._Tetris.gb") + on("Music/.DS_Store"));
 }
 
 /* A media page's item by its path under the root, NULL for none */

@@ -388,44 +388,117 @@ static void lock_mark(SDL_Renderer *r, int cx, int top, SDL_Color ink, SDL_Color
 }
 
 /* "Hold (SELECT) + (START) to unlock" is three pieces - the words before the
- * pair, the pair drawn as buttons (DESIGN.md 11.9), the words after - and a
- * row of the lock panel is some of them in that order, centered. */
+ * keys, the keys drawn as buttons (DESIGN.md 11.9), the words after - and a
+ * row of the lock panel is some of them in that order, centered. "Hold
+ * (POWER) to turn off" is the same three, with one key. */
 enum { LOCK_HOLD = 1, LOCK_PAIR = 2, LOCK_TAIL = 4 };
 #define LOCK_GLYPH 52            /* the buttons' height, and a row's */
-#define LOCK_GAP   14            /* between the words and the pair */
+#define LOCK_GAP   14            /* between the words and the keys */
 
-static int lock_row_width(TTF_Font *f, const char *hold, const char *tail, int parts)
+typedef struct {
+	char        hold[64];        /* the words before the keys, their space off */
+	const char *tail;            /* ...and after */
+	const char *keys[2];         /* the keys, one or two ("+" between) */
+	int         nkeys;
+	int         rows[2], nrows;  /* how it is laid out: one row, or two */
+	int         widest;
+} lock_line;
+
+static int lock_keys_width(TTF_Font *f, const lock_line *ln)
 {
-	int w = 0;
+	int w = 0, i;
 
-	if ((parts & LOCK_HOLD) && hold[0]) w += ui_text_width(f, hold);
-	if (parts & LOCK_PAIR) {
-		if (w) w += LOCK_GAP;
-		w += ui_button_width("SELECT", LOCK_GLYPH) + 12 + ui_text_width(f, "+") + 12 +
-		     ui_button_width("START", LOCK_GLYPH);
-	}
-	if ((parts & LOCK_TAIL) && tail[0]) w += (w ? LOCK_GAP : 0) + ui_text_width(f, tail);
+	for (i = 0; i < ln->nkeys; i++)
+		w += (i ? 12 + ui_text_width(f, "+") + 12 : 0) + ui_button_width(ln->keys[i], LOCK_GLYPH);
 	return w;
 }
 
-static void lock_row(SDL_Renderer *r, TTF_Font *f, const char *hold, const char *tail,
-                     int parts, int cx, int y, SDL_Color dim)
+static int lock_row_width(TTF_Font *f, const lock_line *ln, int parts)
 {
-	int x = cx - lock_row_width(f, hold, tail, parts) / 2, gs = LOCK_GLYPH;
+	int w = 0;
+
+	if ((parts & LOCK_HOLD) && ln->hold[0]) w += ui_text_width(f, ln->hold);
+	if (parts & LOCK_PAIR) {
+		if (w) w += LOCK_GAP;
+		w += lock_keys_width(f, ln);
+	}
+	if ((parts & LOCK_TAIL) && ln->tail[0]) w += (w ? LOCK_GAP : 0) + ui_text_width(f, ln->tail);
+	return w;
+}
+
+static void lock_row(SDL_Renderer *r, TTF_Font *f, const lock_line *ln, int parts, int cx, int y,
+                     SDL_Color dim)
+{
+	int x = cx - lock_row_width(f, ln, parts) / 2, gs = LOCK_GLYPH, i;
 	int ty = ui_line_y(UI_F_META, y + (gs - ui_font_line(UI_F_META)) / 2), mid = y + gs / 2;
 	bool any = false;
 
-	if ((parts & LOCK_HOLD) && hold[0]) { x += ui_text(r, f, hold, x, ty, -1, dim); any = true; }
+	if ((parts & LOCK_HOLD) && ln->hold[0]) { x += ui_text(r, f, ln->hold, x, ty, -1, dim); any = true; }
 	if (parts & LOCK_PAIR) {
 		if (any) x += LOCK_GAP;
-		ui_button(r, "SELECT", x + ui_button_width("SELECT", gs) / 2, mid, gs, UI_BUTTON_PLAIN);
-		x += ui_button_width("SELECT", gs) + 12;
-		x += ui_text(r, f, "+", x, ty, -1, dim) + 12;
-		ui_button(r, "START", x + ui_button_width("START", gs) / 2, mid, gs, UI_BUTTON_PLAIN);
-		x += ui_button_width("START", gs);
+		for (i = 0; i < ln->nkeys; i++) {
+			if (i) {
+				x += 12;
+				x += ui_text(r, f, "+", x, ty, -1, dim) + 12;
+			}
+			ui_button(r, ln->keys[i], x + ui_button_width(ln->keys[i], gs) / 2, mid, gs, UI_BUTTON_PLAIN);
+			x += ui_button_width(ln->keys[i], gs);
+		}
 		any = true;
 	}
-	if ((parts & LOCK_TAIL) && tail[0]) ui_text(r, f, tail, x + (any ? LOCK_GAP : 0), ty, -1, dim);
+	if ((parts & LOCK_TAIL) && ln->tail[0]) ui_text(r, f, ln->tail, x + (any ? LOCK_GAP : 0), ty, -1, dim);
+}
+
+/* "Hold %s ...", %s the keys: the words either side of them, which are
+ * drawn, their spaces off; on one row where it fits `room`, and else on
+ * two, broken where the two rows come out the most even */
+static void lock_line_lay(TTF_Font *f, lock_line *ln, const char *fmt, const char *k1, const char *k2,
+                          int room)
+{
+	const char *at = strstr(fmt, "%s");
+	int hn = at ? (int)(at - fmt) : (int)strlen(fmt);
+
+	while (hn > 0 && fmt[hn - 1] == ' ') hn--;
+	snprintf(ln->hold, sizeof ln->hold, "%.*s", hn, fmt);
+	ln->tail = at ? at + 2 : "";
+	while (*ln->tail == ' ') ln->tail++;
+	ln->keys[0] = k1;
+	ln->keys[1] = k2;
+	ln->nkeys = k2 ? 2 : 1;
+	ln->rows[0] = LOCK_HOLD | LOCK_PAIR | LOCK_TAIL;
+	ln->nrows = 1;
+	ln->widest = lock_row_width(f, ln, ln->rows[0]);
+	if (ln->widest > room) {
+		/* The words before over the keys and the rest, or the words before
+		 * and the keys over the rest: whichever is the narrower */
+		int a1 = lock_row_width(f, ln, LOCK_HOLD | LOCK_PAIR);
+		int a2 = lock_row_width(f, ln, LOCK_TAIL);
+		int b1 = lock_row_width(f, ln, LOCK_HOLD);
+		int b2 = lock_row_width(f, ln, LOCK_PAIR | LOCK_TAIL);
+		int wa = a1 > a2 ? a1 : a2, wb = b1 > b2 ? b1 : b2;
+
+		if (ln->tail[0] && (!ln->hold[0] || wa <= wb)) {
+			ln->rows[0] = LOCK_HOLD | LOCK_PAIR;
+			ln->rows[1] = LOCK_TAIL;
+			ln->widest = wa;
+			ln->nrows = 2;
+		} else if (ln->hold[0]) {
+			ln->rows[0] = LOCK_HOLD;
+			ln->rows[1] = LOCK_PAIR | LOCK_TAIL;
+			ln->widest = wb;
+			ln->nrows = 2;
+		}
+	}
+}
+
+static int lock_line_h(const lock_line *ln) { return ln->nrows * LOCK_GLYPH + (ln->nrows - 1) * 8; }
+
+static void lock_line_draw(SDL_Renderer *r, TTF_Font *f, const lock_line *ln, int cx, int y, SDL_Color dim)
+{
+	int i;
+
+	for (i = 0; i < ln->nrows; i++)
+		lock_row(r, f, ln, ln->rows[i], cx, y + i * (LOCK_GLYPH + 8), dim);
 }
 
 /* The panel over the dimmed screen: the mark, "Locked", how to open it, and
@@ -438,7 +511,11 @@ static void lock_row(SDL_Renderer *r, TTF_Font *f, const char *hold, const char 
  * "Segure SELECT + START" over "para desbloquear". The panel is 720 wide
  * and as tall as its rows, and wider only for a row no break makes fit
  * (none of the eight languages has one). check-i18n-shots holds it to its
- * box in every language (mp4-locked). */
+ * box in every language (mp4-locked).
+ *
+ * With music playing, under the bar, how to turn the handheld off, in the
+ * same words and keys: "Hold (POWER) to turn off" (src/mp4lock.h), broken
+ * the same way where it does not fit (mp4-locked-music). */
 #define LOCK_PANEL_W   720
 #define LOCK_PANEL_PAD 48        /* the words' air at each side */
 
@@ -448,48 +525,24 @@ void lock_panel(app *a, const mp4lock *l)
 	TTF_Font *ft = ui_font(UI_F_TITLE), *fm = ui_font(UI_F_META);
 	SDL_Color ink = ui_col(theme()->accent_ink, 255), text = UI_TEXT, dim = UI_TEXT_DIM;
 	SDL_Color panel = ui_col(theme()->surface, 255);
-	/* "Hold %s to unlock": the words either side of the pair, which is
-	 * drawn, their spaces off */
-	const char *fmt = T(S_MP4_HOLD_UNLOCK), *at = strstr(fmt, "%s");
-	const char *tail = at ? at + 2 : "";
-	char hold[64];
-	int hn = at ? (int)(at - fmt) : (int)strlen(fmt);
-	int rows[2], nrows = 1, widest, pw, ph, px, py, y, cx = ZYPEROS_SCREEN_W / 2, i;
+	const int room = LOCK_PANEL_W - 2 * LOCK_PANEL_PAD;
+	lock_line opening, off;
+	int widest, pw, ph, px, py, y, cx = ZYPEROS_SCREEN_W / 2;
 	float k = mp4lock_progress(l);
 
-	while (hn > 0 && fmt[hn - 1] == ' ') hn--;
-	snprintf(hold, sizeof hold, "%.*s", hn, fmt);
-	while (*tail == ' ') tail++;
-
-	rows[0] = LOCK_HOLD | LOCK_PAIR | LOCK_TAIL;
-	widest = lock_row_width(fm, hold, tail, rows[0]);
-	if (widest > LOCK_PANEL_W - 2 * LOCK_PANEL_PAD) {
-		/* The words before over the pair and the rest, or the words before
-		 * and the pair over the rest: whichever is the narrower */
-		int a1 = lock_row_width(fm, hold, tail, LOCK_HOLD | LOCK_PAIR);
-		int a2 = lock_row_width(fm, hold, tail, LOCK_TAIL);
-		int b1 = lock_row_width(fm, hold, tail, LOCK_HOLD);
-		int b2 = lock_row_width(fm, hold, tail, LOCK_PAIR | LOCK_TAIL);
-		int wa = a1 > a2 ? a1 : a2, wb = b1 > b2 ? b1 : b2;
-
-		if (tail[0] && (!hold[0] || wa <= wb)) {
-			rows[0] = LOCK_HOLD | LOCK_PAIR;
-			rows[1] = LOCK_TAIL;
-			widest = wa;
-			nrows = 2;
-		} else if (hold[0]) {
-			rows[0] = LOCK_HOLD;
-			rows[1] = LOCK_PAIR | LOCK_TAIL;
-			widest = wb;
-			nrows = 2;
-		}
+	lock_line_lay(fm, &opening, T(S_MP4_HOLD_UNLOCK), "SELECT", "START", room);
+	widest = opening.widest;
+	if (l->music) {
+		lock_line_lay(fm, &off, T(S_MP4_HOLD_OFF), "POWER", NULL, room);
+		if (off.widest > widest) widest = off.widest;
 	}
 	pw = widest + 2 * LOCK_PANEL_PAD > LOCK_PANEL_W ? widest + 2 * LOCK_PANEL_PAD : LOCK_PANEL_W;
 	if (pw > ZYPEROS_SCREEN_W - 2 * DS_INSET) pw = ZYPEROS_SCREEN_W - 2 * DS_INSET;
 	/* 40 above the mark, 20 under it and under the title, the rows 8 apart,
-	 * 28 to the bar and 40 under it: 360 with one row, as it always was */
-	ph = 40 + LOCK_MARK + 20 + ui_font_line(UI_F_TITLE) + 20 + nrows * LOCK_GLYPH +
-	     (nrows - 1) * 8 + 28 + UI_BAR_H + 40;
+	 * 28 to the bar and 40 under it: 360 with one row, as it always was;
+	 * with music, the bar's 28 again to the line of how to turn off */
+	ph = 40 + LOCK_MARK + 20 + ui_font_line(UI_F_TITLE) + 20 + lock_line_h(&opening) + 28 + UI_BAR_H + 40;
+	if (l->music) ph += 28 + lock_line_h(&off);
 	px = (ZYPEROS_SCREEN_W - pw) / 2;
 	py = (ZYPEROS_SCREEN_H - ph) / 2;
 	y = py + 40;
@@ -499,16 +552,14 @@ void lock_panel(app *a, const mp4lock *l)
 	y += LOCK_MARK + 20;
 	ui_text(r, ft, T(S_MP4_LOCKED), cx, ui_line_y(UI_F_TITLE, y), 0, text);
 	y += ui_font_line(UI_F_TITLE) + 20;
-	for (i = 0; i < nrows; i++) {
-		lock_row(r, fm, hold, tail, rows[i], cx, y, dim);
-		y += LOCK_GLYPH + (i + 1 < nrows ? 8 : 0);
-	}
-	y += 28;
+	lock_line_draw(r, fm, &opening, cx, y, dim);
+	y += lock_line_h(&opening) + 28;
 	/* The hold, as the one bar every hold in the system is (UI_BAR_H). */
 	{
 		ds_bar_in(r, &(SDL_Rect){ cx - 200, y, 400, UI_BAR_H }, (int)(400 * k + 0.5f), ui_col(theme()->track, 255),
 		          ink);
 	}
+	if (l->music) lock_line_draw(r, fm, &off, cx, y + UI_BAR_H + 28, dim);
 }
 
 static void np_next_name(char *next, size_t n);

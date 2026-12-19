@@ -1171,13 +1171,20 @@ static bool ra_hash_dc(const char *path, char *out)
 {
 	static const char katana[] = "SEGA SEGAKATANA ";
 	unsigned char ip[256], probe[1];
-	char exe[17];
+	char exe[17], m3u[1024];
 	psx_track t;
 	uint32_t sector, size = 0;
 	md5_ctx m;
 	int n;
 	bool ok;
 
+	/* A game on more than one disc: its first, as rcheevos hashes a
+	 * playlist (rc_hash_generate_from_playlist) and as the PlayStation's
+	 * walk does here */
+	if (has_ext(path, "m3u")) {
+		if (!m3u_first(path, m3u, sizeof m3u) || has_ext(m3u, "m3u")) return false;
+		path = m3u;
+	}
 	memset(ip, 0, sizeof ip);
 	if (dc_open(path, 3, &t)) psx_read(&t, t.first, ip, sizeof ip);
 	if (memcmp(ip, katana, 16)) {
@@ -1219,7 +1226,8 @@ void ra_md5_hex(const void *data, size_t len, char *out)
  * has no walk for. The PlayStation's walk reads a .cue (and an .m3u's first
  * disc), a bare .bin, .iso or .img, a .chd and a .pbp (ra_hash_psx); the
  * PSP's an .iso, .cso, .chd or .pbp (ra_hash_psp); the Dreamcast's a .gdi,
- * .cue, .chd or .cdi (ra_hash_dc); an arcade set is hashed by its name,
+ * .cue, .chd or .cdi, and an .m3u's first disc (ra_hash_dc); an arcade set
+ * is hashed by its name,
  * whatever the file is.
  *
  * Any other system's disc is refused UNREAD. Only those three have a walk
@@ -1239,7 +1247,7 @@ static bool refused_by_name(const char *tag, const char *path)
 		return !has_ext(path, "iso") && !has_ext(path, "cso") &&
 		       !has_ext(path, "chd") && !has_ext(path, "pbp");
 	if (!strcmp(tag, "DC"))
-		return !has_ext(path, "gdi") && !has_ext(path, "cue") &&
+		return !has_ext(path, "m3u") && !has_ext(path, "gdi") && !has_ext(path, "cue") &&
 		       !has_ext(path, "chd") && !has_ext(path, "cdi");
 	if (!strcmp(tag, "ARCADE") || !strcmp(tag, "NEOGEO") || !strcmp(tag, "MAME"))
 		return false;

@@ -21,7 +21,10 @@
 /* A shelf's disc bios names (the Saturn's and the ColecoVision's are three)
  * and the sizes a good copy of one may be */
 #define CFG_BIOS_NAMES 4
-#define CFG_BIOS_SIZES 2
+#define CFG_BIOS_SIZES 3
+/* A shelf's `takes` lines: one for each of its cores that opens fewer kinds
+ * of file than the shelf lists */
+#define CFG_TAKES 3
 
 /* A system's color when its line names none, or names something that is not
  * one: no color at all, rather than one picked for it. It was cyan, which
@@ -151,6 +154,19 @@ typedef struct {
 	 * Empty for a shelf with none. */
 	char brings_core[CFG_STR];
 	char brings[160];
+	/* The kinds of file a core of this shelf opens, where that is not every
+	 * kind the shelf lists: from a `takes|tag|core|extensions` line, the
+	 * core's own list (a libretro core's valid_extensions, a program's own
+	 * loaders), as RetroArch's core info gives a core's supported
+	 * extensions to choose a core for a file. A core of the shelf with no
+	 * line takes every kind on it. A game whose kind the core chosen for
+	 * it does not take starts on a core of the shelf that does
+	 * (src/main.c, core_game_get). CFG_TAKES lines a shelf at most. */
+	struct {
+		char core[CFG_STR];
+		char exts[96];
+	} takes[CFG_TAKES];
+	int ntakes;
 } system_cfg;
 
 typedef struct {
@@ -197,6 +213,15 @@ void cfg_run_keys_at(const system_cfg *s, bool dual, const char *pace, int rumbl
  * end). A system with one core lists one. */
 int  cfg_core_count(const system_cfg *s);
 bool cfg_core_at(const system_cfg *s, int i, char *out, int cap);
+
+/* Whether `core` of `s` opens a game of `kind`, the game's extension without
+ * its dot (for a zip, its game's: src/gamefile.h, gamefile_zip_entry), in
+ * any case: true for a core with no `takes` line, and for a kind not known
+ * (NULL or ""), which no line can judge */
+bool cfg_core_takes(const system_cfg *s, const char *core, const char *kind);
+/* Whether any core of `s` opens fewer kinds than the shelf lists: only then
+ * is a game's kind worth finding out */
+bool cfg_has_takes(const system_cfg *s);
 
 /* The i-th of `s`'s EmulationStation folder names (its `es` line) into
  * `out`, false past the end */

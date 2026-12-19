@@ -219,10 +219,13 @@ static void power_pill(void)
 	int pm = powerhold_permille(&g_power, SDL_GetTicks());
 
 	if (pm >= 0) {
+		/* Said once a hold, as POWER pressed is (klog.h) */
+		if (!g_power_pill) fprintf(stderr, "power: a hold under way, its pill up\n");
 		plat_osd_show(OSDBAR_POWER, pm * OSDBAR_POWER_STEPS / 1000, OSDBAR_POWER_STEPS);
 		g_power_pill = true;
 	} else if (g_power_pill) {
 		g_power_pill = false;
+		fprintf(stderr, g_power.fired ? "power: the hold done\n" : "power: let go before the hold was done\n");
 		/* Done, it stays full for its hold and fades as the volume's does;
 		 * let go early, it goes at once */
 		if (g_power.fired) plat_osd_show(OSDBAR_POWER, OSDBAR_POWER_STEPS, OSDBAR_POWER_STEPS);
@@ -230,13 +233,38 @@ static void power_pill(void)
 	}
 }
 
+static bool g_capture;
+static void (*g_watch)(int type, int code, int value);
+static bool (*g_power_music)(void);
+static void (*g_power_click)(in_state *st);
+
+void plat_power_on_music(bool (*playing)(void), void (*click)(in_state *st))
+{
+	g_power_music = playing;
+	g_power_click = click;
+}
+
 bool plat_power_event(bool down)
 {
-	bool off = powerhold_key(&g_power, down, SDL_GetTicks());
+	const bool music = down && !g_power.down && g_power_music && g_power_music();
+	bool off = powerhold_key_music(&g_power, down, SDL_GetTicks(), music || g_capture);
 
+	if (g_capture && !down) powerhold_clicked(&g_power);
+	if (music) fprintf(stderr, "power: music playing: a click locks, a hold turns off\n");
 	power_pill();
 	return off;
 }
+
+bool plat_power_clicked(void)
+{
+	if (!powerhold_clicked(&g_power)) return false;
+	fprintf(stderr, "power: clicked with music playing\n");
+	return true;
+}
+
+bool plat_power_by_music(void) { return g_power.music; }
+
+bool plat_music_plays(void) { return g_power_music && g_power_music(); }
 
 bool plat_power_due(void)
 {
@@ -318,6 +346,7 @@ static void sink_hold(void *ctx, in_button b, bool down)
 	if (down && !st->down[b]) {
 		st->down_since[b] = SDL_GetTicks();
 		st->last_repeat[b] = 0;
+		st->repeat_every[b] = 0;
 	}
 	st->down[b] = down;
 }
@@ -334,6 +363,11 @@ void plat_key(in_state *st, in_button b, bool down)
 {
 	const ie_sink s = sink_of(st);
 
+	if (g_watch) {
+		const int code = dev_code_of(&plat_profile()->input, b);
+
+		if (code >= 0) g_watch(1, code, down);
+	}
 	ie_button(engine(), &s, b, down);
 }
 
@@ -341,14 +375,29 @@ bool plat_in_key(in_state *st, int code, int value)
 {
 	const ie_sink s = sink_of(st);
 
+	if (g_watch) g_watch(1, code, value);
 	return ie_key(engine(), &s, code, value);
+}
+
+void plat_in_capture(bool on, void (*watch)(int type, int code, int value))
+{
+	g_capture = on;
+	g_watch = on ? watch : NULL;
+	ie_capture(engine(), on);
 }
 
 bool plat_in_wants_axis(int code) { return ie_wants_axis(plat_profile(), code); }
 void plat_in_axis(int code, int value, int min, int max, int flat) { ie_axis(engine(), code, value, min, max, flat); }
-void plat_in_abs(int code, int value) { ie_abs(engine(), code, value); }
+void plat_in_abs(int code, int value)
+{
+	if (g_watch) g_watch(3, code, value);
+	ie_abs(engine(), code, value);
+}
+
+__attribute__((weak)) bool plat_lights_power(bool on) { (void)on; return true; }
 void plat_sticks_raw(bool on) { ie_sticks_raw(engine(), on); }
 bool plat_stick_at(int stick, int *x, int *y) { return ie_stick_at(engine(), stick, x, y); }
+bool plat_sticks_pushed(void) { return ie_sticks_pushed(engine()); }
 bool plat_stick_tuning_here(void) { return stickcal_here(); }
 
 void plat_in_sync(in_state *st)
@@ -400,7 +449,11 @@ void plat_set_lid_lock(void (*lock)(in_state *st)) { g_lid_lock = lock; }
 
 void plat_menu_after(in_state *st)
 {
-	in_button b = ie_due(engine());
+	in_button b;
+
+	/* POWER clicked with music playing: the lock, on any screen */
+	if (plat_power_clicked() && g_power_click) g_power_click(st);
+	b = ie_due(engine());
 
 	if (g_lid_close_due && g_lid_lock) {
 		g_lid_close_due = false;
@@ -502,6 +555,7 @@ void plat_set_btn(in_state *st, in_button b, bool down)
 			st->power_tap = true;
 			st->down_since[b] = SDL_GetTicks();
 			st->last_repeat[b] = 0;
+			st->repeat_every[b] = 0;
 		}
 		st->down[b] = down;
 		if (plat_power_event(down)) st->pressed[b] = true;
@@ -511,6 +565,7 @@ void plat_set_btn(in_state *st, in_button b, bool down)
 		st->pressed[b] = true;
 		st->down_since[b] = SDL_GetTicks();
 		st->last_repeat[b] = 0;
+		st->repeat_every[b] = 0;
 	}
 	st->down[b] = down;
 }
@@ -527,22 +582,48 @@ static volatile sig_atomic_t g_terminating;
 void plat_terminate(void) { g_terminating = 1; }
 bool plat_terminating(void) { return g_terminating != 0; }
 
-bool in_repeat(in_state *st, in_button b)
+/* A press, or a repeat due on the clock src/keyrepeat.h gives: a list's Up
+ * and Down sooner the longer they are held, unless `even` */
+static bool repeat_on(in_state *st, in_button b, bool even)
 {
+	unsigned last, every = 0;
+
 	if (st->pressed[b]) return true;
 	if (!st->down[b]) return false;
-	Uint32 now = SDL_GetTicks();
-	if (now - st->down_since[b] < REPEAT_DELAY_MS) return false;
-	if (now - st->last_repeat[b] < REPEAT_RATE_MS) return false;
-	st->last_repeat[b] = now;
+	last = st->last_repeat[b];
+	if (!repeat_take(SDL_GetTicks(), st->down_since[b], &last, &every,
+	                 !even && (b == IN_UP || b == IN_DOWN)))
+		return false;
+	st->last_repeat[b] = last;
+	st->repeat_every[b] = every;
 	return true;
 }
+
+bool in_repeat(in_state *st, in_button b) { return repeat_on(st, b, false); }
+bool in_repeat_even(in_state *st, in_button b) { return repeat_on(st, b, true); }
 
 int in_repeat_axis(in_state *st, in_button neg, in_button pos)
 {
 	bool n = in_repeat(st, neg), p = in_repeat(st, pos);
 
 	return p ? 1 : n ? -1 : 0;
+}
+
+int in_repeat_axis_even(in_state *st, in_button neg, in_button pos)
+{
+	bool n = in_repeat_even(st, neg), p = in_repeat_even(st, pos);
+
+	return p ? 1 : n ? -1 : 0;
+}
+
+unsigned in_glide_ms(const in_state *st, unsigned ms)
+{
+	unsigned every = 0;
+
+	if (st->down[IN_UP] && st->repeat_every[IN_UP]) every = st->repeat_every[IN_UP];
+	if (st->down[IN_DOWN] && st->repeat_every[IN_DOWN] && (!every || st->repeat_every[IN_DOWN] < every))
+		every = st->repeat_every[IN_DOWN];
+	return repeat_glide(ms, every);
 }
 
 /* Whether the last game ended because the player hit power rather than because
@@ -647,6 +728,10 @@ int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 			kill(pid, SIGTERM);
 			ms_since_term = 0;
 		}
+		/* A click with music playing locks nothing here: the program has
+		 * the screen and nothing stops it for a lock. Taken, so it is not
+		 * a lock on the screen after it (a hold still turns it off) */
+		(void)plat_power_clicked();
 		/* A quit asked from the launcher's own channel (px2-open): ended as
 		 * a power press ends it, TERM and its state written, but not taken
 		 * for one */

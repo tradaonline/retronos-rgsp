@@ -378,6 +378,12 @@ bool pk_boost_share(pk_boost *b)
 	return true;
 }
 
+bool pk_mp4_heard(pk_boost *b)
+{
+	if (!b->share) b->share = share_map(b->share_path);
+	return b->share && eq_share_cut_get(b->share);
+}
+
 void pk_boost_free(pk_boost *b)
 {
 	if (b->share) munmap(b->share, sizeof(eq_share));

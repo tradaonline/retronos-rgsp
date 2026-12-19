@@ -155,6 +155,13 @@ static inline bool port_menu_pads(const char *tag)
 #define PORT_HEAT_LIGHT    "/tmp/zyperos-port-heat-light.dtov"
 #define PORT_HEAT_DARK     "/tmp/zyperos-port-heat-dark.dtov"
 
+/* "Battery almost empty" over a port (DESIGN.md 11.77), rendered beside the
+ * heat notice and the same way: the battery mark at the critical level and
+ * "Save your game now.", which portkeys shows at the first battery reading
+ * at that level off the charger, as a port keeps no save state. */
+#define PORT_BATT_LIGHT    "/tmp/zyperos-port-batt-light.dtov"
+#define PORT_BATT_DARK     "/tmp/zyperos-port-batt-dark.dtov"
+
 /* The launcher's exit status for each answer */
 #define PORT_MENU_CONTINUE 10
 #define PORT_MENU_QUIT     11

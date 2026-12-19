@@ -14,7 +14,7 @@ static const in_button KEY_IN[HK_KEYS] = {
 	IN_ACCEPT, IN_BACK, IN_X, IN_Y, IN_L1, IN_R1, IN_L2, IN_R2, IN_START
 };
 static const char *const ACT_NAME[HK_ACTS] = {
-	"save", "load", "faster", "slower", "shader", "display", "reset", "quit", "ffwd"
+	"save", "load", "faster", "slower", "shader", "display", "reset", "quit", "ffwd", "mic"
 };
 static const char *const FF_WORD[HK_FF_STEPS] = { "1.5", "2", "3", "max" };
 static const int FF_HALF[HK_FF_STEPS] = { 3, 4, 6, 0 };
@@ -25,7 +25,7 @@ static const int FF_HALF[HK_FF_STEPS] = { 3, 4, 6, 0 };
 
 const hk_act hk_order[HK_ACTS] = {
 	HK_SAVE, HK_LOAD, HK_FASTER, HK_SLOWER, HK_FFWD,
-	HK_SHADER, HK_DISPLAY, HK_RESET, HK_QUIT
+	HK_SHADER, HK_DISPLAY, HK_RESET, HK_QUIT, HK_MIC
 };
 
 void hk_default(hk_table *t)
@@ -37,6 +37,7 @@ void hk_default(hk_table *t)
 	t->key[HK_LOAD] = HK_L1;
 	t->key[HK_FASTER] = HK_R2;
 	t->key[HK_SLOWER] = HK_L2;
+	t->key[HK_MIC] = HK_Y;
 	t->ff = HK_FF_DEFAULT;
 }
 

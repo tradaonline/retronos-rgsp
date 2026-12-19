@@ -328,11 +328,26 @@ static bool same_count(const cheevo *a, const chv_tier *ta, const cheevo *b, con
 	return na && na == nb && !strncmp(a->title, b->title, na);
 }
 
+static bool g_popups = true;
+
+bool chv_progress_popups(void) { return g_popups; }
+void chv_progress_popups_set(bool on) { g_popups = on; }
+
+void chv_progress_popups_load(void)
+{
+	char v[8];
+
+	db_get_str(db_dev(), CHV_POPUPS_KEY, v, sizeof v, "on");
+	chv_progress_popups_set(strcmp(v, "off") != 0);
+}
+
 bool chv_progress_said(int id)
 {
 	const chv_tier *ta = tier_of(id), *tb;
 	const cheevo *a = NULL;
 	int i;
+
+	if (!g_popups) return false;
 
 	for (i = 0; i < g_n; i++) if (g_ach[i].id == id) { a = &g_ach[i]; break; }
 	if (a && (a->earned || a->earned_now)) return false;
@@ -346,10 +361,6 @@ bool chv_progress_said(int id)
 	}
 	return true;
 }
-
-#define K_PROGRESS_POPUPS "cheevos.progress_popups"
-bool chv_progress_popups(void)        { return db_get_int(db_dev(), K_PROGRESS_POPUPS, 1) != 0; }
-void chv_progress_popups_set(bool on) { db_set_int(db_dev(), K_PROGRESS_POPUPS, on ? 1 : 0); }
 
 int chv_game(void) { return g_game; }
 int chv_console(void) { return g_console; }

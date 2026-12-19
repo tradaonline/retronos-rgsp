@@ -110,6 +110,11 @@ static const cq_def CQ[CQ_COUNT] = {
 	                   CANCEL, S_XFER_PHONE_NET_YES, 0 },
 	[CQ_ROMM_FORGET] = { "romm-forget", S_ROMM_FORGET, S_ROMM_FORGET_Q, NONE,
 	                     CANCEL, S_ROMM_FORGET_YES, CQ_LOSES },
+	/* Core Settings' last row, as Reset Buttons asks: every game of the
+	 * system loses the picks of its own; some options wait for a Reset */
+	[CQ_COREOPTS_RESET] = { "coreopts-reset", S_SYSMENU_CORE_SETTINGS_RESET, S_SYSMENU_CORE_SETTINGS_RESET_Q,
+	                        S_SYSMENU_CORE_SETTINGS_RESET_AFTER, CANCEL, S_SYSMENU_CORE_SETTINGS_RESET_YES,
+	                        CQ_LOSES },
 };
 
 const cq_def *cq_of(cq_id q)

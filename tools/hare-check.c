@@ -1375,6 +1375,33 @@ int main(void)
 		      !strstr(b, "\"name\":\".media\""), ".media is in the listing: %s", b);
 		CHECK(req("GET", "/api/list?p=roms/NES&hidden=1", g_cookie, NULL, 0, b, sizeof b) == 200 &&
 		      strstr(b, "\".media\""), "hidden=1 does not show .media: %s", b);
+		/* A Mac's files (src/macfiles.h): never listed, hidden folders
+		 * shown or not; a dot name of anyone else's still is */
+		{
+			static const char *const MAC[] = { "._Contra.nes", ".DS_Store", "__MACOSX", ".Spotlight-V100",
+			                                   ".fseventsd", ".Trashes" };
+
+			for (size_t k = 0; k < sizeof MAC / sizeof MAC[0]; k++) {
+				snprintf(p, sizeof p, "%s/NES/%s", g_roms, MAC[k]);
+				if (k == 2 || k == 3) mkdir(p, 0777);
+				else mkfile(p, "MAC");
+			}
+			snprintf(p, sizeof p, "%s/NES/.mine", g_roms);
+			mkfile(p, "MINE");
+			CHECK(req("GET", "/api/list?p=roms/NES&hidden=1", g_cookie, NULL, 0, b, sizeof b) == 200 &&
+			      strstr(b, "\".mine\"") && !strstr(b, "._Contra") && !strstr(b, "DS_Store") &&
+			      !strstr(b, "__MACOSX") && !strstr(b, "Spotlight") && !strstr(b, "fseventsd") &&
+			      !strstr(b, "Trashes"), "hidden=1 lists a Mac's files: %s", b);
+			CHECK(req("GET", "/api/list?p=roms/NES", g_cookie, NULL, 0, b, sizeof b) == 200 &&
+			      !strstr(b, "__MACOSX") && !strstr(b, ".mine"), "a Mac's __MACOSX listed: %s", b);
+			for (size_t k = 0; k < sizeof MAC / sizeof MAC[0]; k++) {
+				snprintf(p, sizeof p, "%s/NES/%s", g_roms, MAC[k]);
+				if (k == 2 || k == 3) rmdir(p);
+				else unlink(p);
+			}
+			snprintf(p, sizeof p, "%s/NES/.mine", g_roms);
+			unlink(p);
+		}
 		hare_set_folder_icon(icon_of);
 		hare_set_folder_color(color_of);
 		CHECK(req("GET", "/api/list?p=roms", g_cookie, NULL, 0, b, sizeof b) == 200 &&

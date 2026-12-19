@@ -40,7 +40,10 @@
 # missing, or a link to nothing, fails and names it; an empty list or no
 # folder is an error, not a pass. The same for the commands: executables in
 # /usr/bin, /bin, /usr/sbin or /sbin, files or relative links. No image is
-# built: plastron's release checks the real one.
+# built: plastron's release checks the real one. GNU grep's options are asked
+# for the same way (ports-cmds.txt's grep, BR2_PACKAGE_GREP): BusyBox's grep,
+# which a link to busybox is, does not count for a command whose package is
+# not busybox, and the ports' scripts need --line-buffered and -P.
 set -u
 
 P=plastron/buildroot
@@ -234,13 +237,14 @@ while read -r so pkg; do
 	fi
 done < "$D/names"
 # The commands, the same way: in each of the four folders in turn, and every
-# third one a relative link to busybox, as Buildroot installs its applets
+# BusyBox applet a relative link to busybox, as Buildroot installs them
 mkdir -p "$D/full/usr/bin" "$D/full/bin" "$D/full/usr/sbin" "$D/full/sbin"
 printf '#!/bin/sh\n' > "$D/full/bin/busybox"
 chmod 755 "$D/full/bin/busybox"
 grep -v '^[[:space:]]*#' "$CMDS" | awk 'NF { print $1 }' > "$D/cmdnames"
+grep -v '^[[:space:]]*#' "$CMDS" | awk 'NF { print $1, $2 }' > "$D/cmdpkgs"
 i=0
-while read -r cmd; do
+while read -r cmd cpkg; do
 	i=$((i + 1))
 	case $((i % 4)) in
 	0) dir=usr/bin up=../../bin ;;
@@ -248,13 +252,14 @@ while read -r cmd; do
 	2) dir=usr/sbin up=../../bin ;;
 	*) dir=sbin up=../bin ;;
 	esac
-	if [ $((i % 3)) -eq 0 ]; then
+	# a BusyBox applet is a link to busybox; any other package's command a file
+	if [ "$cpkg" = busybox ] && [ $((i % 2)) -eq 0 ]; then
 		ln -s "$up/busybox" "$D/full/$dir/$cmd"
 	else
 		printf '#!/bin/sh\n' > "$D/full/$dir/$cmd"
 		chmod 755 "$D/full/$dir/$cmd"
 	fi
-done < "$D/cmdnames"
+done < "$D/cmdpkgs"
 # Where a made-up root keeps CMD (one folder only)
 cmdpath() {
 	for d in usr/bin bin usr/sbin sbin; do
@@ -297,7 +302,7 @@ fi
 # A command gone, one that is a link to nothing (busybox gone under an
 # applet), and one that is there but no program (not executable)
 cfirst=$(awk 'NR == 1 { print $1 }' "$D/cmdnames")
-clink=$(awk 'NR == 3 { print $1 }' "$D/cmdnames")
+clink=$(awk '$2 == "busybox" && NR % 2 == 0 { print $1; exit }' "$D/cmdpkgs")
 clast=$(awk 'END { print $1 }' "$D/cmdnames")
 cp -R "$D/full" "$D/cmd-gone"
 rm -f "$(cmdpath "$D/cmd-gone" "$cfirst")"
@@ -399,6 +404,45 @@ if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')"
 	ok "an image without libwebp and libmodplug (1.1.1-rc.11's): fails on those five, libwebpdemux.so.2 (Blupimania) and libmodplug.so.1 (Dodgin Diamonds 2D) among them"
 else
 	fail "an image without libwebp and libmodplug: exit $s, $out"
+fi
+
+# And what 1.1.2-rc.1 lacked on every handheld: ICU, which PortMaster's .NET
+# runtime loads (Stardew Valley Mainline: "Couldn't find a valid ICU package
+# installed on the system"), all three libraries of it
+cp -R "$D/full" "$D/rc1"
+for so in libicuuc.so.78 libicui18n.so.78 libicudata.so.78; do
+	grep -q "^$so " "$D/names" || fail "$so is not in $LIST: PortMaster's .NET runtime loads ICU"
+	rm -f "$D/rc1/usr/lib/$so" "$D/rc1/usr/lib/$so.real"
+done
+out=$(sh "$LIBS" "$D/rc1" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')" -eq 3 ] &&
+	printf '%s\n' "$out" | grep -q 'libicuuc.so.78 is not in the image (icu, BR2_PACKAGE_ICU)'; then
+	ok "an image without ICU (1.1.2-rc.1's): fails on its three libraries"
+else
+	fail "an image without ICU: exit $s, $out"
+fi
+# And the grep it had: BusyBox's applet, a link to busybox, where the ports
+# need GNU grep's options (--line-buffered, -P). It is a program and in the
+# right folder, so only its being BusyBox's fails; GNU grep's own file passes
+cp -R "$D/full" "$D/bbgrep"
+grep -qx 'grep grep' "$D/cmdpkgs" || fail "grep is not in $CMDS as GNU grep's (package grep): LCEReborn's launch script needs --line-buffered"
+f=$(cmdpath "$D/bbgrep" grep)
+rm -f "$f"
+ln -s "$(dirname "$f" | sed -e "s#^$D/bbgrep/##" -e 's#[^/]*#..#g')/bin/busybox" "$f"
+out=$(sh "$LIBS" "$D/bbgrep" 2>&1)
+s=$?
+if [ -L "$f" ] && [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'BusyBox')" -eq 1 ] &&
+	printf '%s\n' "$out" | grep -q "the command grep in the image is BusyBox's, not grep's (BR2_PACKAGE_GREP)"; then
+	ok "an image whose grep is BusyBox's (1.1.2-rc.1's): fails on grep alone"
+else
+	fail "an image whose grep is BusyBox's: exit $s, $out"
+fi
+# A BusyBox applet of BusyBox's own (pgrep) stays a link and passes
+if [ -L "$(cmdpath "$D/full" "$clink")" ] && sh "$LIBS" "$D/full" > /dev/null 2>&1; then
+	ok "a BusyBox applet ($clink) that is a link to busybox: passes, as BusyBox's own"
+else
+	fail "a BusyBox applet ($clink) as a link to busybox did not pass"
 fi
 
 # A board's own list (the Pixel 2's GPU libraries) read after the shared

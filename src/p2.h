@@ -49,6 +49,24 @@ typedef struct {
 	int         players;
 } p2_system;
 
+/* ---- Same Buttons --------------------------------------------------------
+ *
+ * Player 2 on the handheld's own buttons, for a game played in turns on one
+ * handheld: Diatom answers port 1 as port 0 (SETSAME, diatom.h's
+ * diatom_input_set_same), so both controllers are the same pad *(my picks in
+ * the Take Turns lab, 2026-12-10: both at once, on the Player 2 row, no
+ * hotkey, a pop-up at each change, this play only, the phone wins, a list of
+ * systems, the name Same Buttons)*. It needs no radio, so every handheld has
+ * it, on a game of a system in the list (src/p2.c's SAME_SYSTEMS): a system
+ * whose console had a second controller, each one tried. By the system, not
+ * the core: Genesis Plus GX runs the Game Gear too, which had one. A
+ * system's core may say nothing of its ports before a game loads, so the
+ * list is data, not a count read from the core. */
+
+/* Offered for a game of the system tagged `tag` (its shelf's own system,
+ * on Favorites too) */
+bool p2_same_offered(const char *tag);
+
 /* The row for `core`, NULL when Player 2 is not offered on it */
 const p2_system *p2_system_of(const char *core);
 /* Offered for a game on `core` on a device that has Player 2 (`device`:
@@ -57,6 +75,11 @@ const p2_system *p2_system_of(const char *core);
 bool p2_offered(const char *core, bool device);
 
 typedef enum { P2_OFF, P2_WAITING, P2_CONNECTED, P2_FAILED } p2_state;
+
+/* Who plays player 2 now, as the in-game menu's Player 2 row and its page
+ * say it: nobody, the handheld's own buttons, or a friend's phone (or
+ * computer on the cable) while it is on, waiting or connected */
+typedef enum { P2_CHOICE_OFF, P2_CHOICE_SAME, P2_CHOICE_PHONE } p2_choice;
 typedef enum { P2_HOTSPOT, P2_CABLE, P2_NETWORK, P2_NO_LINK } p2_link;
 /* What a notice over the game says: a player joined or left, or Player 2
  * stopped by itself (p2d, the hotspot or the network went away) */
@@ -233,6 +256,37 @@ void p2_stop(void);
 /* The theme changed while it is on: the file again, once, for the page's
  * next load (p2d reads it at each request) */
 void p2_theme_changed(void);
+
+/* Diatom's answer to SETSAME, "SAME\ton=1" or "SAME\ton=0": false for a line
+ * that is no SAME answer */
+bool p2_same_answer(const char *line, bool *on);
+
+/* Same Buttons on or off for this play of the game: SETSAME, its answer
+ * read (any SAME answer still waiting read away first, as p2_start reads
+ * PLAYER2's). True when it is now as asked. An on is refused while the
+ * phone's Player 2 is on (the phone wins), and by a Diatom that does not
+ * take it or does not answer in time, which is told off too. Over the
+ * paused game only, as p2_start. */
+bool p2_same_set(bool on);
+/* Whether it is on: off at every start (p2_game_over), and off once the
+ * phone's Player 2 starts (p2_start turns it off before SETPLAYER2) */
+bool p2_same_on(void);
+
+/* Who plays player 2 now (p2_choice) */
+p2_choice p2_choice_now(void);
+
+/* What the pop-up over the game says (popup_say, as the FDS disk's and the
+ * Speed's), as the game goes on after the in-game menu, from who played
+ * player 2 as it opened (`was`) to now (`now`): nothing when it is the same,
+ * or when a phone was started from Off (the notice says it waits, below);
+ * the row's words, Player 2 over its new value, for Same Buttons on and for
+ * Off; and Same Buttons over Off when the phone took player 2 from it */
+typedef enum { P2_SAY_NOTHING, P2_SAY_ROW, P2_SAY_SAME_OFF } p2_say;
+p2_say p2_said(p2_choice was, p2_choice now);
+/* And the notice under it (11.7's, as a player's join): the phone's Player 2
+ * is on and nobody has joined, so a game played on after B never hides
+ * that the handheld waits for one (on its own Wi-Fi, with the internet off) */
+bool p2_waiting_said(p2_choice now, p2_state st);
 
 /* ---- what the row and the page say -------------------------------------- */
 

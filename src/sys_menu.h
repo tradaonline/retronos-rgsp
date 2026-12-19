@@ -162,7 +162,7 @@ typedef enum {
 	PM_LIGHTS,
 	PM_STORAGE, PM_UPDATE, PM_CHANNEL,
 	/* About */
-	PM_ABOUT, PM_CONTROLS, PM_TOUR,
+	PM_ABOUT, PM_CONTROLS, PM_TOUR, PM_DEVTOOLS,
 	PM_ROWS
 } pm_row;
 
@@ -307,7 +307,7 @@ int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out);
  * them all); room for a few more. Game Names (2026-11-23) made 41, and 44 is
  * room again. The menu runner holds MENU_RUN_ROWS (main.c), which must stay
  * at least this. */
-#define MENU_MAX_ROWS 44
+#define MENU_MAX_ROWS 45
 
 /* The array every caller declares must hold every row a build can produce, and
  * on 2026-09-16 it stopped: PM_ROWS went to 13 against a cap of 12 when the
@@ -397,6 +397,7 @@ typedef struct {
 	 * whether Developer Mode is on there. */
 	bool        no_developer;
 	bool        developer;
+	bool        no_devtools;
 	/* On no network, the adapter can make one of its own for the transfer
 	 * (hotspot_available): the Wi-Fi row stays live, saying so. */
 	bool        hotspot;

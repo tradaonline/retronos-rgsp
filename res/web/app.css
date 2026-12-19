@@ -475,6 +475,9 @@ button {
 }
 .xfer h2, .ssh h2 { font-size: var(--fs-meta); font-weight: 600; color: var(--text-soft); }
 .jobs, #queuelist { display: grid; gap: 10px; }
+/* A queue of thousands of files (a game's folder): the rows out of sight
+ * are laid out and drawn only once they come into it */
+.jobs .job, #queuelist .job { content-visibility: auto; contain-intrinsic-size: auto 40px; }
 /* What is left of the whole queue, in size and time, and its one bar */
 .xfer .eta { margin-top: -6px; color: var(--text-dim); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
 .xfer .eta.stopping { color: var(--text-soft); }

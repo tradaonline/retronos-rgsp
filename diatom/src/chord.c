@@ -30,6 +30,7 @@ void chord_default_keys(int key[CHORD_ACTS])
 	key[CHORD_LOAD]   = DIATOM_BTN_L1;
 	key[CHORD_FASTER] = DIATOM_BTN_R2;
 	key[CHORD_SLOWER] = DIATOM_BTN_L2;
+	key[CHORD_MIC]    = DIATOM_BTN_Y;
 }
 
 void chord_reset(chord *c)
@@ -48,7 +49,8 @@ void chord_set_keys(chord *c, const int key[CHORD_ACTS])
 }
 
 static const char *const ACT_NAME[CHORD_ACTS] = {
-	"save", "load", "faster", "slower", "shot", "shader", "display", "reset", "quit", "ffwd"
+	"save", "load", "faster", "slower", "shot", "shader", "display", "reset", "quit", "ffwd",
+	"mic"
 };
 
 /* The buttons a hotkey can be held with: never SELECT, its holder, nor
@@ -114,6 +116,13 @@ uint32_t chord_keys(const chord *c)
 
 	for (i = 0; i < CHORD_ACTS; i++) k |= chord_key_of(c, (chord_act)i);
 	return k;
+}
+
+bool chord_holding(const chord *c, chord_act a)
+{
+	const uint32_t k = chord_key_of(c, a);
+
+	return k && (c->hidden & k);
 }
 
 /* The shoulders still held that went down at most CHORD_LEAD_MS ago, and

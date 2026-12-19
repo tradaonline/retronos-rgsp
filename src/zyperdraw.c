@@ -357,7 +357,8 @@ bool idle_held(void)
  *
  * The gathering half; the policy is idle_check, in src/idle.c, where a check
  * can reach it. This part is the three things only the launcher knows: the
- * setting, whether any button is down, and whether the charger is in.
+ * setting, whether any button is down or a stick pushed, and whether the
+ * charger is in.
  *
  * Every screen the launcher draws polls input in its own loop, and Auto Off
  * lived in exactly one of them: the shelf. The other seven simply held the
@@ -372,6 +373,7 @@ bool idle_held(void)
  * list of screens that honor it, and it should have no gaps. */
 bool idle_due(app *a)
 {
+	bool input = false;
 	int b;
 
 	/* Every screen's loop comes through here, so the heat is read on all of
@@ -379,12 +381,18 @@ bool idle_due(app *a)
 	heat_tick();
 	if (battery_empty()) return true;
 	a->idle.seconds = a->auto_off;
-	for (b = 0; b < IN_COUNT; b++)
-		if (a->in.pressed[b] || a->in.down[b]) break;
+	for (b = 0; b < IN_COUNT && !input; b++)
+		input = a->in.pressed[b] || a->in.down[b];
+	/* A stick off its dead middle is a hand on the device too, a button or
+	 * not. The sticks' calibration, its Try It and the tutorial's sticks
+	 * step read them as they are (plat_sticks_raw), where no push of theirs
+	 * is a button, and a push short of the d-pad's line is none anywhere:
+	 * counting buttons alone, a player using nothing but the sticks there
+	 * was nobody, and Auto Off turned the handheld off under them. */
+	if (!input) input = plat_sticks_pushed();
 
 	/* Music playing HOLDS the clock the way the charger does, rather than
 	 * counting as input: an album is somebody using the device with nobody
 	 * touching it, and when it stops the countdown starts fresh. */
-	return idle_check(&a->idle, plat_now_ms(), b < IN_COUNT,
-	                  idle_held() || mp4c_playing());
+	return idle_check(&a->idle, plat_now_ms(), input, idle_held() || mp4c_playing());
 }

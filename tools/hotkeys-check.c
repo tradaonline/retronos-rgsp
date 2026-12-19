@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The hotkeys' rules (src/hotkeys.h) and what is kept for them
- * (src/hkstore.h): ZyperOS's own four, a key set, the swap that loses no
- * hotkey, what is stored and read back, Diatom's RUN form, and the three
- * scopes a game falls back through.
+ * (src/hkstore.h): ZyperOS's own four and the Microphone, a key set, the
+ * swap that loses no hotkey, what is stored and read back, Diatom's RUN
+ * form, and the three scopes a game falls back through.
  *
  *     make check-hotkeys
  *
@@ -35,29 +35,30 @@ static void rules(void)
 	printf("the rules\n");
 	hk_default(&t);
 	ck(t.key[HK_SAVE] == HK_R1 && t.key[HK_LOAD] == HK_L1 && t.key[HK_FASTER] == HK_R2 &&
-	   t.key[HK_SLOWER] == HK_L2 && t.key[HK_RESET] == HK_NONE && t.key[HK_QUIT] == HK_NONE,
-	   "ZyperOS's own: the shoulders' four, the rest None");
+	   t.key[HK_SLOWER] == HK_L2 && t.key[HK_MIC] == HK_Y && t.key[HK_RESET] == HK_NONE &&
+	   t.key[HK_QUIT] == HK_NONE,
+	   "ZyperOS's own: the shoulders' four, the Microphone on Y, the rest None");
 	hk_store(&t, s, sizeof s);
 	ck(s[0] == '\0', "ZyperOS's own is stored as nothing");
 	hk_run(&t, s, sizeof s);
-	ck(!strcmp(s, "save:r1,load:l1,faster:r2,slower:l2"), "Diatom's form of ZyperOS's own");
-	hk_set(&t, HK_RESET, HK_Y);
-	ck(t.key[HK_RESET] == HK_Y && hk_act_on(&t, HK_Y, -1) == HK_RESET, "Reset Game on Y");
+	ck(!strcmp(s, "save:r1,load:l1,faster:r2,slower:l2,mic:y"), "Diatom's form of ZyperOS's own");
+	hk_set(&t, HK_RESET, HK_X);
+	ck(t.key[HK_RESET] == HK_X && hk_act_on(&t, HK_X, -1) == HK_RESET, "Reset Game on X");
 	hk_chord(&t, HK_RESET, s, sizeof s);
-	ck(!strcmp(s, "SELECT+Y"), "said SELECT+Y");
+	ck(!strcmp(s, "SELECT+X"), "said SELECT+X");
 	hk_chord(&t, HK_QUIT, s, sizeof s);
 	ck(s[0] == '\0', "Quit None says nothing");
-	/* a clash is a swap: Reset Game on R2 hands Faster Y */
+	/* a clash is a swap: Reset Game on R2 hands Faster X */
 	hk_swap(&t, HK_RESET, HK_R2);
-	ck(t.key[HK_RESET] == HK_R2 && t.key[HK_FASTER] == HK_Y, "the swap: Faster takes Reset Game's Y");
+	ck(t.key[HK_RESET] == HK_R2 && t.key[HK_FASTER] == HK_X, "the swap: Faster takes Reset Game's X");
 	/* from None: the other goes None */
 	hk_swap(&t, HK_QUIT, HK_L2);
 	ck(t.key[HK_QUIT] == HK_L2 && t.key[HK_SLOWER] == HK_NONE, "from None: Slower goes None");
 	hk_store(&t, s, sizeof s);
-	ck(!strcmp(s, "1;faster:y,slower:none,reset:r2,quit:l2"), "stored as the pairs that differ");
+	ck(!strcmp(s, "1;faster:x,slower:none,reset:r2,quit:l2"), "stored as the pairs that differ");
 	ck(hk_load(s, &u) && hk_equal(&t, &u), "and read back as it was");
 	hk_run(&t, s, sizeof s);
-	ck(!strcmp(s, "save:r1,load:l1,faster:y,reset:r2,quit:l2"), "Diatom's form, None left out");
+	ck(!strcmp(s, "save:r1,load:l1,faster:x,reset:r2,quit:l2,mic:y"), "Diatom's form, None left out");
 	ck(!hk_load("2;reset:y", &u) && !hk_load("1;reset:select", &u) && !hk_load("1;zoom:y", &u) &&
 	   !hk_load("1;shot", &u), "another version, SELECT, an act or a pair it does not know: refused");
 	hk_default(&t);
@@ -68,8 +69,8 @@ static void rules(void)
 	/* The game's own Screenshot of before 1.1.1, now MENU's chord alone:
 	 * passed over, and found for the merge */
 	hk_default(&t);
-	ck(hk_load("1;shot:y,quit:x", &u) && u.key[HK_QUIT] == HK_X && hk_act_on(&u, HK_Y, -1) < 0,
-	   "a stored Screenshot is passed over, the rest read");
+	ck(hk_load("1;shot:y,quit:x", &u) && u.key[HK_QUIT] == HK_X && hk_act_on(&u, HK_Y, -1) == HK_MIC,
+	   "a stored Screenshot is passed over, the rest read, Y the Microphone's as from the start");
 	ck(hk_load("1;shot:r1", &u) && hk_equal(&u, &t), "and takes no key from another");
 	ck(hk_stored_shot("1;quit:x,shot:y") == HK_Y && hk_stored_shot("1;shot:none") == HK_NONE &&
 	   hk_stored_shot("1;quit:x") == HK_NONE && hk_stored_shot("") == HK_NONE &&
@@ -95,13 +96,13 @@ static void fastforward(void)
 	   "listed after Slower, beside the speed's steps");
 	ck(hk_ff_half(HK_FF_15) == 3 && hk_ff_half(HK_FF_3) == 6 && hk_ff_half(HK_FF_MAX) == 0 &&
 	   !strcmp(hk_ff_word(HK_FF_MAX), "max"), "1.5x, 3x and Max as SPEED says them");
-	hk_set(&t, HK_FFWD, HK_Y);
+	hk_set(&t, HK_FFWD, HK_X);
 	t.ff = HK_FF_MAX;
 	hk_store(&t, s, sizeof s);
-	ck(!strcmp(s, "1;ffwd:y,ffspeed:max"), "stored: its key and its speed where they differ");
+	ck(!strcmp(s, "1;ffwd:x,ffspeed:max"), "stored: its key and its speed where they differ");
 	ck(hk_load(s, &u) && hk_equal(&t, &u), "and read back as it was");
 	hk_run(&t, s, sizeof s);
-	ck(!strcmp(s, "save:r1,load:l1,faster:r2,slower:l2,ffwd:y"), "Diatom's keys: ffwd:y");
+	ck(!strcmp(s, "save:r1,load:l1,faster:r2,slower:l2,ffwd:x,mic:y"), "Diatom's keys: ffwd:x");
 	hk_default(&t);
 	t.ff = HK_FF_15;
 	ck(!hk_equal(&t, &u) && (hk_default(&u), !hk_equal(&t, &u)), "its speed alone makes a table differ");
@@ -120,6 +121,51 @@ static void fastforward(void)
 	hks_put(HKS_SYSTEM, "GB", NULL, &back);
 	ck(!db_has(db_lib(), "hotkeys.GB"), "set back to Every Game's: no key");
 	hks_reset(HKS_EVERY, NULL, NULL);
+}
+
+/* The Microphone (1.1.2): held, a DS game hears a blow; SELECT+Y from the
+ * start, a key no other hotkey and no MENU chord has from the start (the
+ * defaults are the same on every handheld, and every handheld has Y),
+ * listed last */
+static void microphone(void)
+{
+	hk_table t, u;
+	mk_table m;
+	char s[200];
+	int i;
+
+	printf("the microphone\n");
+	hk_default(&t);
+	ck(t.key[HK_MIC] == HK_Y && !strcmp(hk_act_name(HK_MIC), "mic"), "SELECT+Y from the start, Diatom's mic");
+	for (i = 0; i < HK_ACTS; i++)
+		if (i != HK_MIC && t.key[i] == HK_Y) break;
+	ck(i == HK_ACTS, "and Y no other hotkey's from the start");
+	mk_default(&m);
+	ck(mk_act_on(&m, HK_Y) < 0, "nor a MENU chord's");
+	ck(hk_order[HK_ACTS - 1] == HK_MIC, "listed last");
+	hk_chord(&t, HK_MIC, s, sizeof s);
+	ck(!strcmp(s, "SELECT+Y"), "said SELECT+Y");
+	/* A player's table from before, Y given to another: that one keeps it,
+	 * and the Microphone goes None, as a default's key given to another
+	 * leaves its first action */
+	ck(hk_load("1;quit:y", &u) && u.key[HK_QUIT] == HK_Y && u.key[HK_MIC] == HK_NONE,
+	   "a table from before with Quit on Y: Quit keeps it, the Microphone None");
+	hk_store(&u, s, sizeof s);
+	ck(!strcmp(s, "1;quit:y,mic:none"), "and kept so from then on");
+	hk_run(&u, s, sizeof s);
+	ck(!strcmp(s, "save:r1,load:l1,faster:r2,slower:l2,quit:y"), "Diatom's keys: no mic");
+	/* the swap, as any hotkey's */
+	hk_default(&t);
+	hk_swap(&t, HK_MIC, HK_R1);
+	ck(t.key[HK_MIC] == HK_R1 && t.key[HK_SAVE] == HK_Y, "the swap: the Microphone on R1, Quick Save takes Y");
+	hk_store(&t, s, sizeof s);
+	ck(!strcmp(s, "1;save:y,mic:r1") && hk_load(s, &u) && hk_equal(&t, &u), "stored and read back");
+	hk_default(&t);
+	hk_set(&t, HK_MIC, HK_NONE);
+	hk_store(&t, s, sizeof s);
+	ck(!strcmp(s, "1;mic:none"), "None stored as mic:none");
+	hk_run(&t, s, sizeof s);
+	ck(!strcmp(s, "save:r1,load:l1,faster:r2,slower:l2"), "and sent with no mic");
 }
 
 static void scopes(void)
@@ -258,6 +304,7 @@ int main(void)
 
 	printf("hotkeys: the player's hotkeys, pure\n");
 	rules();
+	microphone();
 	if (fd >= 0) close(fd);
 	if (fl >= 0) close(fl);
 	if (fd < 0 || fl < 0 || !db_init(dev, lib, "/dev/null")) {

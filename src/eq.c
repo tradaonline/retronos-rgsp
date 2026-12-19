@@ -243,6 +243,13 @@ bool eq_share_cut(bool cut)
 	return true;
 }
 
+bool eq_share_cut_on(void)
+{
+	eq_share *map = share_map();
+
+	return map && eq_share_cut_get(map);
+}
+
 /* The shared file, mapped once (and again for another path) */
 static eq_share *share_map(void)
 {

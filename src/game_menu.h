@@ -241,9 +241,13 @@ typedef enum {
 	GM_MAX_ROWS
 } gm_row;
 
-/* The Player 2 row's value for its state: off (a start that failed too),
- * waiting for a friend, or one connected */
-const char *gm_player2_value(p2_state st);
+/* The Player 2 row's value: who plays player 2 (`c`, p2.h's p2_choice) and,
+ * for a friend's, the state of the phone's Player 2 (`st`) on its link (`l`):
+ * Off (a start that failed too), Same Buttons, Phone · Waiting, Phone ·
+ * Connected, or Computer · ... on the cable *(my pick in the Player 2 Row
+ * lab, 2026-12-10: who and the state)*. The words are kept until the next
+ * call. */
+const char *gm_player2_value(p2_choice c, p2_state st, p2_link l);
 
 /* The Link Cable row's value for its state (src/link.h): Waiting while this
  * handheld hosts, Linked, Lost after the other one went; Off otherwise */
@@ -321,8 +325,9 @@ typedef struct {
 	bool        undo;
 	/* A Nintendo 64 game's Pak, as gm_pak_name says it; NULL for no row */
 	const char *pak;
-	/* Player 2 is offered on this game's core (p2_offered), and its row's
-	 * value (gm_player2_value) */
+	/* Player 2 is offered on this game: Same Buttons on its system
+	 * (p2_same_offered), or a friend's phone on its core (p2_offered); and
+	 * its row's value (gm_player2_value) */
 	bool        player2;
 	const char *player2_value;
 	/* The Link Cable is offered on this game's core (link_offered), its

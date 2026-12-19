@@ -44,6 +44,13 @@ void gamefile_message(gamefile_state st, unsigned long long have, char *out, siz
  * alone, nothing unpacked; -1 for a file that is no zip or has no entry. */
 int gamefile_zip_method(const char *path);
 
+/* The same, and that entry's name as the zip stores it ("Daimakaimura
+ * (Japan) (En).sgx", a folder in front of it when it is in one) into `name`,
+ * n bytes: what Diatom stages the game under for its core, so the game's
+ * kind (config.h, cfg_core_takes). Empty when there is no entry, or its name
+ * is longer than a path the card holds. */
+int gamefile_zip_entry(const char *path, char *name, size_t n);
+
 /* Whether Diatom unpacks an entry compressed so: stored, Deflate and LZMA
  * (1.0.7). A zip of bzip2 or Zstandard is said on the shelf (launch) rather
  * than failing with nothing said. */

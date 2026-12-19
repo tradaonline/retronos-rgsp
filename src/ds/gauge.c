@@ -104,6 +104,17 @@ static float capped(float v)
 	return v < DS_GAUGE_PAST ? v : DS_GAUGE_PAST;
 }
 
+void ds_ring_fill(SDL_Renderer *r, float cx, float cy, float rad, float stroke, float fill,
+                  SDL_Color c)
+{
+	const float a0 = -PI_F / 2, a1 = a0 + 2.0f * PI_F * (fill < 1 ? fill : 1);
+
+	if (fill <= 0.0f) return;
+	band(r, cx, cy, rad, a0, a1, stroke, c);
+	disc(r, cx + cosf(a0) * rad, cy + sinf(a0) * rad, stroke / 2, c);
+	disc(r, cx + cosf(a1) * rad, cy + sinf(a1) * rad, stroke / 2, c);
+}
+
 void ds_gauge_draw(SDL_Renderer *r, const ds_gauge *g)
 {
 	const ds_theme *t = theme();

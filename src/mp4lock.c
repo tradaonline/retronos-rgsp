@@ -35,6 +35,11 @@ bool mp4lock_step(mp4lock *l, unsigned now, const bool down[IN_COUNT],
 		else if (!mp4lock_passes((in_button)k) && pressed[k])
 			l->lit_until = now + MP4_SHOW_MS;
 	}
+	/* POWER with music: down, or its hold done, lights the lock screen and
+	 * how to turn off for as long as the pill shows, as a volume key does
+	 * for its bar (a press with music is no press until its hold is done) */
+	if (l->music && (down[IN_POWER] || pressed[IN_POWER]))
+		l->vol_until = now + MP4_VOLUME_LIT_MS;
 	if (!a && !b) l->armed = true;
 	if (!l->armed || !a || !b) {
 		l->held_from = 0;

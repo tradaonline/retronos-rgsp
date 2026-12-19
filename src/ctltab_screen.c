@@ -58,7 +58,7 @@ static struct {
 	bool        stale;
 	char        key[CFG_STR + LIB_PATH + 8];   /* tag, file and scope it was read for */
 	ct_model    m;
-	char        ext[16], label[64];
+	char        ext[16], label[64], core[CFG_STR];
 	/* The rows last built, and whether since the tab was turned to; the
 	 * lines of a quiet row too long for the column */
 	ct_bufs     b;
@@ -142,6 +142,11 @@ static void refresh(const ctlscr_game *g)
 	label_of(g, g_cs.label, sizeof g_cs.label);
 	m->tag = g->s->tag;
 	m->ext = g_cs.ext;
+	/* The core it runs on, its own or the shelf's: a button can be one
+	 * core's work alone (the GBA's L2 and R2, mGBA's turbo) */
+	if (!file[0] || !core_game_get(g->s, file, g_cs.core, sizeof g_cs.core))
+		snprintf(g_cs.core, sizeof g_cs.core, "%s", g->s->core);
+	m->core = g_cs.core;
 	m->sys_label = g_cs.label;
 	m->sys_name = g->s->name;
 	m->map = g->s->map;

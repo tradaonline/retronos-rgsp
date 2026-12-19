@@ -337,6 +337,10 @@ def containers(rac):
             print(f"    {sub}: rcheevos's hash {H[key]}, its parts' md5 {parts}")
         cases.append(("DC", os.path.join(tmp, sub, "disc.gdi"), H[key], H[key]))
         cases.append(("DC", os.path.join(tmp, sub, "disc.cue"), H[key], H[key]))
+    # A game on two discs by its .m3u: its first disc's hash, whichever the
+    # second is, a "#" line and a "|label" left out (rcheevos's playlist)
+    cases.append(("DC", put("dc.m3u", "#EXTM3U\ndc/disc.gdi|Disc 1\ndcsplit/disc.cue\n"), H["dc"], H["dc"]))
+    cases.append(("DC", put("dc-self.m3u", "dc-self.m3u\n"), None, None))
     if hashlib.md5(dfx.milcd()[1]).hexdigest() != H["dccdi"]:
         bad += 1
         print(f"    dc.cdi: the reference's hash {H['dccdi']} is not its parts' md5")
@@ -523,6 +527,7 @@ def support(rac):
              ("DC", "chd,cdi,gdi,cue", "Ikaruga.gdi", "ok"),
              ("DC", "chd,cdi,gdi,cue", "Ikaruga.cue", "ok"),
              ("DC", "chd,cdi,gdi,cue", "Shenmue.mds", "file"),
+             ("DC", "chd,cdi,gdi,cue,m3u", "Shenmue.m3u", "ok"),
              ("SEGACD", "", "Sonic CD.chd", "file"))
     for tag, exts, name, want in cases:
         out = subprocess.run([BIN, "--support", tag, exts, name],

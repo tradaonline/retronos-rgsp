@@ -64,7 +64,13 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 			snprintf(gi->core, sizeof gi->core, "%s", core_label(own, lb, sizeof lb));
 		else
 			snprintf(gi->core, sizeof gi->core, T(S_GAMEMENU_CORE_SHELF), core_label(s->core, lb, sizeof lb));
-		gi->core_live = core_offered_count(s) > 1;
+		{
+			char ch[GAME_CORES][CFG_STR];
+
+			/* Live where the game has a choice: a game only one of the
+			 * shelf's cores opens says that core, as a fact */
+			gi->core_live = core_game_choices(s, g->file, ch, GAME_CORES, NULL) > 1;
+		}
 	}
 	/* Its file, brackets and all (DESIGN.md 11.69), and a set's discs.
 	 * Only a file that is on the card: Install PortMaster's entry and

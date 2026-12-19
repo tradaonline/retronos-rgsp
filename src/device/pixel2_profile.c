@@ -7,6 +7,7 @@
  * that both together can show the battery on its four side lights. */
 #include "profile.h"
 #include "pixel2_input.h"
+#include "pixel2_gpio.h"
 #include "pixel2_levels.h"   /* PX2_BATT_EMPTY_MV */
 #include "../sidelights.h"   /* LIGHTS_ALL */
 
@@ -80,4 +81,5 @@ const device_profile device_profile_pixel2 = {
 	.thermal_zones = pixel2_zones,
 	/* 3.45 V: 50 mV over its battery's 3.40 V design minimum (pixel2_levels.h) */
 	.batt_empty_mv = PX2_BATT_EMPTY_MV,
+	.gpio = DEV_GPIO(PIXEL2_GPIO),
 };

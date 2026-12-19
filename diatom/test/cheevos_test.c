@@ -249,6 +249,220 @@ static void test_mapped(void)
 	CHECK(diatom_cheevos_peek(0x6100, 1, NULL) == 0x77, "cartridge RAM is not at $6000");
 }
 
+/* ---- 2b. the Game Boy Advance and the Game Boy, as mGBA declares them ----- */
+
+/* mGBA 0.11.0 (libretro/mgba e31759b, mk/build-mgba-bridge.sh), copied from
+ * _setupMaps and retro_get_memory_data/size in src/platform/libretro/libretro.c.
+ * Its save buffer is always FLASH1M's 128KB (retro_load_game), whatever part
+ * of it the cartridge uses.
+ *
+ * The answers that matter: retro_get_memory_data(SYSTEM_RAM) on a GBA is
+ * EWRAM, 256KB, while retro_get_memory_size(SYSTEM_RAM) is 0x8000 on every
+ * platform (GB_SIZE_WORKING_RAM, the Game Boy's). So nothing but the map says
+ * how much EWRAM there is.
+ *
+ * The memory is one block with gaps between its parts, so no two of them are
+ * one run and each region is its own span: a span that ran on from IWRAM
+ * into whatever followed it could not then pass for EWRAM. */
+static struct {
+	uint8_t ewram[0x40000];  uint8_t gap0[64];
+	uint8_t iwram[0x8000];   uint8_t gap1[64];
+	uint8_t save[0x20000];   uint8_t gap2[64];
+	uint8_t vram[0x18000];   uint8_t gap3[64];
+	uint8_t gbwram[0x8000];  uint8_t gap4[64];
+	uint8_t other[0x4000];   /* ROM, BIOS, palette, OAM, I/O: never read */
+} g_mg;
+#define g_iwram  g_mg.iwram
+#define g_ewram  g_mg.ewram
+#define g_gbsave g_mg.save
+#define g_vram   g_mg.vram
+#define g_gbwram g_mg.gbwram
+#define g_other  g_mg.other
+static size_t  g_gbsave_size;
+static bool    g_on_gb;
+
+static void *mgba_data(unsigned id)
+{
+	mem_calls++;
+	switch (id) {
+	case RETRO_MEMORY_SAVE_RAM:   return g_gbsave;
+	case RETRO_MEMORY_SYSTEM_RAM: return g_on_gb ? g_gbwram : g_ewram;
+	case RETRO_MEMORY_VIDEO_RAM:  return g_vram;
+	default:                      return NULL;
+	}
+}
+
+static size_t mgba_size(unsigned id)
+{
+	switch (id) {
+	case RETRO_MEMORY_SAVE_RAM:   return g_gbsave_size;
+	case RETRO_MEMORY_SYSTEM_RAM: return 0x8000;   /* both platforms */
+	case RETRO_MEMORY_VIDEO_RAM:  return 0x18000;  /* both platforms */
+	default:                      return 0;
+	}
+}
+
+static void mgba_core(bool gb, size_t save_size)
+{
+	console_reset();
+	g_on_gb = gb;
+	g_gbsave_size = save_size;
+	g_core.get_memory_data = mgba_data;
+	g_core.get_memory_size = mgba_size;
+	memset(&g_mg, 0, sizeof g_mg);
+}
+
+/* The GBA's eleven, in mGBA's order, for a cartridge with save_size bytes */
+static void mgba_gba_map(size_t save_size)
+{
+	static struct retro_memory_descriptor d[11];
+	struct retro_memory_map mm;
+
+	memset(d, 0, sizeof d);
+	d[0]  = (struct retro_memory_descriptor){ RETRO_MEMDESC_SYSTEM_RAM, g_iwram, 0, 0x03000000, 0xFF000000, 0, 0x8000, NULL };
+	d[1]  = (struct retro_memory_descriptor){ RETRO_MEMDESC_SYSTEM_RAM, g_ewram, 0, 0x02000000, 0xFF000000, 0, 0x40000, NULL };
+	d[2]  = (struct retro_memory_descriptor){ 0, save_size ? g_gbsave : NULL, 0, 0x0E000000, 0, 0, save_size, NULL };
+	d[3]  = (struct retro_memory_descriptor){ RETRO_MEMDESC_CONST, g_other, 0, 0x08000000, 0, 0, sizeof g_other, NULL };
+	d[4]  = (struct retro_memory_descriptor){ RETRO_MEMDESC_CONST, g_other, 0, 0x0A000000, 0, 0, sizeof g_other, NULL };
+	d[5]  = (struct retro_memory_descriptor){ RETRO_MEMDESC_CONST, g_other, 0, 0x0C000000, 0, 0, sizeof g_other, NULL };
+	d[6]  = (struct retro_memory_descriptor){ RETRO_MEMDESC_CONST, g_other, 0, 0x00000000, 0, 0, 0x4000, NULL };
+	d[7]  = (struct retro_memory_descriptor){ 0, g_vram,  0, 0x06000000, 0xFF000000, 0, 0x18000, NULL };
+	d[8]  = (struct retro_memory_descriptor){ 0, g_other, 0, 0x05000000, 0xFF000000, 0, 0x400, NULL };
+	d[9]  = (struct retro_memory_descriptor){ 0, g_other, 0, 0x07000000, 0xFF000000, 0, 0x400, NULL };
+	d[10] = (struct retro_memory_descriptor){ 0, g_other, 0, 0x04000000, 0, 0, 0x400, NULL };
+	mm.descriptors = d;
+	mm.num_descriptors = 11;
+	diatom_cheevos_note_map(&mm);
+}
+
+/* The Game Boy's, in mGBA's order: no second cartridge RAM descriptor, as no
+ * cartridge here has more than 8KB of it */
+static void mgba_gb_map(size_t save_size, bool color)
+{
+	static struct retro_memory_descriptor d[12];
+	struct retro_memory_map mm;
+	unsigned i = 0;
+
+	memset(d, 0, sizeof d);
+	d[i++] = (struct retro_memory_descriptor){ RETRO_MEMDESC_CONST, g_other, 0, 0x0000, 0, 0, 0x4000, NULL };
+	d[i++] = (struct retro_memory_descriptor){ RETRO_MEMDESC_CONST, g_other, 0, 0x4000, 0, 0, 0x4000, NULL };
+	d[i++] = (struct retro_memory_descriptor){ 0, g_vram, 0, 0x8000, 0, 0, 0x2000, NULL };
+	d[i++] = (struct retro_memory_descriptor){ RETRO_MEMDESC_SYSTEM_RAM, g_gbwram, 0, 0xC000, 0, 0, 0x1000, NULL };
+	d[i++] = (struct retro_memory_descriptor){ RETRO_MEMDESC_SYSTEM_RAM, g_gbwram, 0x1000, 0xD000, 0, 0, 0x1000, NULL };
+	d[i++] = (struct retro_memory_descriptor){ 0, g_other, 0, 0xFE00, 0xFFFFFF60, 0, 0xA0, NULL };
+	d[i++] = (struct retro_memory_descriptor){ 0, g_other, 0, 0xFF00, 0, 0, 0x80, NULL };
+	d[i++] = (struct retro_memory_descriptor){ RETRO_MEMDESC_SYSTEM_RAM, g_other, 0, 0xFF80, 0xFFFFFF80, 0, 0x7F, NULL };
+	d[i++] = (struct retro_memory_descriptor){ 0, g_other, 0, 0xFFFF, 0, 0, 1, NULL };
+	if (save_size)
+		d[i++] = (struct retro_memory_descriptor){ 0, g_gbsave, 0, 0xA000, 0, 0, save_size, NULL };
+	if (color)
+		d[i++] = (struct retro_memory_descriptor){ RETRO_MEMDESC_SYSTEM_RAM, g_gbwram + 0x2000, 0, 0x10000, 0, 0, 0x6000, NULL };
+	mm.descriptors = d;
+	mm.num_descriptors = i;
+	diatom_cheevos_note_map(&mm);
+}
+
+/* REGRESSION, 1.1.2-rc.1. A Pokemon FireRed set fired nothing: the device
+ * said "131072 of 360448 bytes readable, 4 spans". All 32KB of IWRAM and the
+ * 64KB of save the space has room for, but only the first 32KB of EWRAM, where
+ * the map says 256KB: the rest was a hole, so every condition on a flag or a
+ * count past 0x02008000 read nothing. */
+static void test_gba_mgba(void)
+{
+	size_t got;
+
+	printf("  the Game Boy Advance, mGBA's map (FireRed: 128KB of flash):\n");
+	mgba_core(false, 0x20000);
+	diatom_cheevos_set_console(RC_CONSOLE_GAMEBOY_ADVANCE);
+	mgba_gba_map(0x20000);
+	got = diatom_cheevos_resolve(&g_core);
+	CHECK(got == 0x58000,
+	      "IWRAM, all 256KB of EWRAM and 64KB of save should be readable: "
+	      "%zu of 360448", got);
+	CHECK(diatom_cheevos_total_bytes() == 0x58000, "the GBA's space is 0x58000");
+	CHECK(diatom_cheevos_span_count() == 3, "IWRAM, EWRAM and save, a span each; got %d",
+	      diatom_cheevos_span_count());
+
+	g_iwram[0x0000] = 0x11; g_iwram[0x7fff] = 0x12;
+	g_ewram[0x0000] = 0x21; g_ewram[0x7fff] = 0x22;
+	g_ewram[0x8000] = 0x23; g_ewram[0x3fffc] = 0x78; g_ewram[0x3fffd] = 0x56;
+	g_ewram[0x3fffe] = 0x34; g_ewram[0x3ffff] = 0x12;
+	g_gbsave[0x0000] = 0x31; g_gbsave[0xffff] = 0x32;
+	CHECK(diatom_cheevos_peek(0x00000, 1, NULL) == 0x11, "IWRAM is not at 0x00000");
+	CHECK(diatom_cheevos_peek(0x07fff, 1, NULL) == 0x12, "IWRAM does not end at 0x07fff");
+	CHECK(diatom_cheevos_peek(0x08000, 1, NULL) == 0x21, "EWRAM is not at 0x08000");
+	CHECK(diatom_cheevos_peek(0x0ffff, 1, NULL) == 0x22, "EWRAM's first 32KB");
+	CHECK(diatom_cheevos_peek(0x10000, 1, NULL) == 0x23,
+	      "EWRAM past its first 32KB (0x02008000) reads nothing");
+	CHECK(diatom_cheevos_peek(0x47ffc, 4, NULL) == 0x12345678,
+	      "the last word of EWRAM (0x0203fffc)");
+	CHECK(diatom_cheevos_peek(0x48000, 1, NULL) == 0x31, "save RAM is not at 0x48000");
+	CHECK(diatom_cheevos_peek(0x57fff, 1, NULL) == 0x32, "save RAM does not end at 0x57fff");
+
+	/* A flag deep in EWRAM, set in a fight: it fires on that frame */
+	write_set("910101\t0xH02d000=1_d0xH02d000=0\n");
+	CHECK(diatom_cheevos_load(g_set_path) == 1, "the set should load");
+	sent_clear();
+	diatom_cheevos_frame();
+	diatom_cheevos_frame();
+	CHECK(!sent_starting("CHEEVO\tid=910101"), "fired before the flag was set");
+	g_ewram[0x25000] = 1;
+	diatom_cheevos_frame();
+	CHECK(sent("CHEEVO\tid=910101\tstate=unlocked"),
+	      "a flag at 0x02025000 never unlocked 910101");
+	diatom_cheevos_reset();
+
+	/* 512 bytes of EEPROM: the map says 512, and the rest of the room for
+	 * save is a hole */
+	printf("  the Game Boy Advance, mGBA's map (512 bytes of EEPROM):\n");
+	mgba_core(false, 0x200);
+	diatom_cheevos_set_console(RC_CONSOLE_GAMEBOY_ADVANCE);
+	mgba_gba_map(0x200);
+	got = diatom_cheevos_resolve(&g_core);
+	CHECK(got == 0x8000 + 0x40000 + 0x200,
+	      "IWRAM, EWRAM and the 512 bytes of EEPROM: %zu readable", got);
+	CHECK(diatom_cheevos_span_count() == 4, "IWRAM, EWRAM, EEPROM and a hole; got %d",
+	      diatom_cheevos_span_count());
+	g_gbsave[0x1ff] = 0x61;
+	CHECK(diatom_cheevos_peek(0x481ff, 1, NULL) == 0x61, "the EEPROM's last byte");
+	CHECK(diatom_cheevos_peek(0x48200, 1, NULL) == 0, "past the EEPROM is a hole");
+	diatom_cheevos_reset();
+}
+
+/* What the device reads on the Game Boy and the Game Boy Color, the same
+ * mGBA, held as it was: these maps were already whole. */
+static void test_gb_mgba(void)
+{
+	size_t got;
+
+	printf("  the Game Boy, mGBA's map (no cartridge RAM):\n");
+	mgba_core(true, 0);
+	diatom_cheevos_set_console(RC_CONSOLE_GAMEBOY);
+	mgba_gb_map(0, false);
+	got = diatom_cheevos_resolve(&g_core);
+	CHECK(got == 57248 && diatom_cheevos_total_bytes() == 212992,
+	      "57248 of 212992, as on the device; got %zu of %zu",
+	      got, diatom_cheevos_total_bytes());
+	g_gbwram[0x0123] = 0x41; g_gbwram[0x1234] = 0x42;
+	CHECK(diatom_cheevos_peek(0xc123, 1, NULL) == 0x41, "work RAM is not at $c123");
+	CHECK(diatom_cheevos_peek(0xd234, 1, NULL) == 0x42, "work RAM bank 1 is not at $d234");
+	CHECK(diatom_cheevos_peek(0xe123, 1, NULL) == 0x41, "echo RAM does not follow $c123");
+	diatom_cheevos_reset();
+
+	printf("  the Game Boy Color, mGBA's map (8KB of cartridge RAM):\n");
+	mgba_core(true, 0x2000);
+	diatom_cheevos_set_console(RC_CONSOLE_GAMEBOY_COLOR);
+	mgba_gb_map(0x2000, true);
+	got = diatom_cheevos_resolve(&g_core);
+	CHECK(got == 90016 && diatom_cheevos_total_bytes() == 212992,
+	      "90016 of 212992, as on the device; got %zu of %zu",
+	      got, diatom_cheevos_total_bytes());
+	g_gbsave[0x1fff] = 0x51; g_gbwram[0x7fff] = 0x52;
+	CHECK(diatom_cheevos_peek(0xbfff, 1, NULL) == 0x51, "cartridge RAM does not end at $bfff");
+	CHECK(diatom_cheevos_peek(0x15fff, 1, NULL) == 0x52, "work RAM bank 7 does not end at 0x15fff");
+	diatom_cheevos_reset();
+}
+
 /* ---- 3. a real condition, at frame rate ---------------------------------- */
 
 static unsigned g_triggered;
@@ -679,8 +893,9 @@ static void measure_cost(void)
  * REGRESSION, 2026-09-10. g_core here can be the PREVIOUS game's core:
  * diatom_cheevos_set_console re-resolves as soon as the launcher names a new
  * console, and that runs before diatom_cheevos_reset clears g_core, which does
- * not happen until diatom_core_start. The span clamp added the first call into
- * a core from that path - it had only ever walked descriptors - and the first
+ * not happen until diatom_core_start. A clamp on the map's spans (since
+ * removed) added the first call into a core from that path - it had only ever
+ * walked descriptors - and the first
  * NES launch after a GBA one segfaulted inside mGBA, every time, because a core
  * whose game has been unloaded dereferences what it has already freed.
  *
@@ -896,6 +1111,8 @@ int main(void)
 	printf("cheevos: address space and evaluation\n");
 	test_unmapped();
 	test_mapped();
+	test_gba_mgba();
+	test_gb_mgba();
 	test_condition();
 	test_set_file();
 	test_end_to_end();

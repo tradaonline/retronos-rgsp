@@ -295,6 +295,9 @@ int menu_pad(void);
 /* The widest content a panel can have (11.3): the screen less the margin
  * and the padding on both sides */
 int menu_most_w(void);
+/* ...and on a wide screen for a page that asks for it (g_menu_wide,
+ * src/menu_panel.h): the whole width less the margin and padding. */
+int menu_wide_w(void);
 /* The air between the panel and the screen edge, on every side. */
 #define MENU_MARGIN 24
 /* ...but the top, where the status corner stands (DESIGN.md 11.12) on every
@@ -641,6 +644,9 @@ const snap_names *snap_names_for(const char *folder);
  * is defined ---- */
 #define HEAT_HEAD T(S_HEAT_HEAD)
 #define HEAT_BODY T(S_HEAT_SLOWING)
+/* "Battery almost empty" over a port (DESIGN.md 11.77) */
+#define BATTSAVE_HEAD T(S_BATTSAVE_HEAD)
+#define BATTSAVE_BODY T(S_BATTSAVE_BODY)
 extern unsigned t_back0;
 extern long g_sync_game;
 extern bool g_sync_flush;
@@ -658,6 +664,9 @@ void present_ground(app *a);
 bool ds_resume_fresh(const system_cfg *s, const char *romfile, const char *st,
                      char *lang, size_t n);
 bool core_resume_fresh(const system_cfg *s, const char *romfile, const char *st);
+/* A DS game's resume made with another BIOS than this card gives DSperate
+ * (src/dsbios.h): it starts from its own save instead, said */
+bool ds_bios_fresh(const system_cfg *s, const char *romfile, const char *st);
 void ds_resume_record(const char *st, const char *lang, const struct stat *before,
                       bool had);
 bool two_screens(const system_cfg *s);
@@ -854,10 +863,20 @@ void menu_draw_caption(app *a, const char *heading, const menu_row *rows,
 leave_end panel_leave_run(app *a, void (*backdrop)(app *, void *, float),
                           void *ctx);
 int menu_measure(const menu_row *rows, int n, const char *heading);
-p2_state p2_row_state(void);
-/* NES Player 2's page over the paused game (src/player2_screen.c). True when
- * X closed it: X is Quit from the page as from the in-game menu's rows, and
- * the caller, the menu, quits the game as its Quit row does. */
+/* What the in-game menu's Player 2 row says (src/player2_screen.c): the
+ * phone's state, who plays player 2 and the phone's link, as Player 2 has
+ * them or as a shot made them up (--player2) */
+p2_state  p2_row_state(void);
+p2_choice p2_row_choice(void);
+p2_link   p2_row_link(void);
+/* Left or Right on the Player 2 row: Same Buttons turned on or off at once,
+ * move heard; deny while a friend's phone has player 2, or when the game
+ * did not take it */
+void player2_row_step(void);
+/* The Player 2 page over the paused game (src/player2_screen.c): the choice
+ * of who plays player 2 at its top. True when X closed it: X is Quit from the
+ * page as from the in-game menu's rows, and the caller, the menu, quits the
+ * game as its Quit row does. */
 bool player2_page(app *a, SDL_Texture *bg);
 bool is_port(const system_cfg *s);
 

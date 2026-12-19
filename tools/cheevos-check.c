@@ -158,6 +158,11 @@ static void tiers(void)
 	      "levels by name: %d pop-ups, for %d", said(hits, 2, &which), which);
 	CHECK(chv_progress_said(700) && chv_progress_said(1), "a plain one, or none, is said");
 
+	chv_progress_popups_set(false);
+	CHECK(said(lums, 5, &which) == 0 && !chv_progress_said(510), "said with Progress Pop-ups off");
+	CHECK(chv_note_progress(510, "3/20"), "and the list lost its count with them");
+	chv_progress_popups_set(true);
+
 	/* Lums I earned: the next level speaks */
 	chv_note_unlock(501);
 	CHECK(said(lums, 5, &which) == 1 && which == 502,

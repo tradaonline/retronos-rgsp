@@ -703,7 +703,15 @@ def _dc_open(path, want):
 
 
 def dc_md5(path):
-    """RA's Dreamcast hash (rc_hash_dreamcast), or None"""
+    """RA's Dreamcast hash (rc_hash_dreamcast), or None; an .m3u's is its
+    first disc's, as rcheevos hashes a playlist"""
+    if path.lower().endswith(".m3u"):
+        for line in open(path, encoding="utf-8", errors="replace"):
+            line = line.strip()
+            if line and not line.startswith("#"):
+                first = _sibling(path, line.split("|")[0])
+                return None if first.lower().endswith(".m3u") else dc_md5(first)
+        return None
     katana = b"SEGA SEGAKATANA "
     t = _dc_open(path, 3)
     ip = t.read(t.first, 256) if t else b""

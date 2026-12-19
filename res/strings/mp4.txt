@@ -25,6 +25,18 @@ ja = %s 長押しでロック解除
 it = Tieni premuto %s per sbloccare
 vi = Giữ %s để mở khóa
 
+[mp4.hold_off]
+note = The lock screen's panel, under mp4.hold_unlock and its bar, only while music or a video plays: POWER held turns the handheld off then, even when MENU > Power Button is Press. %s is the POWER key, drawn as its button glyph. Same words as mp4.hold_unlock and controls.turn_off.
+en = Hold %s to turn off
+zh-Hans = 按住 %s 关机
+es = Mantén %s para apagar
+pt-BR = Segure %s para desligar
+fr = Maintenez %s pour éteindre
+de = Halte %s zum Ausschalten
+ja = %s 長押しで電源オフ
+it = Tieni premuto %s per spegnere
+vi = Giữ %s để tắt máy
+
 [mp4.hint_lock]
 note = The word by the X hint on a video: X locks the screen
 en = Lock

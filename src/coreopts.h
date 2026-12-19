@@ -55,6 +55,19 @@ const char *coreopt_default(const dev_default *dev, const char *tag, const char 
  * the next start. */
 bool coreopt_at_default(const char *zyperos, const char *core, const char *value);
 
+/* Core Settings' Reset Core Settings row (DESIGN.md 11.65): how many of the
+ * `n` options `opts` (the running core's, no "coreopt." and no tag) have a
+ * row of the player's for `tag` in `lib` - the row is live while one has.
+ * 0 for an empty tag: the page never writes every system's rows. */
+int coreopts_own(db *lib, const char *tag, const char *const *opts, int n);
+
+/* ...and takes those rows out, so each option goes back to what the game
+ * gets with no row: ZyperOS's default where it gives one, else the core's.
+ * Every system's rows, another system's, and the rows of options not in
+ * `opts` (the other core's on a shelf of two, Gambatte's under mGBA) stay.
+ * How many went. */
+int coreopts_reset(db *lib, const char *tag, const char *const *opts, int n);
+
 /* Once on a card (COREOPTS_MIGRATED_KEY says it was): the rows 1.0.5 seeded
  * and nobody changed - each "coreopt." row whose value is every device's
  * default or the Pixel 2's for its key - taken out of the library, so a

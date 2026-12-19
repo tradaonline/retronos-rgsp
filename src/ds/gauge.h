@@ -56,5 +56,9 @@ typedef struct {
 } ds_gauge;
 
 void ds_gauge_draw(SDL_Renderer *r, const ds_gauge *g);
+/* A ring `stroke` wide at `rad` about (cx, cy), filled clockwise from the top
+ * by `fill` (0 to 1) in `c`, round-capped. */
+void ds_ring_fill(SDL_Renderer *r, float cx, float cy, float rad, float stroke, float fill,
+                  SDL_Color c);
 
 #endif

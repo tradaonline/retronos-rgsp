@@ -616,6 +616,18 @@ ja = 開発者モード
 it = Modalità sviluppatore
 vi = Chế độ nhà phát triển
 
+[sysmenu.devtools]
+note = About's last MENU row while Developer Mode is on: the pages for looking inside the handheld. Only the row is translated; its pages stay in English, a tool for people who use SSH
+en = Developer Tools
+zh-Hans = 开发者工具
+es = Herramientas de desarrollador
+pt-BR = Ferramentas do desenvolvedor
+fr = Outils développeur
+de = Entwicklertools
+ja = 開発者ツール
+it = Strumenti sviluppatore
+vi = Công cụ nhà phát triển
+
 [sysmenu.update]
 note = A MENU row, and the heading of the notice over a game that says an update is there. tight: the row's value beside it is the news (update.value_available, update.value_restart_update, update.value_restart_back, update.value_downloading), and a row's label and its value share the panel's 864 units, so the glossary's short form of System Update where the feature's whole name leaves a value no room (es "Actualización del sistema" is 601 units, which leaves 227 for "0.1.1 disponible"'s 358). The page's own heading is updatepage.title, the whole name
 en = System Update
@@ -811,6 +823,54 @@ de = Keine Optionen.
 ja = オプションはありません。
 it = Nessuna opzione.
 vi = Không có tùy chọn.
+
+[sysmenu.core_settings_reset]
+note = Core Settings' last row: puts every option of the running core back to its default for the whole system (a pick of the player's is forgotten). Live only while some option has a pick of its own. Also the heading of its question's panel (the confirm panel Delete Game uses).
+en = Reset Core Settings
+zh-Hans = 重置核心设置
+es = Restablecer ajustes del núcleo
+pt-BR = Restaurar ajustes do núcleo
+fr = Rétablir les réglages du cœur
+de = Core-Einstellungen zurücksetzen
+ja = コア設定をリセット
+it = Ripristina impostazioni core
+vi = Đặt lại cài đặt lõi
+
+[sysmenu.core_settings_reset_q]
+note = Reset Core Settings' question, wrapped to the confirm panel as Delete Game's is, over sysmenu.core_settings_reset_yes and Cancel: %s is the system's name (PlayStation). Every game of it goes back to the core's settings as ZyperOS sets them.
+en = Put back the default core settings for every %s game?
+zh-Hans = 将所有 %s 游戏的核心设置恢复为默认？
+es = ¿Volver a los ajustes del núcleo predeterminados en todos los juegos de %s?
+pt-BR = Voltar aos ajustes padrão do núcleo em todos os jogos de %s?
+fr = Remettre les réglages du cœur par défaut pour tous les jeux %s ?
+de = Standard-Core-Einstellungen für alle %s-Spiele wiederherstellen?
+ja = すべての %s ゲームのコア設定をデフォルトに戻しますか？
+it = Ripristinare le impostazioni core predefinite in tutti i giochi %s?
+vi = Trả cài đặt lõi về mặc định cho mọi trò chơi %s?
+
+[sysmenu.core_settings_reset_after]
+note = Joined after sysmenu.core_settings_reset_q in the same panel: some core options are read only when the game starts, so they change at the in-game menu's Reset (gamemenu.reset, the same word) or the next start.
+en = Some take effect only after Reset.
+zh-Hans = 部分设置在重置后才生效。
+es = Algunos se aplican solo tras Reiniciar.
+pt-BR = Alguns só valem depois de Reiniciar.
+fr = Certains ne s'appliquent qu'après Réinitialiser.
+de = Manche wirken erst nach einem Neustart.
+ja = 一部はリセット後に有効になります。
+it = Alcune valgono solo dopo Riavvia.
+vi = Một số chỉ có hiệu lực sau khi Chơi lại.
+
+[sysmenu.core_settings_reset_yes]
+note = The yes answer to Reset Core Settings' question, above Cancel: put the options back. Not gamemenu.reset, which starts the game over (a restart in Spanish, Portuguese, German and Italian).
+en = Reset
+zh-Hans = 重置
+es = Restablecer
+pt-BR = Restaurar
+fr = Rétablir
+de = Zurücksetzen
+ja = リセット
+it = Ripristina
+vi = Đặt lại
 
 [sysmenu.dslang]
 note = A system menu row, on the Nintendo DS shelf: the language its games speak, whatever the firmware.bin on the card was dumped from
@@ -1640,6 +1700,18 @@ it = Collega
 vi = Liên kết
 
 # ---- Scraper > ScreenScraper ------------------------------------------------
+
+[sysmenu.progress_popups]
+note = A row on RetroAchievements' page: whether a pop-up over the game says each step of an achievement that counts ("74 / 100"). On or Off.
+en = Progress Pop-ups
+zh-Hans = 进度提示
+es = Avisos de progreso
+pt-BR = Avisos de progresso
+fr = Alertes de progression
+de = Fortschrittshinweise
+ja = 進捗の通知
+it = Avvisi sui progressi
+vi = Thông báo tiến độ
 
 [sysmenu.ss_account]
 note = ScreenScraper's page: the account's row; its value is the user name

@@ -43,7 +43,7 @@ bool ct_says_nothing(const ct_model *m, rm_choice c)
 	char said[64];
 
 	if (c.to == RM_NONE) return true;
-	ctl_remap_say(m->tag, m->ext, c, said, sizeof said);
+	ctl_remap_say(m->tag, m->ext, m->core, c, said, sizeof said);
 	return !said[0];
 }
 
@@ -245,7 +245,7 @@ int ct_rows(const ct_model *m, ct_row *ids, menu_row *out, unsigned *vcol, ct_bu
 			const unsigned with = ct_partners(m, i);
 
 			if (ct_says_nothing(m, c)) snprintf(b->val[i], sizeof b->val[i], "%s", T(S_CONTROLS_NOTHING));
-			else ctl_remap_say(m->tag, m->ext, c, b->val[i], sizeof b->val[i]);
+			else ctl_remap_say(m->tag, m->ext, m->core, c, b->val[i], sizeof b->val[i]);
 			/* A game button another button gives too: its glyph after the
 			 * value, dim (MENU_PARTNER_MARK; my pick in the Controls lab,
 			 * 2026-11-19) */
@@ -269,7 +269,7 @@ int ct_rows(const ct_model *m, ct_row *ids, menu_row *out, unsigned *vcol, ct_bu
 
 			if (under[j] != i) continue;
 			/* A target the core names nothing is no game button to lose */
-			ctl_remap_say(m->tag, m->ext, (rm_choice){ (signed char)t, 0 }, said, sizeof said);
+			ctl_remap_say(m->tag, m->ext, m->core, (rm_choice){ (signed char)t, 0 }, said, sizeof said);
 			if (!said[0]) continue;
 			snprintf(b->warn[t], sizeof b->warn[t], T(S_CONTROLS_NO_BUTTON_NOW), said);
 			ROW((ct_row)(CT_WARN + t), ((menu_row){ b->warn[t], NULL, false }), 0u);
@@ -430,7 +430,7 @@ void ct_pick(ct_model *m, int button, rm_choice c)
 
 int ct_choices(const ct_model *m, int button, rm_choice *out, int max)
 {
-	int n = ctl_remap_choices(m->tag, m->ext, m->map, out, max);
+	int n = ctl_remap_choices(m->tag, m->ext, m->core, m->map, out, max);
 
 	if (n <= 0 || !m->stick_offered || button == RM_SELECT) return n;
 	if (n < max) out[n++] = (rm_choice){ RM_STICK_TOGGLE, 0 };
@@ -481,7 +481,7 @@ void ct_pick_lines(const ct_model *m, int button, rm_choice c, char *a, size_t a
 	int i, first = -1;
 
 	if (c.to == RM_NONE) snprintf(said, sizeof said, "%s", T(S_CONTROLS_NOTHING));
-	else ctl_remap_say(m->tag, m->ext, c, said, sizeof said);
+	else ctl_remap_say(m->tag, m->ext, m->core, c, said, sizeof said);
 	b[0] = '\0';
 	if (!ct_can_share(m, button, c)) {
 		snprintf(a, an, T(S_CONTROLS_PICK_GIVES), ct_button_name(button), said);
@@ -494,7 +494,7 @@ void ct_pick_lines(const ct_model *m, int button, rm_choice c, char *a, size_t a
 		snprintf(with + strlen(with), sizeof with - strlen(with), "%s%s", with[0] ? "/" : "", NAME[i]);
 	}
 	if (ct_says_nothing(m, m->base.b[button])) snprintf(now, sizeof now, "%s", T(S_CONTROLS_NOTHING));
-	else ctl_remap_say(m->tag, m->ext, m->base.b[button], now, sizeof now);
+	else ctl_remap_say(m->tag, m->ext, m->core, m->base.b[button], now, sizeof now);
 	/* A: the swap, its partner taking this button's; Y: both */
 	snprintf(a, an, T(S_CONTROLS_PICK_SWAP), NAME[first], now);
 	snprintf(b, bn, T(S_CONTROLS_PICK_BOTH), ct_button_name(button), with, said);
@@ -527,7 +527,7 @@ int ct_pick_rows(const ct_model *m, int button, const rm_choice *ch, int n,
 	if (n > 32) n = 32;
 	for (i = 0; i < n; i++) {
 		if (ch[i].to == RM_NONE) snprintf(b->say[i], sizeof b->say[i], "%s", T(S_CONTROLS_NOTHING));
-		else ctl_remap_say(m->tag, m->ext, ch[i], b->say[i], sizeof b->say[i]);
+		else ctl_remap_say(m->tag, m->ext, m->core, ch[i], b->say[i], sizeof b->say[i]);
 		out[i] = (menu_row){ b->say[i], i == now ? MENU_TICK : i == def ? T(S_CONTROLS_DEFAULT) : NULL,
 		                     true };
 	}

@@ -19,6 +19,7 @@
  * both sticks and both clicks. */
 #include "profile.h"
 #include "r36s_input.h"
+#include "r36s_gpio.h"
 #include "r36s_levels.h"     /* R36S_BOOST_VOL_CELLS */
 #include "../sidelights.h"   /* LP_BAR ... */
 
@@ -145,4 +146,5 @@ const device_profile device_profile_r36s = {
 	 * release, 3.40 V since), so the Pixel 2's 3.45 V would power it off
 	 * with a fifth of the battery left. The level's rule alone. */
 	.batt_empty_mv = 0,
+	.gpio = DEV_GPIO(R36S_GPIO),
 };
