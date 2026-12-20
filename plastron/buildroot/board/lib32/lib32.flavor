@@ -1,0 +1,6 @@
+# FLAVOR=lib32: the 32-bit ARM (armhf) libraries for RG SP's /usr/lib32
+# (configs/lib32_rgsp_defconfig). scripts/build.sh builds this into
+# OUTPUT-lib32 when an image selects BR2_PACKAGE_LIB32.
+DEFCONFIG=lib32_rgsp_defconfig
+FRAGMENTS=
+OUTPUT=/work/output-lib32

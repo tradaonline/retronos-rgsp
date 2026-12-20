@@ -46,7 +46,6 @@ if [ -x "$TARGET_DIR/usr/sbin/rgsp-ui-start" ]; then
 	      "$TARGET_DIR/etc/init.d/S40network" \
 	      "$TARGET_DIR/etc/init.d/S50crond" \
 	      "$TARGET_DIR/usr/bin/sqlite3" \
-	      "$TARGET_DIR/usr/bin/lscpu" \
 	      "$TARGET_DIR/usr/bin/lsipc" \
 	      "$TARGET_DIR/usr/bin/lsns" \
 	      "$TARGET_DIR/usr/bin/setarch" \
@@ -98,3 +97,7 @@ if [ "${PLASTRON_RELEASE:-0}" != 1 ] && [ -x "$HOST_DIR/bin/dropbearkey" ]; then
 fi
 
 find "$TARGET_DIR" -name .DS_Store -delete
+
+# Upstream PortMaster rootfs hooks (/roms link, libtheoradec.so.1, OS_NAME=ZyperOS,
+# prune Python ensurepip/turtle).
+sh "$BR2_EXTERNAL_PX2_PATH/board/zyperos/ports-post-build.sh" "$TARGET_DIR"

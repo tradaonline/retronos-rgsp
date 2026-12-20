@@ -132,7 +132,6 @@ static int               g_pad_fd = -1;
 static bool              g_quit;
 static uint32_t          g_buttons;
 static uint32_t          g_pressed;
-static bool              g_input_debug;
 static rgsp_extpad_mon   g_extpad = RGSP_EXTPAD_MON_INIT;
 static int               g_ext_port = 1;
 static int               g_ext_layout = RGSP_EXT_LAYOUT_NINTENDO;
@@ -3091,7 +3090,6 @@ bool diatom_port_init(diatom_port_caps *out)
 	g_disp_fd  = open("/dev/disp", O_RDWR);
 	mixer_defaults();
 	codec_hold();
-	g_input_debug   = getenv("DIATOM_INPUT_DEBUG") != NULL;
 	g_present_debug = getenv("DIATOM_PRESENT_DEBUG") != NULL;
 
 	if (SDL_Init(SDL_INIT_EVENTS) != 0) {

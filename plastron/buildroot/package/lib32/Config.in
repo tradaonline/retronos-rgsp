@@ -1,0 +1,9 @@
+config BR2_PACKAGE_LIB32
+	bool "lib32"
+	depends on BR2_aarch64
+	help
+	  The 32-bit ARM (armhf) libraries in /usr/lib32 and their loader,
+	  /lib/ld-linux-armhf.so.3 (a link to its file there), for
+	  PortMaster's 32-bit ports (including gmloader/armhf games like
+	  Smoothie Galaxy). Built from source by FLAVOR=lib32 into this
+	  output's -lib32 sibling; this package copies them in.

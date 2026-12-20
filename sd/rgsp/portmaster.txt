@@ -1,0 +1,37 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+#
+# The Anbernic RG SP (rg34xxsp_v1 / Allwinner H700) as PortMaster's control.txt
+# says it (res/portmaster/control.txt, installed as ZyperOS/portmaster/device.txt).
+
+# The console's terminal exists on RG SP (/dev/tty0)
+CUR_TTY=/dev/tty0
+
+# No DRM/KMS/VT seat on Linux 4.9.170 sunxi-disp2
+export SEATD_VTBOUND=0
+
+# The pad's name for PortMaster's helpers (get_controls' param_device)
+PM_PARAM_DEVICE="anbernic-rg34xx-sp"
+
+# Verified from reference/rgsp.dts and src/device/rgsp_input.h: no analog sticks
+PM_ANALOG_STICKS=0
+
+# ANBERNIC-keys is not detected by SDL's evdev joystick backend (proven by
+# Jini Games.sh on hardware); guide:b8 (BTN_TL2) is intentionally omitted so
+# MENU stays portkeys's in-game menu and HOTKEY="back" (SELECT) closes ports.
+export SDL_LINUX_JOYSTICK_CLASSIC=1
+PM_SDL_LINE="00002cb4414e4245524e49432d6b6500,ANBERNIC-keys,a:b0,b:b1,x:b3,y:b2,leftshoulder:b4,rightshoulder:b5,back:b6,start:b7,lefttrigger:b9,righttrigger:b10,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,platform:Linux,"
+
+# PortMaster's device_info.txt classifies *h700* as powervr; this board is
+# Mali-G31 MP2 (mali_kbase.ko + /dev/fb0) with a 720x480 3:2 landscape panel.
+pm_device() {
+  DEVICE_NAME="Anbernic RG SP"
+  DEVICE_CPU="H700"
+  GPU_DRIVER="mali"
+  DEVICE_RAM=1
+  DISPLAY_WIDTH=720
+  DISPLAY_HEIGHT=480
+  ASPECT_X=3
+  ASPECT_Y=2
+  DISPLAY_ORIENTATION=0
+}

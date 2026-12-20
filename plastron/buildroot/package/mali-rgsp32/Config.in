@@ -1,0 +1,25 @@
+config BR2_PACKAGE_MALI_RGSP32
+	bool "mali-rgsp32"
+	depends on BR2_arm
+	depends on BR2_ARM_EABIHF
+	depends on BR2_TOOLCHAIN_USES_GLIBC
+	select BR2_PACKAGE_HAS_LIBEGL
+	select BR2_PACKAGE_HAS_LIBGLES
+	help
+	  32-bit armhf ARM Mali-G31 MP2 (fbdev/EGL/GLES2, Bifrost r20p0-01rel0)
+	  userspace library matching the H700 mali_kbase.ko kernel ABI, for
+	  32-bit PortMaster ports (lib32).
+
+	  External vendor blob is mounted read-only at /rgsp-blobs/lib32/libmali.so
+	  (verified sha256 cc7ade59... from ben-willmore/t507_gpu_drivers
+	  e992dcf03183862410dcb26ab3d596b7b207ce34, used by Knulli for rg34xx-sp).
+
+if BR2_PACKAGE_MALI_RGSP32
+
+config BR2_PACKAGE_PROVIDES_LIBEGL
+	default "mali-rgsp32"
+
+config BR2_PACKAGE_PROVIDES_LIBGLES
+	default "mali-rgsp32"
+
+endif

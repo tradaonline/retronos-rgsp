@@ -46,7 +46,7 @@ endif
 
 # The RG SP's SDL2 draws through ARM Mali fbdev EGL on the framebuffer, with
 # the video driver board/rgsp/patches/sdl2 adds (off unless asked for)
-ifeq ($(BR2_PACKAGE_MALI_RGSP),y)
+ifneq ($(BR2_PACKAGE_MALI_RGSP)$(BR2_PACKAGE_MALI_RGSP32),)
 SDL2_CONF_OPTS += --enable-video-malifb
 endif
 
@@ -119,4 +119,11 @@ endif
 # builds desktop GL (mesa3d-px2's -Dopengl=true).
 ifeq ($(BR2_PACKAGE_MESA3D_PX2),y)
 SDL2_CONF_OPTS += --enable-video-opengl
+endif
+
+# The 32-bit ARM (armhf) libraries of an aarch64 system (upstream ZyperOS
+# external.mk): glibc's slibdir is /usr/lib32 so the armhf loader searches
+# /usr/lib32 first while keeping its interpreter path at /lib/ld-linux-armhf.so.3.
+ifeq ($(BR2_PLASTRON_LIB32_WORLD),y)
+GLIBC_CONF_ENV += libc_cv_slibdir=/usr/lib32 libc_cv_rtlddir=/lib
 endif

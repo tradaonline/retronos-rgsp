@@ -18,7 +18,7 @@ verify_and_mount() {
 	marker=""
 	read -r marker < "$SDCARD/RETROLOG.ID" 2>/dev/null || true
 	if { [ "$marker" = "$MARKER_A" ] || [ "$marker" = "$MARKER_B" ]; } &&
-	   mount -o remount,rw,noatime "$SDCARD" 2>/dev/null; then
+	   mount -o remount,rw,exec,noatime "$SDCARD" 2>/dev/null; then
 		return 0
 	fi
 	umount "$SDCARD" 2>/dev/null || true

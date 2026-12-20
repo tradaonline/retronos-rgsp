@@ -77,7 +77,11 @@ CFW_NAME="ZyperOS"
 CFW_VERSION="$(cat /mnt/SDCARD/ZyperOS/VERSION 2> /dev/null || echo Unknown)"
 DEVICE_ARCH="aarch64"
 DEVICE_HAS_AARCH64="Y"
-DEVICE_HAS_ARMHF="N"
+if [ -x /lib/ld-linux-armhf.so.3 ]; then
+  DEVICE_HAS_ARMHF="Y"
+else
+  DEVICE_HAS_ARMHF="N"
+fi
 ANALOG_STICKS=${PM_ANALOG_STICKS:-0}
 pm_device
 

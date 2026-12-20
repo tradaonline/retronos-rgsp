@@ -361,6 +361,16 @@ if [ -n "$QUICK" ]; then
 	find "$OUTPUT" -name .stamp_target_installed -delete
 fi
 
+# The 32-bit ARM libraries an image carries (package/lib32): built first into
+# this output's -lib32 sibling (upstream ZyperOS build.sh), then copied in.
+if grep -q '^BR2_PACKAGE_LIB32=y' "$OUTPUT/.config"; then
+	lib32_targets=all
+	[ -z "${PLASTRON_RELEASE:-}" ] || lib32_targets="all legal-info"
+	# shellcheck disable=SC2086 # make's targets, each a word
+	FLAVOR=lib32 PLASTRON_OUTPUT=$OUTPUT-lib32 sh /src/scripts/build.sh $lib32_targets
+	make -C "$OUTPUT" -s --no-print-directory lib32-dirclean
+fi
+
 make -C "$OUTPUT" "$@"
 [ -z "$RECORD" ] || plastron_record "$OUTPUT" "$plastron_started"
 # Which plastron this output was last built from, for make sdk to name in the

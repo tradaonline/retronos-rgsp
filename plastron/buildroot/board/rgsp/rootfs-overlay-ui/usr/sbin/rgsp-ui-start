@@ -72,7 +72,7 @@ for blk in /sys/class/block/mmcblk*; do
 			marker=""
 			read -r marker < /mnt/SDCARD/RETROLOG.ID 2>/dev/null || true
 			if { [ "$marker" = "RETRONOS-RGSP-PLASTRON-BASE-1" ] || [ "$marker" = "RETRONOS-RGSP" ]; } &&
-			   mount -o remount,rw,noatime /mnt/SDCARD 2>/dev/null; then
+			   mount -o remount,rw,exec,noatime /mnt/SDCARD 2>/dev/null; then
 				mounted=1
 				break
 			fi
@@ -88,7 +88,7 @@ for blk in /sys/class/block/mmcblk*; do
 			marker=""
 			read -r marker < /mnt/SDCARD/RETROLOG.ID 2>/dev/null || true
 			if { [ "$marker" = "RETRONOS-RGSP-PLASTRON-BASE-1" ] || [ "$marker" = "RETRONOS-RGSP" ]; } &&
-			   mount -o remount,rw,noatime /mnt/SDCARD 2>/dev/null; then
+			   mount -o remount,rw,exec,noatime /mnt/SDCARD 2>/dev/null; then
 				mounted=1
 				break
 			fi
@@ -195,30 +195,13 @@ mkfifo /tmp/zyperos_ready
 		printf '1\n' > /sys/class/power_supply/axp2202-battery/work_led 2>/dev/null || true
 	[ -w /sys/class/power_supply/axp2202-battery/lowpwr_led ] && \
 		printf '0\n' > /sys/class/power_supply/axp2202-battery/lowpwr_led 2>/dev/null || true
-
-	if [ -f /mnt/SDCARD/.rgsp-diag ] || [ -f /etc/dropbear/authorized_keys ]; then
-		sleep 5
-		{
-			echo "=== uname / uptime ==="
-			uname -a; cat /proc/uptime
-			echo "=== expand-storage.log ==="
-			cat /tmp/expand-storage.log 2>/dev/null || true
-			echo "=== datapart-fsck.log ==="
-			cat /tmp/datapart-fsck.log 2>/dev/null || true
-			echo "=== ps / tcp / ifconfig ==="
-			ps; cat /proc/net/tcp 2>/dev/null || true; ifconfig -a 2>/dev/null || true
-			echo "=== UI.LOG (first 80) ==="
-			head -n 80 /tmp/UI.LOG 2>/dev/null || true
-		} > /mnt/SDCARD/RGSP-DIAG.LOG 2>&1 || true
-		sync
-	fi
 ) &
 
 # Run Retronos/ZyperOS UI + Diatom
 (
-	# On the card, the last boot's kept as ui.log.1: /tmp is gone after a
-	# reboot, and what the launcher did before a drop or a hang is in here
-	LOG=$USERDATA_PATH/logs/ui.log
+	# On the card, the last boot's kept as zyperos.log.1: /tmp is gone after a
+	# reboot, and Developer Tools > Logs / logpack look for zyperos.log*
+	LOG=$USERDATA_PATH/logs/zyperos.log
 	[ -f "$LOG" ] && mv -f "$LOG" "$LOG.1"
 	printf '=== Retronos RGSP UI start ===\n' > "$LOG" 2>&1 || LOG=/tmp/UI.LOG
 	[ "$LOG" = /tmp/UI.LOG ] || ln -sf "$LOG" /tmp/UI.LOG
@@ -296,7 +279,26 @@ mkfifo /tmp/zyperos_ready
 			done
 			diatom_running && exit 1
 		fi
-		# p6 stays noexec; the port launcher stages its executable.
+		# Sync ZyperOS's PortMaster control files before each port (matching
+		# sd/zyperos/launch.sh), and keep the shelf's PortMaster.sh in step
+		# with the folder's self-updated copy.
+		pm_dir=/mnt/SDCARD/Roms/Ports/PortMaster
+		if [ -d "$pm_dir" ] && [ -d /usr/share/retronos/ZyperOS/portmaster ]; then
+			cp -f /usr/share/retronos/ZyperOS/portmaster/control.txt "$pm_dir/control.txt"
+			cp -f /usr/share/retronos/ZyperOS/portmaster/libgl_ZyperOS.txt "$pm_dir/libgl_ZyperOS.txt"
+			cp -f /usr/share/retronos/ZyperOS/portmaster/mod_ZyperOS.txt "$pm_dir/mod_ZyperOS.txt"
+		fi
+		pm_start=
+		case "$port" in
+			/mnt/SDCARD/Roms/Ports/[Pp][Oo][Rr][Tt][Mm][Aa][Ss][Tt][Ee][Rr].[Ss][Hh])
+				if [ -f "$pm_dir/PortMaster.sh" ]; then
+					cmp -s "$pm_dir/PortMaster.sh" "$port" 2>/dev/null ||
+						cp -f "$pm_dir/PortMaster.sh" "$port"
+				fi
+				rm -f /tmp/zyperos_pm_ran
+				pm_start=$(date +%s)
+				;;
+		esac
 		keys=
 		port_pid=
 		if [ -x /usr/share/retronos/ZyperOS/portkeys ]; then
@@ -314,10 +316,12 @@ mkfifo /tmp/zyperos_ready
 			fi
 		}
 		trap port_power USR1
+		port_sh=/bin/sh
+		[ -x /bin/bash ] && port_sh=/bin/bash
 		if command -v setsid >/dev/null 2>&1; then
-			setsid sh "$port" ${game:+"$game"} &
+			setsid "$port_sh" "$port" ${game:+"$game"} &
 		else
-			sh "$port" ${game:+"$game"} &
+			"$port_sh" "$port" ${game:+"$game"} &
 		fi
 		port_pid=$!
 		while :; do
@@ -325,6 +329,7 @@ mkfifo /tmp/zyperos_ready
 			rc=$?
 			[ -d "/proc/$port_pid" ] || break
 		done
+		[ -n "$pm_start" ] && echo "$pm_start $(date +%s) $rc" > /tmp/zyperos_pm_ran
 		trap - USR1
 		if [ -n "$keys" ]; then
 			kill "$keys" 2>/dev/null || true
