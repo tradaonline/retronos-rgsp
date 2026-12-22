@@ -16,15 +16,16 @@
  * One text file, <userdata>/romm/catalog.tsv, written whole to a .new beside
  * it and renamed over, so a refresh cut short leaves the last one standing:
  *
- *   #rommcat 3 <TAB> <unix time> <TAB> <server> <TAB> <account> <TAB> <RomM's version>
+ *   #rommcat 4 <TAB> <unix time> <TAB> <server> <TAB> <account> <TAB> <RomM's version>
  *   U <TAB> account's id <TAB> its RetroAchievements name
  *   A <TAB> ra_id <TAB> earned <TAB> earned in hardcore <TAB> achievements
  *   P <TAB> id <TAB> slug <TAB> fs_slug <TAB> name <TAB> games
- *   R <TAB> id <TAB> platform <TAB> bytes <TAB> multi <TAB> year <TAB> region <TAB> cover <TAB> name <TAB> file <TAB> ra_id
+ *   R <TAB> id <TAB> platform <TAB> bytes <TAB> multi <TAB> year <TAB> region <TAB> cover <TAB> name <TAB> file <TAB> ra_id <TAB> cover_large
  *
  * U and A are RetroAchievements as RomM keeps it for the account (romm.h
- * romm_read_ra), from the same /api/users/me that names the account. A
- * "#rommcat 2" file, from before, is read as it is: no ra_id, no U, no A.
+ * romm_read_ra), from the same /api/users/me that names the account.
+ * "#rommcat 2" and "#rommcat 3" files, from before, are read as they are
+ * (missing fields default to 0 or "").
  *
  * A tab or a line's end inside a field is written as a space. Read into one
  * buffer, the fields pointed into it: ten thousand games are a few hundred
@@ -35,7 +36,7 @@ typedef struct {
 	long long bytes;
 	bool multi;
 	int year;
-	const char *region, *cover, *name, *file;
+	const char *region, *cover, *cover_large, *name, *file;
 	long ra_id;           /* its game on RetroAchievements, 0 none */
 } rommcat_rom;
 

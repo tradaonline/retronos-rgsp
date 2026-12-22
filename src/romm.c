@@ -259,6 +259,7 @@ int romm_read_roms(const char *json, size_t len, romm_rom *out, int max, long *t
 		r->bytes = ll_of(e, "fs_size_bytes");
 		r->multi = js_member(e, "has_multiple_files", &v) && js_is_true(v);
 		str_of(e, "path_cover_small", r->cover, sizeof r->cover);
+		str_of(e, "path_cover_large", r->cover_large, sizeof r->cover_large);
 		r->ra_id = (long)ll_of(e, "ra_id");
 		/* Its first region, as the file's tags say it ("USA", "Europe") */
 		{
@@ -336,14 +337,169 @@ bool romm_ra_refresh_url(const char *base, long user_id, char *out, size_t n)
 	return w > 0 && (size_t)w < n;
 }
 
+static int year_of_ms(long long ms)
+{
+	time_t t;
+	struct tm tm;
+
+	if (ms <= 0) return 0;
+	t = (time_t)(ms / 1000);
+	if (!gmtime_r(&t, &tm)) return 0;
+	return tm.tm_year + 1900;
+}
+
+static void join_arr(jsv obj, const char *k, char *out, size_t n)
+{
+	jsv arr, it = { 0 }, e;
+	size_t used = 0;
+
+	if (!out || !n) return;
+	out[0] = '\0';
+	if (!js_member(obj, k, &arr)) return;
+	while (js_next(arr, &it, &e)) {
+		char item[128];
+		size_t len, fit;
+
+		if (!js_str(e, item, sizeof item) || !item[0]) continue;
+		if (used) {
+			if (used + 2 >= n) break;
+			out[used++] = ',';
+			out[used++] = ' ';
+		}
+		if (used + 1 >= n) break;
+		len = strlen(item);
+		fit = n - 1 - used;
+		if (len > fit) len = fit;
+		memcpy(out + used, item, len);
+		used += len;
+		out[used] = '\0';
+	}
+}
+
+static bool is_esrb(const char *s)
+{
+	static const char *const CODES[] = { "EC", "E", "E10+", "T", "M", "AO", "RP" };
+	size_t i;
+
+	for (i = 0; i < sizeof CODES / sizeof CODES[0]; i++)
+		if (!strcmp(s, CODES[i])) return true;
+	return false;
+}
+
+static bool cover_safe_char(unsigned char c)
+{
+	if (c <= 0x20 || c >= 0x7f) return false;
+	return !strchr("<>\"{}|\\^`[]", c);
+}
+
 bool romm_cover_url(const char *base, const char *path, char *out, size_t n)
+{
+	static const char HEX[] = "0123456789ABCDEF";
+	const char *prefix;
+	size_t j = 0, i;
+
+	if (!base || !base[0] || !path || !path[0] || !out || !n || strstr(path, ".."))
+		return false;
+	prefix = path[0] == '/' ? "" : "/assets/romm/resources/";
+	i = (size_t)snprintf(out, n, "%s%s", base, prefix);
+	if (i >= n) { out[0] = '\0'; return false; }
+	j = i;
+	/* RomM 5.5.2 appends raw spaces in ?ts=YYYY-MM-DD HH:MM:SS, which curl
+	 * rejects as exit 3 (URL malformed). Percent-encode unsafe URL bytes. */
+	for (i = 0; path[i]; i++) {
+		unsigned char c = (unsigned char)path[i];
+
+		if (c < 0x20 || c == 0x7f) { out[0] = '\0'; return false; }
+		if (cover_safe_char(c)) {
+			if (j + 1 >= n) { out[0] = '\0'; return false; }
+			out[j++] = (char)c;
+		} else {
+			if (j + 3 >= n) { out[0] = '\0'; return false; }
+			out[j++] = '%';
+			out[j++] = HEX[c >> 4];
+			out[j++] = HEX[c & 0x0f];
+		}
+	}
+	out[j] = '\0';
+	return true;
+}
+
+bool romm_rom_url(const char *base, long rom, char *out, size_t n)
 {
 	int w;
 
-	if (!path || !path[0] || strstr(path, "..")) return false;
-	if (path[0] == '/') w = snprintf(out, n, "%s%s", base, path);
-	else w = snprintf(out, n, "%s/assets/romm/resources/%s", base, path);
+	if (!base || !base[0] || rom <= 0 || !out || !n) return false;
+	w = snprintf(out, n, "%s/api/roms/%ld", base, rom);
 	return w > 0 && (size_t)w < n;
+}
+
+bool romm_read_meta(const char *json, size_t len, game_meta *out,
+                    char *cover_large, size_t cln, char *cover_small, size_t csn)
+{
+	jsv root, meta, v;
+	char tmp[32];
+
+	if (out) memset(out, 0, sizeof *out);
+	if (cover_large && cln) cover_large[0] = '\0';
+	if (cover_small && csn) cover_small[0] = '\0';
+	if (!json || !len) return false;
+	root = js_root(json, len);
+	if (cover_large && cln) str_of(root, "path_cover_large", cover_large, cln);
+	if (cover_small && csn) str_of(root, "path_cover_small", cover_small, csn);
+	if (out) {
+		str_of(root, "name", out->title, sizeof out->title);
+		if (!out->title[0]) str_of(root, "fs_name_no_ext", out->title, sizeof out->title);
+		str_of(root, "summary", out->synopsis, sizeof out->synopsis);
+		if (js_member(root, "metadatum", &meta)) {
+			int yr = year_of_ms(ll_of(meta, "first_release_date"));
+
+			if (yr >= 1000 && yr <= 9999 && yr != 1970)
+				snprintf(out->year, sizeof out->year, "%d", yr);
+			join_arr(meta, "genres", out->genres, sizeof out->genres);
+			join_arr(meta, "developers", out->developer, sizeof out->developer);
+			join_arr(meta, "publishers", out->publisher, sizeof out->publisher);
+			if (js_member(meta, "player_count", &v)) {
+				if (!js_str(v, out->players, sizeof out->players)) {
+					long pc = js_int(v);
+
+					if (pc > 0 && pc <= 9999) snprintf(out->players, sizeof out->players, "%ld", pc);
+				}
+			}
+			{
+				jsv arr, it = { 0 }, e;
+
+				if (js_member(meta, "age_ratings", &arr)) {
+					while (js_next(arr, &it, &e)) {
+						char er[16];
+
+						if (js_str(e, er, sizeof er) && is_esrb(er)) {
+							snprintf(out->esrb, sizeof out->esrb, "%s", er);
+							break;
+						}
+					}
+				}
+			}
+			if (js_member(meta, "average_rating", &v)) {
+				size_t vl = (size_t)(v.e - v.b);
+
+				if (vl > 0 && vl < sizeof tmp) {
+					char *end;
+					double r;
+
+					memcpy(tmp, v.b, vl);
+					tmp[vl] = '\0';
+					r = strtod(tmp, &end);
+					if (end != tmp && r > 0 && r <= 100.0)
+						snprintf(out->note, sizeof out->note, "%d", (int)(r / 5.0 + 0.5));
+				}
+			}
+		}
+		if (out->title[0] || out->synopsis[0] || out->year[0] || out->genres[0] ||
+		    out->developer[0] || out->publisher[0] || out->players[0] ||
+		    out->esrb[0] || out->note[0])
+			return true;
+	}
+	return (cover_large && cln && cover_large[0]) || (cover_small && csn && cover_small[0]);
 }
 
 int romm_read_files(const char *json, size_t len, romm_file *out, int max)

@@ -6,13 +6,16 @@
 #include <stddef.h>
 #include <time.h>
 
+#include "db.h"
+
 /* RomM, a self-hosted game library (romm.app), as a store on the handheld.
  *
  * The least of it that is enough to play from: pair the handheld with the
  * owner's server, look through its systems and games, download a game into
- * the shelf's own folder, and keep its battery save the same on the server
- * and on every handheld (src/rommsave.h). Nothing of RomM's that a shelf
- * already does - covers, names, collections, achievements - is asked for.
+ * the shelf's own folder, fetch its cover when missing, and keep its battery
+ * save the same on the server and on every handheld (src/rommsave.h). Nothing
+ * of RomM's that a shelf already does - names, collections, achievements - is
+ * asked for.
  *
  * PAIRING, NOT A PASSWORD. RomM 5 has a device flow (/api/auth/device): the
  * handheld asks for a code, shows it with a QR of the page that takes it,
@@ -108,6 +111,7 @@ typedef struct {
 	char region[24];               /* its first region, "" for none */
 	int  year;                     /* when it came out, 0 unknown */
 	char cover[ROMM_URL_MAX];      /* path_cover_small: its cover's path on the server, "" none */
+	char cover_large[ROMM_URL_MAX]; /* path_cover_large: full cover for shelf box art, "" none */
 	long ra_id;                    /* its game on RetroAchievements, 0 none */
 } romm_rom;
 
@@ -149,6 +153,12 @@ typedef struct {
 } romm_file;
 /* /api/roms/{id}: its files, up to `max`. Pure. */
 int  romm_read_files(const char *json, size_t len, romm_file *out, int max);
+/* /api/roms/{id}: full game metadata for library.db and its latest cover
+ * paths (each out pointer optional). Pure. */
+bool romm_read_meta(const char *json, size_t len, game_meta *out,
+                    char *cover_large, size_t cln, char *cover_small, size_t csn);
+/* /api/roms/{id} endpoint URL. Pure. */
+bool romm_rom_url(const char *base, long rom, char *out, size_t n);
 
 /* The shelf (config/systems.cfg's tag) for a RomM platform, by its
  * universal slug and then its folder's slug: NULL for a platform the

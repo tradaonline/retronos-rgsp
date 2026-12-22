@@ -83,6 +83,8 @@ static void roms(void)
 		"{\"items\":["
 		"{\"id\":101,\"platform_id\":3,\"name\":\"Advance Wars\",\"fs_name\":\"Advance Wars (USA).gba\","
 		"\"fs_size_bytes\":4194304,\"has_multiple_files\":false,\"regions\":[\"USA\",\"Europe\"],"
+		"\"path_cover_small\":\"/assets/romm/resources/roms/3/101/cover/small.png\","
+		"\"path_cover_large\":\"/assets/romm/resources/roms/3/101/cover/big.png\","
 		"\"metadatum\":{\"rom_id\":101,\"first_release_date\":1012262400000}},"
 		"{\"id\":102,\"platform_id\":3,\"name\":null,\"fs_name_no_ext\":\"Homebrew\",\"fs_name\":\"Homebrew.gba\","
 		"\"fs_size_bytes\":5000000000,\"has_multiple_files\":false},"
@@ -102,6 +104,9 @@ static void roms(void)
 	      !strcmp(r[0].file, "Advance Wars (USA).gba") && r[0].bytes == 4194304 && !r[0].multi,
 	      "games: the first one's fields");
 	check(!strcmp(r[0].region, "USA") && r[0].year == 2002, "games: the first region and the year");
+	check(!strcmp(r[0].cover, "/assets/romm/resources/roms/3/101/cover/small.png") &&
+	      !strcmp(r[0].cover_large, "/assets/romm/resources/roms/3/101/cover/big.png"),
+	      "games: small and large cover paths");
 	check(!r[1].region[0] && !r[1].year, "games: no region and no year are none");
 	check(!strcmp(r[1].name, "Homebrew"), "games: no title is the file's name without its extension");
 	check(r[1].bytes == 5000000000LL, "games: a size past 4 GB");
@@ -208,7 +213,8 @@ static void catalog(void)
 	romm_platform p = { .id = 3, .slug = "gba", .fs_slug = "gba", .name = "Game\tBoy Advance", .roms = 2 };
 	romm_rom r1 = { .id = 101, .platform = 3, .name = "Advance Wars", .file = "Advance Wars (USA).gba",
 	                .bytes = 4194304, .region = "USA", .year = 2002,
-	                .cover = "/assets/romm/resources/roms/3/101/cover/small.png" };
+	                .cover = "/assets/romm/resources/roms/3/101/cover/small.png",
+	                .cover_large = "/assets/romm/resources/roms/3/101/cover/big.png" };
 	romm_rom r2 = { .id = 102, .platform = 3, .name = "Line\nbreak", .file = "Disc set", .bytes = 5000000000LL,
 	                .multi = true };
 	char *text = NULL, *copy;
@@ -243,7 +249,8 @@ static void catalog(void)
 	check(!strcmp(rommcat_user(), "jack") && !strcmp(rommcat_version(), "5.5.2"),
 	      "catalog: the account and RomM's version");
 	check(n == 2 && !strcmp(roms[0].cover, "/assets/romm/resources/roms/3/101/cover/small.png") &&
-	      !roms[1].cover[0], "catalog: a cover's path, and none");
+	      !strcmp(roms[0].cover_large, "/assets/romm/resources/roms/3/101/cover/big.png") &&
+	      !roms[1].cover[0] && !roms[1].cover_large[0], "catalog: a cover's paths, and none");
 	check(rommcat_find_rom("GBA", "Advance Wars (USA).gba") == 101, "catalog: find_rom exact shelf and file");
 	check(rommcat_find_rom("SNES", "Advance Wars (USA).gba") == 0, "catalog: find_rom ignores other shelf");
 	check(rommcat_find_rom("GBA", "Missing.gba") == 0 &&
@@ -314,10 +321,43 @@ static void server_facts(void)
 	check(romm_read_user(me, sizeof me - 1, out, sizeof out) && !strcmp(out, "jack"), "users/me: the name");
 	check(romm_cover_url("https://r.example", "/assets/romm/resources/roms/3/1/cover/small.png?ts=9", url, sizeof url) &&
 	      !strcmp(url, "https://r.example/assets/romm/resources/roms/3/1/cover/small.png?ts=9"), "cover: from the root");
+	check(romm_cover_url("https://r.example", "/assets/romm/resources/roms/3/43/cover/big.png?ts=2026-12-22 04:15:37", url, sizeof url) &&
+	      !strcmp(url, "https://r.example/assets/romm/resources/roms/3/43/cover/big.png?ts=2026-12-22%2004:15:37"),
+	      "cover: spaces in RomM timestamp encoded");
 	check(romm_cover_url("https://r.example", "roms/3/1/cover/small.png", url, sizeof url) &&
 	      !strcmp(url, "https://r.example/assets/romm/resources/roms/3/1/cover/small.png"), "cover: under resources");
 	check(!romm_cover_url("https://r.example", "", url, sizeof url) &&
 	      !romm_cover_url("https://r.example", "/../etc", url, sizeof url), "cover: none, or a way out");
+	check(romm_rom_url("https://r.example", 43, url, sizeof url) &&
+	      !strcmp(url, "https://r.example/api/roms/43") &&
+	      !romm_rom_url("https://r.example", 0, url, sizeof url), "rom detail URL");
+	{
+		static const char M[] =
+			"{\"id\":43,\"name\":\"The Legend of Zelda: The Minish Cap\",\"fs_name_no_ext\":\"zelda14-rom-aowvn\","
+			"\"summary\":\"Link returns in an all-new Game Boy Advance adventure.\","
+			"\"path_cover_small\":\"/assets/romm/resources/roms/3/43/cover/small.png?ts=2026-12-22 04:15:37\","
+			"\"path_cover_large\":\"/assets/romm/resources/roms/3/43/cover/big.png?ts=2026-12-22 04:15:37\","
+			"\"metadatum\":{\"genres\":[\"Role Playing Game\",\"Action\"],\"publishers\":[\"Nintendo\"],"
+			"\"developers\":[\"Capcom\"],\"age_ratings\":[\"+3 ans\",\"E\",\"free\"],"
+			"\"player_count\":\"1\",\"first_release_date\":1105315200000,\"average_rating\":90.0}}";
+		game_meta gm;
+		char cl[256], cs[256];
+
+		check(romm_read_meta(M, sizeof M - 1, &gm, cl, sizeof cl, cs, sizeof cs), "meta: parsed");
+		check(!strcmp(gm.title, "The Legend of Zelda: The Minish Cap") &&
+		      !strcmp(gm.year, "2005") &&
+		      !strcmp(gm.publisher, "Nintendo") &&
+		      !strcmp(gm.developer, "Capcom") &&
+		      !strcmp(gm.players, "1") &&
+		      !strcmp(gm.genres, "Role Playing Game, Action") &&
+		      !strcmp(gm.esrb, "E") &&
+		      !strcmp(gm.note, "18") &&
+		      !strcmp(gm.synopsis, "Link returns in an all-new Game Boy Advance adventure."),
+		      "meta: all fields mapped");
+		check(!strcmp(cl, "/assets/romm/resources/roms/3/43/cover/big.png?ts=2026-12-22 04:15:37") &&
+		      !strcmp(cs, "/assets/romm/resources/roms/3/43/cover/small.png?ts=2026-12-22 04:15:37"),
+		      "meta: cover paths extracted");
+	}
 }
 
 /* Save states (src/rommstate.h): the names, a GET /api/states reply as

@@ -47,9 +47,12 @@ typedef enum {
 typedef struct {
 	long rom, file_id;
 	char tag[8];
+	char folder[128];              /* shelf folder relative to P_ROMS for library.db */
 	char dir[512];                 /* Roms/<folder>, where it goes */
 	char file[ROMM_FILE_MAX];
 	char title[ROMM_NAME_MAX];
+	char cover_large[ROMM_URL_MAX];
+	char cover_small[ROMM_URL_MAX];
 	long long bytes;
 	rommdl_state state;
 	int  http;                     /* a FAILED one's answer, 0 for none */
@@ -58,8 +61,9 @@ typedef struct {
 /* Add a file to the queue and start the lane when it is not running. False
  * when the queue is full, the handheld is not paired, or the same file is
  * already waiting. */
-bool rommdl_add(long rom, long file_id, const char *tag, const char *dir,
-                const char *file, const char *title, long long bytes);
+bool rommdl_add(long rom, long file_id, const char *tag, const char *folder,
+                const char *dir, const char *file, const char *title, long long bytes,
+                const char *cover_large, const char *cover_small);
 
 /* What is in the queue, for the page: `n` items, the first the oldest. The
  * done ones stay until rommdl_clear_done. */

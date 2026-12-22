@@ -18,9 +18,9 @@
 #ifndef ROMMCAT_PAGE
 #define ROMMCAT_PAGE 250
 #endif
-#define HEAD "#rommcat 3"
-/* The one before RetroAchievements came in, read as it is (no game has an
- * ra_id, the account no name) so a library kept without a network stays */
+#define HEAD "#rommcat 4"
+/* Older catalog formats read as they are so an offline library stays intact. */
+#define HEAD_3 "#rommcat 3"
 #define HEAD_2 "#rommcat 2"
 /* Games with RetroAchievements progress kept: RetroAchievements has fewer
  * than 10 000 games with achievements in all */
@@ -95,7 +95,9 @@ void rommcat_write_rom(FILE *f, const romm_rom *r)
 	put(f, r->name);
 	fputc('\t', f);
 	put(f, r->file);
-	fprintf(f, "\t%ld\n", r->ra_id > 0 ? r->ra_id : 0);
+	fprintf(f, "\t%ld\t", r->ra_id > 0 ? r->ra_id : 0);
+	put(f, r->cover_large);
+	fputc('\n', f);
 }
 
 void rommcat_write_account(FILE *f, long user_id, const char *ra_user)
@@ -146,7 +148,10 @@ bool rommcat_parse(char *text, size_t len, const char *server)
 
 	if (!text) return false;
 	/* The header first: this server's, or nothing */
-	if (len < sizeof HEAD || (strncmp(text, HEAD "\t", sizeof HEAD) && strncmp(text, HEAD_2 "\t", sizeof HEAD_2))) {
+	if (len < sizeof HEAD ||
+	    (strncmp(text, HEAD "\t", sizeof HEAD) &&
+	     strncmp(text, HEAD_3 "\t", sizeof HEAD_3) &&
+	     strncmp(text, HEAD_2 "\t", sizeof HEAD_2))) {
 		free(text);
 		return false;
 	}
@@ -167,7 +172,7 @@ bool rommcat_parse(char *text, size_t len, const char *server)
 
 		if (!(nl = memchr(p, '\n', (size_t)(end - p)))) nl = end;
 		*nl = '\0';
-		n = fields(p, f, 11);
+		n = fields(p, f, 12);
 		if (p[0] == 'P' && n == 6 && np < ROMMCAT_PLATFORMS) {
 			romm_platform *pl = &g_plat[np];
 
@@ -179,7 +184,7 @@ bool rommcat_parse(char *text, size_t len, const char *server)
 			pl->roms = (int)strtol(f[5], NULL, 10);
 			pl->tag = romm_tag_for(pl->slug, pl->fs_slug);
 			np++;
-		} else if (p[0] == 'R' && (n == 10 || n == 11) && f[9][0]) {
+		} else if (p[0] == 'R' && (n == 10 || n == 11 || n == 12) && f[9][0]) {
 			rommcat_rom *r = &roms[nr++];
 
 			r->id = strtol(f[1], NULL, 10);
@@ -191,7 +196,8 @@ bool rommcat_parse(char *text, size_t len, const char *server)
 			r->cover = f[7];
 			r->name = f[8];
 			r->file = f[9];
-			r->ra_id = n == 11 ? strtol(f[10], NULL, 10) : 0;
+			r->ra_id = n >= 11 ? strtol(f[10], NULL, 10) : 0;
+			r->cover_large = n == 12 ? f[11] : "";
 		} else if (p[0] == 'U' && n == 3) {
 			g_user_id = strtol(f[1], NULL, 10);
 			snprintf(g_ra_user, sizeof g_ra_user, "%s", f[2]);

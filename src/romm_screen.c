@@ -1718,10 +1718,24 @@ static void gp_draw(app *a, void *ctx, unsigned now)
 			char dir[512];
 			int nf = romm_read_files(body, len, f, 32), j;
 
-			if (r && p && rom_path(a, r, dir, sizeof dir, NULL, 0))
+			if (r && p && rom_path(a, r, dir, sizeof dir, NULL, 0)) {
+				const system_cfg *sc = shelf_of(a, p->tag);
+				int cover_at = 0;
+
+				for (j = 0; j < nf; j++) {
+					const char *dot = strrchr(f[j].name, '.');
+
+					if (dot && !strcasecmp(dot, ".m3u")) { cover_at = j; break; }
+					if (dot && !strcasecmp(dot, ".cue") && !cover_at) cover_at = j;
+				}
 				for (j = 0; j < nf; j++)
-					if (!rommdl_add(g->want_files, f[j].id, p->tag, dir, f[j].name, r->name, f[j].bytes))
+					if (!rommdl_add(g->want_files, f[j].id, p->tag,
+					                j == cover_at && sc ? sc->folder : NULL,
+					                dir, f[j].name, r->name, f[j].bytes,
+					                j == cover_at ? r->cover_large : NULL,
+					                j == cover_at ? r->cover : NULL))
 						fprintf(stderr, "romm: %s not queued\n", f[j].name);
+			}
 			g->want_files = 0;
 		} else if (st == ROMM_JOB_FAILED) {
 			g->want_files = 0;
@@ -1990,7 +2004,8 @@ static bool games_keys(app *a, void *ctx)
 			if (!romm_job_rom(r->id)) { uisound_play(DS_SOUND_DENY); return true; }
 			g->want_files = r->id;
 			g->want_at = g->sel;
-		} else if (!rommdl_add(r->id, 0, p->tag, dir, r->file, r->name, r->bytes)) {
+		} else if (!rommdl_add(r->id, 0, p->tag, shelf_of(a, p->tag) ? shelf_of(a, p->tag)->folder : NULL,
+		                       dir, r->file, r->name, r->bytes, r->cover_large, r->cover)) {
 			uisound_play(DS_SOUND_DENY);
 			return true;
 		}
