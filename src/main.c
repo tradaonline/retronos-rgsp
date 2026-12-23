@@ -206,6 +206,7 @@
 #include "mp4_screen.h"
 #include "player2_screen.h"
 #include "link_screen.h"
+#include "netplay_screen.h"
 #include "tour_screen.h"
 #include "devmode_screen.h"
 #include "signin_screen.h"
@@ -3382,6 +3383,7 @@ static void on_game_tick(void)
 	/* The Game Boy's Link Cable (src/link.h): the beat to the other
 	 * handheld, and a lost link said over the game. Bounded. */
 	link_tick(plat_now_ms());
+	netplay_tick(plat_now_ms());
 	/* The chip's temperature, every HEAT_POLL_MS; "Getting hot" over the
 	 * game when it passes the trip, ahead of any pop-up waiting */
 	heat_tick();
@@ -8567,6 +8569,7 @@ int main(int argc, char *argv[])
 		dlq_on_step(downloads_stepped);
 		p2_setup();
 		link_setup();
+		netplay_setup();
 		/* This handheld's own name (cableid.h), answered beside
 		 * retronosflip.local on the USB cable alone (mdns.h) */
 		mdns_use_own(plat_cable_id()->name);

@@ -21,6 +21,7 @@
 #include "diatom.h"
 #include "fdsdisk.h"
 #include "mic.h"
+#include "netplay.h"
 #include "player2.h"
 #include "stick.h"
 
@@ -1361,6 +1362,31 @@ void diatom_input_emit_labels(void)
 			                  button_names[b], g_label[b]);
 }
 
+uint16_t diatom_env_local_joypad_mask(void)
+{
+	uint32_t state = (diatom_env_input_state() & ~(g_suppress | g_hook_hide)) | g_hook_give;
+	uint16_t mask = 0;
+	bool layer;
+	int b;
+
+	if (g_stick_on && !stick_dpad_now() && !g_stick_both) state &= ~STICK_DPAD;
+	layer = shift_src >= 0 && (state & DIATOM_BIT(shift_src));
+	for (b = 0; b < DIATOM_BTN_COUNT; b++) {
+		int target;
+		if (layer && shift_set[b]) {
+			target = shift_map[b];
+			if (target >= 0 && target <= 15 && (state & DIATOM_BIT(b)))
+				mask |= (uint16_t)(1u << target);
+			continue;
+		}
+		target = button_map[b];
+		if (target < 0 || target > 15 || !(state & DIATOM_BIT(b))) continue;
+		if (!turbo_period[b] || (((g_input_frame - turbo_anchor[b]) / turbo_period[b]) % 2 == 0))
+			mask |= (uint16_t)(1u << target);
+	}
+	return mask;
+}
+
 static int16_t cb_input_state(unsigned port, unsigned device,
                               unsigned index, unsigned id)
 {
@@ -1378,6 +1404,17 @@ static int16_t cb_input_state(unsigned port, unsigned device,
 	}
 	/* A core that asks before it polls, this frame: see cb_input_poll */
 	if (!g_polled) cb_input_poll();
+
+	/* Rollback netplay owns every joypad port while linked so replays and
+	 * both handhelds observe identical synchronized input masks. */
+	if (diatom_netplay_active() && device == RETRO_DEVICE_JOYPAD) {
+		if (port < NP_MAX_PLAYERS) {
+			uint16_t mask = diatom_netplay_pad(port);
+			if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return (int16_t)mask;
+			return id <= 15 && ((mask >> id) & 1u);
+		}
+		return 0;
+	}
 
 	/* Same Buttons: player 2's joypad and sticks are player 1's, the very
 	 * answer port 0 gets below (the map, turbo, the chords' hidden buttons

@@ -34,7 +34,7 @@ LDFLAGS += $(LZMA_LIBS)
 # Objects live under build/$(PORT)/ so host and cross builds cannot collide:
 # a leftover x86 main.o in a device link fails late and confusingly.
 BUILD := build/$(PORT)
-SRC   := src/main.c src/cheevos.c src/cheats.c src/core.c src/env.c src/scale.c src/audio.c src/save.c src/proto.c src/options.c src/zip.c src/levels.c src/screens.c src/chord.c src/stick.c src/hw.c src/now.c src/emumeter.c src/corefail.c src/player2.c src/statefile.c src/pace.c src/flipwatch.c src/fdsdisk.c src/sgb.c src/gbclock.c src/border.c src/loadpic.c src/loading.c src/mic.c port/$(PORT).c
+SRC   := src/main.c src/cheevos.c src/cheats.c src/core.c src/env.c src/scale.c src/audio.c src/save.c src/proto.c src/options.c src/zip.c src/levels.c src/screens.c src/chord.c src/stick.c src/hw.c src/now.c src/emumeter.c src/corefail.c src/player2.c src/netplay.c src/statefile.c src/pace.c src/flipwatch.c src/fdsdisk.c src/sgb.c src/gbclock.c src/border.c src/loadpic.c src/loading.c src/mic.c port/$(PORT).c
 # Expanded where it is used, not here: a port's block below adds its own files
 # to SRC (the Pixel 2's bar, port/osdbar.c), and := took the list before they
 # were in it, so they were never built and the link failed.
@@ -119,7 +119,7 @@ $(BUILD)/%.o: %.c
 # backend exists. Cheap to check, so check it.
 # Mechanical checks, each guarding a rule that decays the moment nothing fails
 # when it is broken: check-seam has held since day one for exactly that reason.
-check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-border-e2e check-pace check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-coreend check-rtc check-gbclock check-savemark check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-pcmholders check-mic
+check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-border-e2e check-pace check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-coreend check-rtc check-gbclock check-savemark check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-netplay check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-pcmholders check-mic
 
 # A game's loading picture (src/loadpic.h): the launcher's file read, one the
 # wrong size or for another request refused, and its frames - the load-in
@@ -619,6 +619,14 @@ check-player2:
 	$(FRESH_IF_BUILT)
 	@python3 test/player2.py
 .PHONY: check-player2
+
+# Rollback netplay end to end (src/netplay.h): two live Diatom processes
+# linked over TCP/UDP, ROM mismatch rejection, rollback convergence under
+# jitter and packet loss, pause/resume sync, and peer disconnect handling.
+check-netplay:
+	$(FRESH_IF_BUILT)
+	@python3 test/netplay.py
+.PHONY: check-netplay
 
 check-samebuttons:
 	$(FRESH_IF_BUILT)

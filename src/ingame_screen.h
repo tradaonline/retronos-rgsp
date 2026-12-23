@@ -181,5 +181,7 @@ void game_link_held(app *a);
  * link_lost_ask asks what next over the paused frame; linked again or alone,
  * the game goes on as from the menu, and Quit ends it as the menu's Quit */
 void game_link_lost(app *a);
+void game_netplay_held(app *a);
+void game_netplay_lost(app *a);
 
 #endif

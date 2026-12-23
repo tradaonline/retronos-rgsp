@@ -254,6 +254,7 @@ int gm_tab_rows(const gm_ui *u, gm_tab t, gm_row *ids)
 			if (u->discs > 1) ids[n++] = GM_DISC;
 			if (u->player2) ids[n++] = GM_PLAYER2;
 			if (u->link) ids[n++] = GM_LINK;
+			if (u->netplay) ids[n++] = GM_NETPLAY;
 			ids[n++] = GM_COREOPTS;
 			if (u->cheats) ids[n++] = GM_CHEATS;
 			ids[n++] = GM_CHEEVOS;
@@ -318,6 +319,14 @@ const char *gm_link_value(link_state st)
 	return T(S_MENU_OFF);
 }
 
+const char *gm_netplay_value(netplay_state st, int player)
+{
+	if (st == NETPLAY_HOST_STARTING || st == NETPLAY_HOST_WAITING) return T(S_LINK_VALUE_WAITING);
+	if (st == NETPLAY_LINKED) return T(player == 2 ? S_NETPLAY_VALUE_P2 : S_NETPLAY_VALUE_P1);
+	if (st == NETPLAY_LOST) return T(S_LINK_VALUE_LOST);
+	return T(S_MENU_OFF);
+}
+
 const char *gm_disc_value(const gm_ui *u, char *out, size_t n, bool (*fits)(const char *))
 {
 	if (u->disc_label && *u->disc_label && (!fits || fits(u->disc_label)))
@@ -358,7 +367,7 @@ int gm_rows(const gm_ui *u, gm_tab t, menu_row *out, gm_bufs *b)
 		S_GAMEMENU_PAK, S_PLAYER2_ROW, S_GAMEMENU_DISC, S_GAMEMENU_STRENGTH,
 		S_GAMEMENU_UNDO, S_GAMEMENU_HUD, S_SYSMENU_CORE_SETTINGS,
 		S_GAMEMENU_BORDER, S_GAMEMENU_BORDER_COLOR, S_CHEATS_ROW,
-		S_SCREEN_TITLE, S_LINK_ROW,
+		S_SCREEN_TITLE, S_LINK_ROW, S_NETPLAY_ROW,
 	};
 
 	menu_row full[GM_MAX_ROWS];
@@ -421,6 +430,8 @@ int gm_rows(const gm_ui *u, gm_tab t, menu_row *out, gm_bufs *b)
 	/* Quiet with no adapter in, and saying why (DESIGN.md 12) */
 	full[GM_LINK].value = u->link_quiet ? T(S_MENU_NEEDS_WIFI) : u->link_value;
 	full[GM_LINK].live = !u->link_quiet;
+	full[GM_NETPLAY].value = u->netplay_quiet ? T(S_MENU_NEEDS_WIFI) : u->netplay_value;
+	full[GM_NETPLAY].live = !u->netplay_quiet;
 	if (u->discs > 1)
 		full[GM_DISC].value = gm_disc_value(u, b->disc, sizeof b->disc, u->disc_fits);
 	/* X quits from anywhere on the page (gm_x_row), and Quit says so */

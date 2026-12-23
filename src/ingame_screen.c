@@ -31,6 +31,7 @@
 #include "mp4c.h"
 #include "p2.h"
 #include "link_screen.h"
+#include "netplay_screen.h"
 #include "panel.h"
 #include "portmenu.h"
 #include "rabadge.h"
@@ -725,6 +726,11 @@ void gm_gather(app *a, gm_ui *out)
 			u.link = true;
 			u.link_value = gm_link_value(link_row_state());
 			u.link_quiet = !link_row_adapter();
+		}
+		if (netplay_offered(q->core, plat_link_wifi())) {
+			u.netplay = true;
+			u.netplay_value = gm_netplay_value(netplay_state_now(), netplay_player());
+			u.netplay_quiet = !netplay_row_has_wifi();
 		}
 	}
 	if (!u.port) {
@@ -2764,6 +2770,24 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 		}
 		break;
 	}
+	case GM_NETPLAY: {
+		sysview *sv = &a->view[a->sys_cursor];
+		const system_cfg *q = &a->sys.systems[shelf_owner(a, a->sys_cursor, sv->cursor)];
+		const char *title = (sv->list.count > 0 && sv->cursor >= 0 && sv->cursor < sv->list.count)
+		                    ? sv->list.items[sv->cursor].title : "";
+
+		switch (netplay_page(a, c->bg, q->core, title)) {
+		case NETPLAY_PAGE_LINKED:
+			c->resume = true;
+			return MENU_DONE;
+		case NETPLAY_PAGE_QUIT:
+			gm_quit();
+			return MENU_DONE;
+		case NETPLAY_PAGE_BACK:
+			break;
+		}
+		break;
+	}
 	/* The game's cheats, each on or off at once (DESIGN.md 11.66) */
 	case GM_CHEATS:
 		cheats_page(a, c->bg);
@@ -3209,6 +3233,62 @@ void game_link_lost(app *a)
 	if (end == LINK_LOST_QUIT) gm_quit();
 	if (end == LINK_LOST_QUIT || end == LINK_LOST_STOPPED || want_quit || !a->running) {
 		if (end != LINK_LOST_QUIT && end != LINK_LOST_STOPPED) plat_resident_line("STOP");
+		if (c.bg) SDL_DestroyTexture(c.bg);
+		return;
+	}
+	gm_resume(a, c.bg);
+	if (c.bg) SDL_DestroyTexture(c.bg);
+}
+
+void game_netplay_held(app *a)
+{
+	gm_ctx c = { 0 };
+	const char *pv = plat_resident_last_preview();
+	netplay_held_end end;
+
+	c.a = a;
+	if (pv && *pv) {
+		SDL_Surface *sf = IMG_Load(pv);
+
+		if (sf) {
+			c.bg = SDL_CreateTextureFromSurface(a->r, sf);
+			SDL_FreeSurface(sf);
+		}
+	}
+	gm_preview_frame(c.bg);
+	end = netplay_held(a, c.bg);
+	gm_preview_frame(NULL);
+	if (end == NETPLAY_HELD_QUIT) gm_quit();
+	if (end != NETPLAY_HELD_ON || want_quit || !a->running) {
+		if (end == NETPLAY_HELD_ON) plat_resident_line("STOP");
+		if (c.bg) SDL_DestroyTexture(c.bg);
+		return;
+	}
+	gm_resume(a, c.bg);
+	if (c.bg) SDL_DestroyTexture(c.bg);
+}
+
+void game_netplay_lost(app *a)
+{
+	gm_ctx c = { 0 };
+	const char *pv = plat_resident_last_preview();
+	netplay_lost_end end;
+
+	c.a = a;
+	if (pv && *pv) {
+		SDL_Surface *sf = IMG_Load(pv);
+
+		if (sf) {
+			c.bg = SDL_CreateTextureFromSurface(a->r, sf);
+			SDL_FreeSurface(sf);
+		}
+	}
+	gm_preview_frame(c.bg);
+	end = netplay_lost_ask(a, c.bg);
+	gm_preview_frame(NULL);
+	if (end == NETPLAY_LOST_QUIT) gm_quit();
+	if (end == NETPLAY_LOST_QUIT || end == NETPLAY_LOST_STOPPED || want_quit || !a->running) {
+		if (end != NETPLAY_LOST_QUIT && end != NETPLAY_LOST_STOPPED) plat_resident_line("STOP");
 		if (c.bg) SDL_DestroyTexture(c.bg);
 		return;
 	}

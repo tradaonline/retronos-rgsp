@@ -349,6 +349,9 @@ typedef enum {
 	DIATOM_MSG_PLAYER2,    /* report whether it is on, and what it gives */
 	DIATOM_MSG_SETPLAYER2, /* turn it on or off: `on` = 1 | 0; for an on,
 	                        * `buttons` and `players` */
+	/* Rollback netplay (netplay.h): two Diatom instances linked over TCP/UDP. */
+	DIATOM_MSG_NETPLAY,    /* report current netplay state */
+	DIATOM_MSG_SETNETPLAY, /* on=1 role=host|guest [peer=IP] [port=N] [delay=D] | on=0 */
 	/* Same Buttons (ZyperOS's in-game Player 2 row): the handheld's own
 	 * buttons are player 2's too, port 1 answering as port 0, for a game
 	 * played in turns on one handheld. Only while a game is loaded, and
@@ -498,6 +501,11 @@ typedef struct {
 	 * reads as the NES's. */
 	uint32_t buttons;
 	long     players;
+	/* SETNETPLAY parameters */
+	char     role[16];
+	char     peer[64];
+	int      port;
+	int      delay;
 	/* SETAUDIO. An output device named the way the PORT names one, passed
 	 * straight through: the host's business is which, the port's is how,
 	 * and nothing in between reads it. Empty means the default. */
@@ -516,6 +524,13 @@ typedef struct {
 	                        * (levels.h), 0 none, as a launcher from before
 	                        * the boost says by not sending it */
 } diatom_msg;
+
+/* Read the local player's mapped 16-bit RetroPad mask (netplay.h). */
+uint16_t diatom_env_local_joypad_mask(void);
+
+/* ROM identity recorded during diatom_core_start (netplay handshake). */
+uint32_t diatom_core_rom_crc32(void);
+uint64_t diatom_core_rom_size(void);
 
 /* Input mapping and labels live in env.c, the one layer a remap touches. */
 void diatom_input_reset_map(void);

@@ -9,6 +9,7 @@
  * a send; a receive (0 for nothing waiting, the sender's address into
  * `from`); and the close. */
 int  linknet_open(const char *addr, int port);
+int  linknet_open_bcast(int port);
 bool linknet_send(int s, const char *addr, int port, const char *buf, unsigned len);
 int  linknet_recv(int s, char *buf, unsigned n, char *from, unsigned fromn);
 void linknet_close(int s);

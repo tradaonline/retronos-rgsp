@@ -37,6 +37,7 @@
 #include "border.h"
 #include "loading.h"
 #include "mic.h"
+#include "netplay.h"
 
 /* --- the frame the core last handed us ----------------------------------- */
 static void       *g_frame;
@@ -1609,6 +1610,9 @@ static bool take_pause_request(void)
 static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_fd)
 {
 	bool link_back = false;
+	bool is_netpause = !strcmp(g_pause_for, "netpause");
+	bool is_netlost = !strcmp(g_pause_for, "netlost");
+	bool np_back = false;
 
 	/* The pause preview goes out BEFORE PAUSED, so by the time the launcher
 	 * hears it owns the display, the frame it will dim and draw its menu over
@@ -1653,7 +1657,17 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 	 * termination means anyway. */
 	while (!g_terminate) {
 		diatom_msg m;
-		diatom_msg_kind k = diatom_proto_poll(&m, -1, false);
+		int pto = diatom_netplay_busy() ? 10 : -1;
+		diatom_msg_kind k = diatom_proto_poll(&m, pto, false);
+
+		if (diatom_netplay_busy()) {
+			diatom_netplay_tick(g_core, diatom_port_now_us());
+			if (is_netpause && !np_back &&
+			    (!diatom_netplay_active() || !diatom_netplay_peer_paused())) {
+				np_back = true;
+				diatom_proto_send("NETPLAYBACK");
+			}
+		}
 
 		/* The other game goes on (its GO is there), or the link ended (its
 		 * socket cut, closed): once, and the launcher's RESUME follows */
@@ -1663,7 +1677,8 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 		}
 		/* A state saved or loaded, or a reset, is never done inside a
 		 * frame; the launcher's panel over the hold offers none */
-		if (in_frame && (k == DIATOM_MSG_SAVE || k == DIATOM_MSG_LOAD || k == DIATOM_MSG_RESET)) {
+		if ((in_frame || is_netpause || is_netlost) &&
+		    (k == DIATOM_MSG_SAVE || k == DIATOM_MSG_LOAD || k == DIATOM_MSG_RESET)) {
 			diatom_port_log(DIATOM_LOG_WARN, "the link holds the game: no state or reset now");
 			if (k != DIATOM_MSG_RESET)
 				diatom_proto_send(k == DIATOM_MSG_SAVE ? "ERROR\tcode=save_failed\tmsg=%s"
@@ -1750,6 +1765,9 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 static bool menu_pause(const diatom_session *sn)
 {
 	bool resumed;
+	bool send_np_pause = diatom_netplay_active() &&
+	                     strcmp(g_pause_for, "netpause") != 0 &&
+	                     strcmp(g_pause_for, "netlost") != 0;
 
 	bg_report(true, true);
 	g_paused = true;
@@ -1757,7 +1775,10 @@ static bool menu_pause(const diatom_session *sn)
 	 * Gambatte tells the other one's core, which holds its game (link_hold
 	 * there) until this one goes on */
 	if (g_core->link_pause) g_core->link_pause(true);
+	if (send_np_pause) diatom_netplay_set_local_paused(true);
 	resumed = menu_pause_inner(sn, false, -1);
+	if (resumed && send_np_pause && diatom_netplay_active())
+		diatom_netplay_set_local_paused(false);
 	if (resumed && g_core->link_pause) g_core->link_pause(false);
 	g_paused = false;
 	return resumed;
@@ -2387,6 +2408,57 @@ static void guest_ports(void)
 	}
 }
 
+static void netplay_replay_frame(void *ctx)
+{
+	bool was_warm = g_audio_warmup;
+	(void)ctx;
+	g_audio_warmup = true;
+	diatom_env_frame_shown(false);
+	diatom_env_frame_begin();
+	g_core->run();
+	g_audio_warmup = was_warm;
+}
+
+static void netplay_set(const diatom_msg *m)
+{
+	if (!m->on) {
+		diatom_netplay_stop(true);
+		diatom_netplay_emit();
+		return;
+	}
+	if (g_phase != PHASE_RUNNING || !g_core || !g_core->game_loaded) {
+		diatom_proto_send("NETPLAY\tstate=error\tcode=no_game");
+		return;
+	}
+	if (p2_on()) p2_set(false, 0, 0);
+	if (diatom_input_same()) diatom_input_set_same(false);
+	port_give(1, RETRO_DEVICE_JOYPAD);
+	{
+		diatom_netplay_cfg cfg;
+		const char *base = strrchr(g_core->path, '/');
+		const char *name = base ? base + 1 : g_core->path;
+		size_t nl = strcspn(name, ".");
+
+		memset(&cfg, 0, sizeof cfg);
+		cfg.is_host = strcmp(m->role, "guest") != 0;
+		snprintf(cfg.peer, sizeof cfg.peer, "%s", m->peer);
+		cfg.tcp_port = m->port > 0 ? m->port : NP_DEFAULT_PORT;
+		cfg.delay = m->delay >= 0 ? m->delay : NP_DEFAULT_DELAY;
+		cfg.players = 2;
+		if (nl >= sizeof cfg.core_name) nl = sizeof cfg.core_name - 1;
+		memcpy(cfg.core_name, name, nl);
+		cfg.core_name[nl] = '\0';
+		/* Strip trailing "_libretro" if present so cross-build names match. */
+		{
+			char *lr = strstr(cfg.core_name, "_libretro");
+			if (lr) *lr = '\0';
+		}
+		cfg.rom_crc32 = diatom_core_rom_crc32();
+		cfg.rom_size = diatom_core_rom_size();
+		diatom_netplay_start(g_core, &cfg);
+	}
+}
+
 static void player2_set(bool on, uint32_t buttons, long players)
 {
 	if (g_phase != PHASE_RUNNING) on = false;
@@ -2576,6 +2648,8 @@ static bool state_plane_msg(const diatom_msg *m)
 	case DIATOM_MSG_SETHOTKEYS: ffspeed_set(m->ffspeed); hotkeys_set(m->hotkeys, true); return true;
 	case DIATOM_MSG_PLAYER2:    player2_emit();      return true;
 	case DIATOM_MSG_SETPLAYER2: player2_set(m->on, m->buttons, m->players); return true;
+	case DIATOM_MSG_NETPLAY:    diatom_netplay_emit(); return true;
+	case DIATOM_MSG_SETNETPLAY: netplay_set(m);        return true;
 	case DIATOM_MSG_SAME:       same_emit();         return true;
 	case DIATOM_MSG_SETSAME:    same_set(m->on != 0); return true;
 	case DIATOM_MSG_PREMAP:
@@ -2704,6 +2778,10 @@ static bool game_msg(const diatom_msg *m)
 		}
 		return true;
 	case DIATOM_MSG_LOAD:
+		if (diatom_netplay_active()) {
+			diatom_proto_send("ERROR\tcode=netplay_locked\tmsg=%s", m->path);
+			return true;
+		}
 		bg_report(true, true);
 		if (!g_paused) {
 			if (!diatom_state_load_bg(g_core, m->path))
@@ -3464,8 +3542,10 @@ static int run_session_inner(const diatom_session *sn)
 		 * worth - or until the next one would not fit in the two periods less
 		 * what presenting costs, whichever comes first. The present cost is the
 		 * running average, so a cheaper display mode buys speed by itself. */
-		const bool fast = g_speed_ix > 0;
+		const bool fast = g_speed_ix > 0 && !diatom_netplay_busy();
 		const int periods = fast ? 2 : 1;
+		double np_pace_adj = 0.0;
+		bool np_skip_frame = false;
 		/* Fast, at the top clock; see diatom_port_fast_clock. Every ceiling
 		 * lifted first, since a minimum held at the top cannot pass the
 		 * maximum, and put back after, with time for the clocks to settle. */
@@ -3540,8 +3620,43 @@ static int run_session_inner(const diatom_session *sn)
 		 * refresh. Sonic at 4x on the Pixel 2 reached 2.05x against 2.24x
 		 * before, measured 2026-10-27. Each cost is now the whole step's, on
 		 * the wall clock, as the old rule's always was. */
+		if (diatom_netplay_busy()) {
+			uint16_t local_pad;
+			np_action na;
+
+			diatom_env_input_poll();
+			local_pad = diatom_env_local_joypad_mask();
+			na = diatom_netplay_begin_frame(g_core, local_pad, diatom_port_now_us(),
+			                                &np_pace_adj, netplay_replay_frame, NULL);
+			if (na == NP_ACTION_STALL) {
+				diatom_port_sleep_us(2000);
+				if (diatom_proto_active()) {
+					diatom_msg sm;
+					switch (diatom_proto_poll(&sm, 0, true)) {
+					case DIATOM_MSG_STOP: stop = true; break;
+					case DIATOM_MSG_QUIT: stop = true; g_quit_requested = true; break;
+					case DIATOM_MSG_PAUSE: g_pause_requested = true; break;
+					default: game_msg(&sm); break;
+					}
+				}
+				if (g_pause_requested) {
+					np_skip_frame = true;
+				} else {
+					continue;
+				}
+			} else if (na == NP_ACTION_PEER_PAUSED) {
+				snprintf(g_pause_for, sizeof g_pause_for, "%s", "netpause");
+				g_pause_requested = true;
+				np_skip_frame = true;
+			} else if (na == NP_ACTION_LOST) {
+				snprintf(g_pause_for, sizeof g_pause_for, "%s", "netlost");
+				g_pause_requested = true;
+				np_skip_frame = true;
+			}
+		}
+
 		const bool skips = fast && diatom_env_frame_skippable();
-		for (;;) {
+		for (; !np_skip_frame; ) {
 			bool     shown = true;
 			uint64_t s0 = diatom_port_now_us();
 			double   cost;
@@ -3611,6 +3726,7 @@ static int run_session_inner(const diatom_session *sn)
 			diatom_env_frame_begin();
 			g_frame_pic = false;
 			g_core->run();
+			diatom_netplay_end_frame();
 			frames++;
 			ran++;
 			/* A picture is one the panel gets: FPS is those (emumeter.h). A
@@ -3759,7 +3875,7 @@ static int run_session_inner(const diatom_session *sn)
 
 		/* Nothing over the launcher's screen once it ended the game in a
 		 * hold (link_hold) */
-		if (!g_link_hold_stop) {
+		if (!g_link_hold_stop && !np_skip_frame) {
 			uint64_t p0 = diatom_port_now_us();
 			/* A frame run undrawn is not presented: its pixels are the last
 			 * drawn frame's, already on the panel, and presenting them again
@@ -4203,8 +4319,8 @@ static int run_session_inner(const diatom_session *sn)
 			/* Max holds to no step: the next turn at once, no debt kept
 			 * and none given up, since there is no schedule to be behind */
 			if (g_speed_ix == SPEED_MAX_IX) next_us = (double)diatom_port_now_us();
-		} else {
-			next_us += frame_us * periods;
+		} else if (!np_skip_frame) {
+			next_us += frame_us * periods + np_pace_adj;
 			/* Locked (src/pace.h): the measured refresh as the period, and
 			 * the next frame handed over half a refresh from the boundary,
 			 * where a millisecond's noise cannot carry it across - only from
@@ -4295,6 +4411,7 @@ static int run_session_inner(const diatom_session *sn)
 	diatom_port_power(DIATOM_POWER_FULL);
 	/* And player 2's file goes now, before EXIT, so it is gone by the time
 	 * the launcher hears the game end (player2.h) */
+	diatom_netplay_stop(true);
 	p2_set(false, 0, 0);
 	/* Same Buttons is this play's alone */
 	diatom_input_set_same(false);

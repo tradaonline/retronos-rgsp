@@ -196,6 +196,7 @@ static void parse_line(char *line, diatom_msg *out)
 
 	memset(out, 0, sizeof *out);
 	out->rumble = -1;   /* absent: as the core asks (diatom_env_rumble_scale) */
+	out->delay = -1;    /* absent: NP_DEFAULT_DELAY (0 is a valid delay) */
 	field = strtok_r(line, "\t", &save);
 	if (!field) { out->kind = DIATOM_MSG_NONE; return; }
 
@@ -245,6 +246,8 @@ static void parse_line(char *line, diatom_msg *out)
 	else if (!strcmp(field, "SETHOTKEYS")) out->kind = DIATOM_MSG_SETHOTKEYS;
 	else if (!strcmp(field, "PLAYER2"))    out->kind = DIATOM_MSG_PLAYER2;
 	else if (!strcmp(field, "SETPLAYER2")) out->kind = DIATOM_MSG_SETPLAYER2;
+	else if (!strcmp(field, "NETPLAY"))    out->kind = DIATOM_MSG_NETPLAY;
+	else if (!strcmp(field, "SETNETPLAY")) out->kind = DIATOM_MSG_SETNETPLAY;
 	else if (!strcmp(field, "SAME"))       out->kind = DIATOM_MSG_SAME;
 	else if (!strcmp(field, "SETSAME"))    out->kind = DIATOM_MSG_SETSAME;
 	else if (!strcmp(field, "SETPOWERHOLD")) out->kind = DIATOM_MSG_SETPOWERHOLD;
@@ -282,6 +285,10 @@ static void parse_line(char *line, diatom_msg *out)
 			out->buttons = (uint32_t)(v[0] == '0' && (v[1] == 'x' || v[1] == 'X')
 			                          ? strtoul(v + 2, NULL, 16) : strtoul(v, NULL, 10));
 		else if (!strcmp(field, "players")) out->players = strtol(v, NULL, 10);
+		else if (!strcmp(field, "role"))    snprintf(out->role, sizeof out->role, "%s", v);
+		else if (!strcmp(field, "peer"))    snprintf(out->peer, sizeof out->peer, "%s", v);
+		else if (!strcmp(field, "port"))    out->port = (int)strtol(v, NULL, 10);
+		else if (!strcmp(field, "delay"))   out->delay = (int)strtol(v, NULL, 10);
 		else if (!strcmp(field, "core")) snprintf(out->core, sizeof out->core, "%s", v);
 		/* PREMAP's: the cores to map ahead, by name (core.c) */
 		else if (!strcmp(field, "cores")) snprintf(out->cores, sizeof out->cores, "%s", v);

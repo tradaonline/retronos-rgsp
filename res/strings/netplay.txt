@@ -1,0 +1,375 @@
+# Rollback Netplay (src/netplay.c, src/netplay_screen.c): the in-game menu row,
+# Host/Join tiles (LAN Wi-Fi and direct Hotspot), waiting/connecting/syncing/linked
+# panels, error lines, pause hold overlay, and notices.
+
+[netplay.row]
+note = The in-game menu's row for Rollback Netplay, the heading of its page and its notices.
+en = Netplay
+zh-Hans = 联机对战
+es = Netplay
+pt-BR = Netplay
+fr = Netplay
+de = Netplay
+ja = ネットプレイ
+it = Netplay
+vi = Chơi mạng
+
+[netplay.value_p1]
+note = The Netplay row's value when connected as Player 1 (host).
+en = Player 1
+zh-Hans = 玩家 1
+es = Jugador 1
+pt-BR = Jogador 1
+fr = Joueur 1
+de = Spieler 1
+ja = プレイヤー 1
+it = Giocatore 1
+vi = Người chơi 1
+
+[netplay.value_p2]
+note = The Netplay row's value when connected as Player 2 (guest).
+en = Player 2
+zh-Hans = 玩家 2
+es = Jugador 2
+pt-BR = Jogador 2
+fr = Joueur 2
+de = Spieler 2
+ja = プレイヤー 2
+it = Giocatore 2
+vi = Người chơi 2
+
+[netplay.mode_lan]
+note = Under the Host and Join tiles when using the existing Wi-Fi LAN: %s is this handheld's IPv4 address, %d is the input delay in frames.
+en = Wi-Fi LAN (%s) · Delay: %df
+zh-Hans = 局域网 Wi-Fi (%s) · 延迟: %d 帧
+es = Wi-Fi LAN (%s) · Retardo: %df
+pt-BR = Wi-Fi LAN (%s) · Atraso: %df
+fr = Wi-Fi LAN (%s) · Délai : %df
+de = WLAN LAN (%s) · Verzögerung: %df
+ja = Wi-Fi LAN (%s) · 遅延: %df
+it = Wi-Fi LAN (%s) · Ritardo: %df
+vi = Wi-Fi LAN (%s) · Độ trễ: %df
+
+[netplay.mode_hotspot]
+note = Under the Host and Join tiles when using direct Wi-Fi Hotspot mode: %d is the input delay in frames.
+en = Hotspot · Delay: %df
+zh-Hans = 热点直连 · 延迟: %d 帧
+es = Punto de acceso · Retardo: %df
+pt-BR = Ponto de acesso · Atraso: %df
+fr = Point d'accès · Délai : %df
+de = Hotspot · Verzögerung: %df
+ja = ホットスポット · 遅延: %df
+it = Hotspot · Ritardo: %df
+vi = Điểm phát Wi-Fi · Độ trễ: %df
+
+[netplay.hint_mode]
+note = Key hint on the Netplay tiles for Y, toggling between LAN Wi-Fi and direct Hotspot.
+en = Mode
+zh-Hans = 模式
+es = Modo
+pt-BR = Modo
+fr = Mode
+de = Modus
+ja = モード
+it = Modalità
+vi = Chế độ
+
+[netplay.hint_delay]
+note = Key hint on the Netplay tiles for L1/R1, stepping the input delay (0-3 frames).
+en = Delay
+zh-Hans = 延迟
+es = Retardo
+pt-BR = Atraso
+fr = Délai
+de = Verzögerung
+ja = 遅延
+it = Ritardo
+vi = Độ trễ
+
+[netplay.waiting]
+note = Large line while hosting and waiting for Player 2 to connect.
+en = Waiting for Player 2
+zh-Hans = 等待玩家 2 加入
+es = Esperando al jugador 2
+pt-BR = Aguardando o jogador 2
+fr = En attente du joueur 2
+de = Warte auf Spieler 2
+ja = プレイヤー 2 を待っています
+it = In attesa del giocatore 2
+vi = Đang chờ người chơi 2
+
+[netplay.this_lan]
+note = Line under netplay.waiting in LAN mode: first %s is handheld name, second %s is LAN IPv4 address.
+en = This one is %s · %s
+zh-Hans = 本机为 %s · %s
+es = Este es %s · %s
+pt-BR = Este é %s · %s
+fr = Celui-ci est %s · %s
+de = Dieser ist %s · %s
+ja = この本体は %s · %s
+it = Questo è %s · %s
+vi = Máy này là %s · %s
+
+[netplay.this_hotspot]
+note = Line under netplay.waiting in Hotspot mode: %s is handheld name.
+en = This one is %s
+zh-Hans = 本机为 %s
+es = Este es %s
+pt-BR = Este é %s
+fr = Celui-ci est %s
+de = Dieser ist %s
+ja = この本体は %s
+it = Questo è %s
+vi = Máy này là %s
+
+[netplay.then_join_lan]
+note = Instruction under netplay.this_lan telling the second player how to join on LAN.
+en = On the other one: Netplay, then Join.
+zh-Hans = 在另一台上：联机对战，然后加入。
+es = En el otro: Netplay y luego Unirse.
+pt-BR = No outro: Netplay e depois Entrar.
+fr = Sur l'autre : Netplay, puis Rejoindre.
+de = Auf dem anderen: Netplay, dann Beitreten.
+ja = もう一台で：ネットプレイ、次に参加。
+it = Sull'altro: Netplay, poi Unisciti.
+vi = Trên máy kia: Chơi mạng, rồi Tham gia.
+
+[netplay.then_join_code]
+note = Instruction under netplay.this_hotspot over the 4-digit Hotspot code.
+en = On the other one: Netplay, Join, then this code.
+zh-Hans = 在另一台上：联机对战、加入，然后输入此代码。
+es = En el otro: Netplay, Unirse y luego este código.
+pt-BR = No outro: Netplay, Entrar e depois este código.
+fr = Sur l'autre : Netplay, Rejoindre, puis ce code.
+de = Auf dem anderen: Netplay, Beitreten, dann dieser Code.
+ja = もう一台で：ネットプレイ、参加、そしてこのコード。
+it = Sull'altro: Netplay, Unisciti, poi questo codice.
+vi = Trên máy kia: Chơi mạng, Tham gia, rồi nhập mã này.
+
+[netplay.looking_lan]
+note = Large line on the Join page while listening for LAN hosts.
+en = Looking for a host (LAN)
+zh-Hans = 正在搜索局域网主机
+es = Buscando un anfitrión (LAN)
+pt-BR = Procurando um anfitrião (LAN)
+fr = Recherche d'un hôte (LAN)
+de = Suche nach Host (LAN)
+ja = ホストを検索中 (LAN)
+it = Ricerca di un host (LAN)
+vi = Đang tìm chủ phòng (LAN)
+
+[netplay.looking_hotspot]
+note = Large line on the Join page while scanning for direct Hotspot hosts.
+en = Looking for a host (Hotspot)
+zh-Hans = 正在搜索热点主机
+es = Buscando un anfitrión (Punto de acceso)
+pt-BR = Procurando um anfitrião (Ponto de acesso)
+fr = Recherche d'un hôte (Point d'accès)
+de = Suche nach Host (Hotspot)
+ja = ホストを検索中 (ホットスポット)
+it = Ricerca di un host (Hotspot)
+vi = Đang tìm chủ phòng (Điểm phát)
+
+[netplay.then_host]
+note = Instruction under netplay.looking_lan and netplay.looking_hotspot.
+en = On the other one: Netplay, then Host.
+zh-Hans = 在另一台上：联机对战，然后主持。
+es = En el otro: Netplay y luego Anfitrión.
+pt-BR = No outro: Netplay e depois Hospedar.
+fr = Sur l'autre : Netplay, puis Héberger.
+de = Auf dem anderen: Netplay, dann Hosten.
+ja = もう一台で：ネットプレイ、次にホスト。
+it = Sull'altro: Netplay, poi Ospita.
+vi = Trên máy kia: Chơi mạng, rồi Chủ phòng.
+
+[netplay.connecting]
+note = Large line while connecting to the selected host: %s is the host name.
+en = Connecting to %s
+zh-Hans = 正在连接 %s
+es = Conectando a %s
+pt-BR = Conectando a %s
+fr = Connexion à %s
+de = Verbinde mit %s
+ja = %s に接続しています
+it = Connessione a %s
+vi = Đang kết nối tới %s
+
+[netplay.syncing]
+note = Large line while transferring the initial game state.
+en = Syncing game state
+zh-Hans = 正在同步游戏状态
+es = Sincronizando estado del juego
+pt-BR = Sincronizando estado do jogo
+fr = Synchronisation de la partie
+de = Synchronisiere Spielzustand
+ja = ゲーム状態を同期しています
+it = Sincronizzazione stato di gioco
+vi = Đang đồng bộ trạng thái game
+
+[netplay.connected_as]
+note = Large line on the Netplay panel when already connected: %d is 1 or 2.
+en = Connected as Player %d
+zh-Hans = 已作为玩家 %d 连接
+es = Conectado como jugador %d
+pt-BR = Conectado como jogador %d
+fr = Connecté en tant que joueur %d
+de = Verbunden als Spieler %d
+ja = プレイヤー %d として接続済み
+it = Connesso come giocatore %d
+vi = Đã kết nối: Người chơi %d
+
+[netplay.stats]
+note = Line under netplay.connected_as: first %d is input delay in frames, second %d is rollback count.
+en = Delay: %df · Rollbacks: %d
+zh-Hans = 延迟: %d 帧 · 回滚: %d
+es = Retardo: %df · Rollbacks: %d
+pt-BR = Atraso: %df · Rollbacks: %d
+fr = Délai : %df · Rollbacks : %d
+de = Verzögerung: %df · Rollbacks: %d
+ja = 遅延: %df · ロールバック: %d
+it = Ritardo: %df · Rollback: %d
+vi = Độ trễ: %df · Rollback: %d
+
+[netplay.notice_linked]
+note = Toast notice when Netplay connects: %d is 1 or 2.
+en = Connected as Player %d
+zh-Hans = 已作为玩家 %d 连接
+es = Conectado como jugador %d
+pt-BR = Conectado como jogador %d
+fr = Connecté en tant que joueur %d
+de = Verbunden als Spieler %d
+ja = プレイヤー %d として接続済み
+it = Connesso come giocatore %d
+vi = Đã kết nối: Người chơi %d
+
+[netplay.notice_lost]
+note = Toast notice when the Netplay peer disconnects.
+en = Connection lost
+zh-Hans = 连接已断开
+es = Conexión perdida
+pt-BR = Conexão perdida
+fr = Connexion perdue
+de = Verbindung verloren
+ja = 接続が切れました
+it = Connessione persa
+vi = Mất kết nối
+
+[netplay.held]
+note = Large line while the other player has their in-game menu open.
+en = Other player paused
+zh-Hans = 对方已暂停
+es = El otro jugador pausó
+pt-BR = O outro jogador pausou
+fr = L'autre joueur est en pause
+de = Anderer Spieler hat pausiert
+ja = 相手が一時停止中です
+it = L'altro giocatore è in pausa
+vi = Người chơi kia đã tạm dừng
+
+[netplay.held_line]
+note = Line under netplay.held explaining the game resumes automatically.
+en = This game continues when they resume.
+zh-Hans = 对方恢复后游戏会自动继续。
+es = El juego continúa cuando reanude.
+pt-BR = O jogo continua quando ele retomar.
+fr = Le jeu reprendra lorsqu'il continuera.
+de = Das Spiel läuft weiter, sobald fortgesetzt wird.
+ja = 相手が再開すると自動的に続行します。
+it = Il gioco continua quando riprende.
+vi = Game sẽ tự tiếp tục khi họ quay lại.
+
+[netplay.fail_network]
+note = Error line under Netplay tiles when LAN or Hotspot could not start.
+en = Could not start the network.
+zh-Hans = 无法启动网络。
+es = No se pudo iniciar la red.
+pt-BR = Não foi possível iniciar a rede.
+fr = Impossible de démarrer le réseau.
+de = Netzwerk konnte nicht gestartet werden.
+ja = ネットワークを開始できませんでした。
+it = Impossibile avviare la rete.
+vi = Không thể khởi tạo mạng.
+
+[netplay.fail_join]
+note = Error line under Netplay tiles when joining the host's hotspot failed.
+en = Could not join the host's hotspot.
+zh-Hans = 无法加入主机热点。
+es = No se pudo unir al punto de acceso.
+pt-BR = Não foi possível entrar no ponto de acesso.
+fr = Impossible de rejoindre le point d'accès.
+de = Beitritt zum Hotspot fehlgeschlagen.
+ja = ホストのホットスポットに参加できませんでした。
+it = Impossibile unirsi all'hotspot dell'host.
+vi = Không thể kết nối vào điểm phát của chủ phòng.
+
+[netplay.fail_code]
+note = Error line under Netplay tiles when the typed Hotspot code is not 4 digits.
+en = Enter the 4-digit code shown on the host.
+zh-Hans = 请输入主机上显示的 4 位代码。
+es = Introduce el código de 4 dígitos del anfitrión.
+pt-BR = Digite o código de 4 dígitos do anfitrião.
+fr = Saisissez le code à 4 chiffres de l'hôte.
+de = Gib den 4-stelligen Code des Hosts ein.
+ja = ホストに表示されている 4 桁のコードを入力してください。
+it = Inserisci il codice a 4 cifre dell'host.
+vi = Hãy nhập mã 4 chữ số hiển thị trên máy chủ phòng.
+
+[netplay.fail_connect]
+note = Error line under Netplay tiles when the peer connection failed or timed out.
+en = Could not connect to the host.
+zh-Hans = 无法连接到主机。
+es = No se pudo conectar al anfitrión.
+pt-BR = Não foi possível conectar ao anfitrião.
+fr = Impossible de se connecter à l'hôte.
+de = Verbindung zum Host fehlgeschlagen.
+ja = ホストに接続できませんでした。
+it = Impossibile connettersi all'host.
+vi = Không thể kết nối tới chủ phòng.
+
+[netplay.fail_rom]
+note = Error line under Netplay tiles when the two handhelds have different ROMs.
+en = ROM mismatch: both handhelds need the same file.
+zh-Hans = ROM 不一致：两台掌机需要相同的文件。
+es = ROM diferente: ambas consolas necesitan el mismo archivo.
+pt-BR = ROM diferente: ambos os portáteis precisam do mesmo arquivo.
+fr = ROM différente : les deux consoles doivent avoir le même fichier.
+de = ROM stimmt nicht überein: beide brauchen dieselbe Datei.
+ja = ROM が一致しません：同じファイルが必要です。
+it = ROM diversa: entrambe le console devono avere lo stesso file.
+vi = Khác ROM: cả hai máy cần cùng một file game.
+
+[netplay.fail_core]
+note = Error line under Netplay tiles when the two handhelds use different cores.
+en = Core mismatch: both handhelds need the same core.
+zh-Hans = 核心不一致：两台掌机需要相同的核心。
+es = Núcleo diferente: ambas consolas necesitan el mismo núcleo.
+pt-BR = Núcleo diferente: ambos os portáteis precisam do mesmo núcleo.
+fr = Cœur différent : les deux consoles doivent avoir le même cœur.
+de = Core stimmt nicht überein: beide brauchen denselben Core.
+ja = コアが一致しません：同じコアが必要です。
+it = Core diverso: entrambe le console devono avere lo stesso core.
+vi = Khác nhân giả lập: cả hai máy cần cùng một nhân.
+
+[netplay.fail_ver]
+note = Error line under Netplay tiles when the two handhelds run different Netplay versions.
+en = Netplay version mismatch between handhelds.
+zh-Hans = 两台掌机的联机版本不一致。
+es = Versión de Netplay diferente entre las consolas.
+pt-BR = Versão do Netplay diferente entre os portáteis.
+fr = Version Netplay différente entre les consoles.
+de = Netplay-Version stimmt nicht überein.
+ja = ネットプレイのバージョンが一致しません。
+it = Versione Netplay diversa tra le console.
+vi = Phiên bản chơi mạng giữa hai máy không khớp.
+
+[netplay.fail_state]
+note = Error line under Netplay tiles when the core failed to serialize its state for Netplay.
+en = This core could not save state for Netplay.
+zh-Hans = 此核心无法为联机保存状态。
+es = Este núcleo no pudo guardar el estado para Netplay.
+pt-BR = Este núcleo não pôde salvar o estado para Netplay.
+fr = Ce cœur n'a pas pu sauvegarder l'état pour Netplay.
+de = Dieser Core konnte keinen Status für Netplay speichern.
+ja = このコアはネットプレイ用のステートを保存できませんでした。
+it = Questo core non ha potuto salvare lo stato per Netplay.
+vi = Nhân giả lập này không hỗ trợ lưu trạng thái để chơi mạng.

@@ -19,6 +19,7 @@
 #include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <zlib.h>
 
 #include "cheevos.h"
 #include "corefail.h"
@@ -26,6 +27,7 @@
 #include "gbclock.h"
 #include "loading.h"
 #include "mic.h"
+#include "netplay.h"
 #include "sgb.h"
 
 static bool bind_sym(void *h, void *slot, const char *name)
@@ -557,6 +559,50 @@ static bool start_gpu(diatom_core *c)
 	return false;
 }
 
+/* Compute CRC32 (first 4 MiB) and total size of the loaded ROM for netplay
+ * handshake matching. */
+static uint32_t g_rom_crc32;
+static uint64_t g_rom_size;
+
+uint32_t diatom_core_rom_crc32(void) { return g_rom_crc32; }
+uint64_t diatom_core_rom_size(void)  { return g_rom_size; }
+
+static void record_rom_id(const void *data, size_t len, const char *path)
+{
+	const size_t max_hash = 4u * 1024u * 1024u;
+	uLong c = crc32(0L, Z_NULL, 0);
+
+	g_rom_crc32 = 0;
+	g_rom_size = 0;
+	if (data && len > 0) {
+		size_t n = len < max_hash ? len : max_hash;
+		g_rom_size = (uint64_t)len;
+		g_rom_crc32 = (uint32_t)crc32(c, (const Bytef *)data, (uInt)n);
+		return;
+	}
+	if (path && *path) {
+		FILE *f = fopen(path, "rb");
+		if (f) {
+			unsigned char buf[65536];
+			size_t left = max_hash;
+			if (fseek(f, 0, SEEK_END) == 0) {
+				long sz = ftell(f);
+				if (sz > 0) g_rom_size = (uint64_t)sz;
+				fseek(f, 0, SEEK_SET);
+			}
+			while (left > 0) {
+				size_t want = left < sizeof buf ? left : sizeof buf;
+				size_t r = fread(buf, 1, want, f);
+				if (r == 0) break;
+				c = crc32(c, buf, (uInt)r);
+				left -= r;
+			}
+			fclose(f);
+			g_rom_crc32 = (uint32_t)c;
+		}
+	}
+}
+
 bool diatom_core_start(diatom_core *c, const char *rom_path)
 {
 	struct retro_system_info si;
@@ -679,6 +725,7 @@ bool diatom_core_start(diatom_core *c, const char *rom_path)
 
 	/* The Super Game Boy for this game, by its header, read in the bytes the
 	 * core is handed (src/sgb.h): its options are read at the load */
+	record_rom_id(gi.data, gi.data ? gi.size : 0, gi.path);
 	diatom_sgb_apply((const unsigned char *)gi.data, gi.data ? gi.size : 0);
 	/* And whether its cartridge's clock is an MBC3's, by the same header,
 	 * kept in one layout whichever Game Boy core runs it (src/gbclock.h) */

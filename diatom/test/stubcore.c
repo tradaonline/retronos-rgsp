@@ -706,29 +706,47 @@ static size_t state_pad(void)
 }
 static uint8_t pad_byte(size_t i) { return (i % 4096) < 512 ? (uint8_t)(i * 31 >> 3) : 0; }
 
-size_t retro_serialize_size(void) { return sizeof frame + state_pad() + save_n; }
+static uint32_t np_accum = 0x811c9dc5u;
+static bool np_desync_done;
+static bool np_state_on(void)
+{
+	const char *e = getenv("STUBCORE_NETPLAY_STATE");
+	return e && *e == '1';
+}
+
+/* Reset np_accum when a game loads via retro_load_game. */
+static void np_reset_on_load(void) { np_accum = 0x811c9dc5u; np_desync_done = false; }
+
+size_t retro_serialize_size(void)
+{
+	return sizeof frame + (np_state_on() ? sizeof np_accum : 0) + state_pad() + save_n;
+}
 bool retro_serialize(void *d, size_t n)
 {
 	size_t pad = state_pad(), i;
+	size_t hdr = sizeof frame + (np_state_on() ? sizeof np_accum : 0);
 	uint8_t *p = d;
 
-	if (n < sizeof frame + pad + save_n) return false;
+	if (n < hdr + pad + save_n) return false;
 	memcpy(d, &frame, sizeof frame);
-	for (i = 0; i < pad; i++) p[sizeof frame + i] = pad_byte(i);
-	memcpy(p + sizeof frame + pad, save_ram, save_n);
+	if (np_state_on()) memcpy(p + sizeof frame, &np_accum, sizeof np_accum);
+	for (i = 0; i < pad; i++) p[hdr + i] = pad_byte(i);
+	memcpy(p + hdr + pad, save_ram, save_n);
 	return true;
 }
 bool retro_unserialize(const void *d, size_t n)
 {
 	size_t pad = state_pad(), i;
+	size_t hdr = sizeof frame + (np_state_on() ? sizeof np_accum : 0);
 	const uint8_t *p = d;
 
-	if (n < sizeof frame + pad + save_n) return false;
+	if (n < hdr + pad + save_n) return false;
 	for (i = 0; i < pad; i++)
-		if (p[sizeof frame + i] != pad_byte(i)) return false;
+		if (p[hdr + i] != pad_byte(i)) return false;
 	memcpy(&frame, d, sizeof frame);
+	if (np_state_on()) memcpy(&np_accum, p + sizeof frame, sizeof np_accum);
 	/* The battery RAM as the state had it, over what was read in */
-	memcpy(save_ram, p + sizeof frame + pad, save_n);
+	memcpy(save_ram, p + hdr + pad, save_n);
 	return true;
 }
 
@@ -1073,6 +1091,33 @@ void retro_run(void)
 	}
 
 	poll_cb();
+	if (np_state_on()) {
+		uint32_t p0 = 0, p1 = 0;
+		unsigned id;
+		if (frame == 0) np_reset_on_load();
+		for (id = 0; id <= RETRO_DEVICE_ID_JOYPAD_R3; id++) {
+			if (input_cb(0, RETRO_DEVICE_JOYPAD, 0, id)) p0 |= 1u << id;
+			if (input_cb(1, RETRO_DEVICE_JOYPAD, 0, id)) p1 |= 1u << id;
+		}
+		np_accum = (np_accum ^ (((uint32_t)frame << 16) ^ (p0 << 8) ^ p1)) * 16777619u;
+		{
+			const char *df = getenv("STUBCORE_DESYNC_AT_FRAME");
+			if (!np_desync_done && df && *df && frame == (unsigned)atoi(df)) {
+				np_accum ^= 0xDEADBEEFu;
+				np_desync_done = true;
+			}
+		}
+		{
+			const char *e = getenv("STUBCORE_NETPLAY_LOG");
+			if (e && *e) {
+				FILE *nf = fopen(e, "a");
+				if (nf) {
+					fprintf(nf, "%u %u %u %u\n", (unsigned)frame, p0, p1, np_accum);
+					fclose(nf);
+				}
+			}
+		}
+	}
 	sysram_tick();
 	late_tick();
 	input_log();

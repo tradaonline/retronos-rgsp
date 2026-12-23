@@ -47,6 +47,32 @@ int linknet_open(const char *addr, int port)
 	return s;
 }
 
+int linknet_open_bcast(int port)
+{
+	struct sockaddr_in a;
+	int s = socket(AF_INET, SOCK_DGRAM, 0), one = 1;
+
+	if (s < 0) return -1;
+	fcntl(s, F_SETFD, FD_CLOEXEC);
+	fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK);
+	setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+	if (setsockopt(s, SOL_SOCKET, SO_BROADCAST, &one, sizeof one) < 0) {
+		fprintf(stderr, "link: SO_BROADCAST: %s\n", strerror(errno));
+		close(s);
+		return -1;
+	}
+	memset(&a, 0, sizeof a);
+	a.sin_family = AF_INET;
+	a.sin_port = htons((unsigned short)port);
+	a.sin_addr.s_addr = htonl(INADDR_ANY);
+	if (bind(s, (struct sockaddr *)&a, sizeof a) < 0) {
+		fprintf(stderr, "link: bind *:%d: %s\n", port, strerror(errno));
+		close(s);
+		return -1;
+	}
+	return s;
+}
+
 bool linknet_send(int s, const char *addr, int port, const char *buf, unsigned len)
 {
 	struct sockaddr_in a;

@@ -124,7 +124,7 @@ make -C plastron rgsp-ui DEV=1   # plastron/out/rgsp-ui-rootfs.squashfs
 make -C plastron rgsp-stage2     # plastron/out/retronos-rgsp-ui.img
 ```
 
-A development build (`DEV=1`, or any build without `PLASTRON_RELEASE=1`) starts SSH at boot, with **keys only**. It accepts the keys in `plastron/local/authorized_keys` (git-ignored, baked into the image) and any `*.pub` file in the card's `Developer/` folder.
+SSH is **not** started at boot; enable it in `MENU > Developer Mode` (keys only). It accepts the keys in `plastron/local/authorized_keys` (git-ignored, baked into the image) and any `*.pub` file in the card's `Developer/` folder.
 
 Host checks:
 

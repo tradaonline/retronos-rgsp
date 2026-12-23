@@ -438,6 +438,15 @@ static void (*d_on_hotkey)(const char *key, const char *path);
 
 void plat_resident_on_hotkey(void (*fn)(const char *key, const char *path)) { d_on_hotkey = fn; }
 
+static void (*d_on_netplay)(const char *line);
+
+void plat_resident_on_netplay(void (*fn)(const char *line)) { d_on_netplay = fn; }
+
+static void d_note_netplay(const char *l)
+{
+	if (d_on_netplay) d_on_netplay(l);
+}
+
 /* What the last PAUSED was for: "reset" or "quit" from a hotkey, "lock"
  * from MENU's lock chord, "link" and "linklost" from the Link Cable's holds,
  * "" for MENU's (plat_resident_paused_for). As long as Diatom's own
@@ -1064,6 +1073,7 @@ bool plat_resident_sync_rect(int timeout_ms)
 		else if (strncmp(l, "LEVEL\t", 6) == 0) d_note_level(l);
 		else if (strncmp(l, "AUDIO\t", 6) == 0) d_note_audio(l);
 		else if (strncmp(l, "STICK\ton=", 9) == 0) d_note_stick(l);
+		else if (strncmp(l, "NETPLAY\t", 8) == 0) d_note_netplay(l);
 	}
 	return false;
 }
@@ -1089,6 +1099,7 @@ bool plat_resident_sync_screens(int timeout_ms)
 		else if (strncmp(l, "LEVEL\t", 6) == 0) d_note_level(l);
 		else if (strncmp(l, "AUDIO\t", 6) == 0) d_note_audio(l);
 		else if (strncmp(l, "STICK\ton=", 9) == 0) d_note_stick(l);
+		else if (strncmp(l, "NETPLAY\t", 8) == 0) d_note_netplay(l);
 	}
 	return false;
 }
@@ -1129,8 +1140,57 @@ bool plat_resident_sync_line(const char *prefix, char *out, size_t n, int timeou
 		else if (strncmp(l, "LEVEL\t", 6) == 0) d_note_level(l);
 		else if (strncmp(l, "AUDIO\t", 6) == 0) d_note_audio(l);
 		else if (strncmp(l, "STICK\ton=", 9) == 0) d_note_stick(l);
+		else if (strncmp(l, "NETPLAY\t", 8) == 0) d_note_netplay(l);
 	}
 	return false;
+}
+
+void plat_resident_poll_netplay(void)
+{
+	const char *next;
+	char *l;
+	int i;
+
+	if (dsock < 0) return;
+	for (i = 0; i < 32; i++) {
+		next = dpeek(0);
+		if (!next) break;
+		if (strncmp(next, "NETPLAY\t", 8) == 0) {
+			l = dline(0);
+			if (!l) break;
+			d_note_netplay(l);
+		} else if (strncmp(next, "DISPLAY\t", 8) == 0) {
+			l = dline(0);
+			if (!l) break;
+			d_note_display(l);
+		} else if (strncmp(next, "PREVIEW\tpath=", 13) == 0) {
+			l = dline(0);
+			if (!l) break;
+			snprintf(d_preview, sizeof d_preview, "%s", l + 13);
+		} else if (strncmp(next, "STYLUS\t", 7) == 0) {
+			l = dline(0);
+			if (!l) break;
+			d_note_stylus(l);
+		} else if (strncmp(next, "SCREENS\t", 8) == 0) {
+			l = dline(0);
+			if (!l) break;
+			d_note_screens(l);
+		} else if (strncmp(next, "LEVEL\t", 6) == 0) {
+			l = dline(0);
+			if (!l) break;
+			d_note_level(l);
+		} else if (strncmp(next, "AUDIO\t", 6) == 0) {
+			l = dline(0);
+			if (!l) break;
+			d_note_audio(l);
+		} else if (strncmp(next, "STICK\ton=", 9) == 0) {
+			l = dline(0);
+			if (!l) break;
+			d_note_stick(l);
+		} else {
+			break;
+		}
+	}
 }
 
 bool plat_resident_options(void (*fn)(const char *line, void *ctx), void *ctx,
@@ -1183,6 +1243,7 @@ bool plat_resident_options(void (*fn)(const char *line, void *ctx), void *ctx,
 		else if (strncmp(l, "LEVEL\t", 6) == 0) d_note_level(l);
 		else if (strncmp(l, "AUDIO\t", 6) == 0) d_note_audio(l);
 		else if (strncmp(l, "STICK\ton=", 9) == 0) d_note_stick(l);
+		else if (strncmp(l, "NETPLAY\t", 8) == 0) d_note_netplay(l);
 	}
 	return got > 0;
 }
@@ -1340,6 +1401,7 @@ static int diatom_wait(void)
 			else if (strncmp(l, "STYLUS\t", 7) == 0) d_note_stylus(l);
 			else if (strncmp(l, "SCREENS\t", 8) == 0) d_note_screens(l);
 			else if (strncmp(l, "CHEEVO\t", 7) == 0) d_note_cheevo(l);
+			else if (strncmp(l, "NETPLAY\t", 8) == 0) d_note_netplay(l);
 			/* The step, "1" to "3" in halves: "1.5" is 3; "max" is 0 */
 			else if (strncmp(l, "SPEED\tx=", 8) == 0) {
 				const int half = !strcmp(l + 8, "max") ? 0 : (int)(strtod(l + 8, NULL) * 2.0 + 0.5);

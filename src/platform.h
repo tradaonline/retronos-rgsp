@@ -430,6 +430,13 @@ void plat_resident_on_quick(void (*fn)(int what, const char *path));   /* shared
  * shot is taken (its shutter) and again with the PNG's path once Diatom
  * wrote it, or "shader" or "display" (path NULL) for the next */
 void plat_resident_on_hotkey(void (*fn)(const char *key, const char *path));   /* shared: resident.c */
+/* Called when Diatom emits a NETPLAY\t status line (during plat_resident_wait,
+ * sync reads, or plat_resident_poll_netplay while paused). NULL to stop. */
+void plat_resident_on_netplay(void (*fn)(const char *line));   /* shared: resident.c */
+/* Non-blocking drain of pending NETPLAY\t lines (and benign async status lines
+ * ahead of them) while Diatom is paused; stops without consuming EXIT, PAUSED,
+ * NETPLAYBACK, LINKBACK, or other control lines. */
+void plat_resident_poll_netplay(void);   /* shared: resident.c */
 /* What the PAUSED that made plat_resident_wait return RES_PAUSED was for:
  * "reset" (Reset Game's hotkey: ask first) or "quit" (Quit's: stop),
  * "lock" (MENU's lock chord), "power" (POWER clicked with music playing,

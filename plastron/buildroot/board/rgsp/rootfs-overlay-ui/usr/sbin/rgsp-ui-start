@@ -36,6 +36,56 @@ if mountpoint -q /mnt/SDCARD; then
 		umount /mnt/SDCARD 2>/dev/null || true
 	fi
 fi
+repair_vfat_if_dirty() {
+	dev=$1
+	command -v fsck.fat >/dev/null 2>&1 || return 0
+	# FAT32 boot sector offset 65 (BS_Reserved1) bit 0 = FAT_STATE_DIRTY
+	state=$(od -An -tu1 -j65 -N1 "$dev" 2>/dev/null | tr -d '[:space:]') || state=0
+	case "$state" in
+		''|*[!0-9]*) return 0 ;;
+	esac
+	if [ $((state & 1)) -ne 0 ]; then
+		fsck.fat -a "$dev" >/tmp/datapart-fsck.log 2>&1 || true
+	fi
+}
+
+p2_has_expand_marker() {
+	p2_dev=$1
+	[ -b "$p2_dev" ] || return 1
+	mkdir -p /tmp/p2-check
+	found=1
+	if mount -t vfat -o ro "$p2_dev" /tmp/p2-check 2>/dev/null; then
+		[ -f /tmp/p2-check/.expanding-p6 ] && found=0
+		umount /tmp/p2-check 2>/dev/null || true
+	fi
+	rmdir /tmp/p2-check 2>/dev/null || true
+	return $found
+}
+
+set_expand_marker() {
+	p2_dev=$1
+	[ -b "$p2_dev" ] || return 0
+	mkdir -p /tmp/p2-check
+	if mount -t vfat -o rw,sync "$p2_dev" /tmp/p2-check 2>/dev/null; then
+		: > /tmp/p2-check/.expanding-p6
+		sync
+		umount /tmp/p2-check 2>/dev/null || true
+	fi
+	rmdir /tmp/p2-check 2>/dev/null || true
+}
+
+clear_expand_marker() {
+	p2_dev=$1
+	[ -b "$p2_dev" ] || return 0
+	mkdir -p /tmp/p2-check
+	if mount -t vfat -o rw,sync "$p2_dev" /tmp/p2-check 2>/dev/null; then
+		rm -f /tmp/p2-check/.expanding-p6
+		sync
+		umount /tmp/p2-check 2>/dev/null || true
+	fi
+	rmdir /tmp/p2-check 2>/dev/null || true
+}
+
 for blk in /sys/class/block/mmcblk*; do
 	[ "$mounted" = 1 ] && break
 	disk=${blk##*/}
@@ -44,24 +94,42 @@ for blk in /sys/class/block/mmcblk*; do
 	[ "$kind" = SD ] || continue
 
 	p6="$blk/${disk}p6"
+	p2_dev="/dev/${disk}p2"
 	if [ -r "$p6/partition" ] && [ -r "$blk/size" ] && [ -r "$p6/start" ] && [ -r "$p6/size" ]; then
 		read -r disk_sectors < "$blk/size" 2>/dev/null || disk_sectors=0
 		read -r p6_start < "$p6/start" 2>/dev/null || p6_start=0
 		read -r p6_size < "$p6/size" 2>/dev/null || p6_size=0
 		tail_gap=$((disk_sectors - p6_start - p6_size))
-		if [ "$tail_gap" -gt 16384 ] && command -v sfdisk >/dev/null 2>&1 && command -v mkfs.vfat >/dev/null 2>&1; then
+		do_expand=0
+		if p2_has_expand_marker "$p2_dev"; then
+			do_expand=1
+		elif [ "$tail_gap" -gt 16384 ] && [ "$p6_size" -le 262144 ]; then
+			if mount -t vfat -o ro,nosuid,nodev,noexec,noatime "/dev/${disk}p6" /mnt/SDCARD 2>/dev/null; then
+				if [ ! -d /mnt/SDCARD/Roms ] && [ ! -d /mnt/SDCARD/Saves ] &&
+				   [ ! -d /mnt/SDCARD/Bios ] && [ ! -d /mnt/SDCARD/.userdata ]; then
+					do_expand=1
+				fi
+				umount /mnt/SDCARD 2>/dev/null || true
+			else
+				do_expand=1
+			fi
+		fi
+		if [ "$do_expand" = 1 ] && command -v sfdisk >/dev/null 2>&1 && command -v mkfs.vfat >/dev/null 2>&1; then
 			printf 'First boot: expanding %sp6 across %s sectors\n' "$disk" "$disk_sectors" >/tmp/expand-storage.log
+			set_expand_marker "$p2_dev"
 			if printf ', +\n' | sfdisk --no-reread -N 6 "/dev/$disk" >>/tmp/expand-storage.log 2>&1; then
 				command -v partx >/dev/null 2>&1 && partx --update --nr 6 "/dev/$disk" >>/tmp/expand-storage.log 2>&1 || true
 				if mkfs.vfat -F 32 -n RETRONOS "/dev/${disk}p6" >>/tmp/expand-storage.log 2>&1 &&
 				   mount -t vfat -o rw,noatime "/dev/${disk}p6" /mnt/SDCARD 2>>/tmp/expand-storage.log; then
 					printf 'RETRONOS-RGSP-PLASTRON-BASE-1\n' > /mnt/SDCARD/RETROLOG.ID
 					sync
+					clear_expand_marker "$p2_dev"
 					mounted=1
 					break
 				fi
 			fi
 		fi
+		repair_vfat_if_dirty "/dev/${disk}p6"
 		if ! mount -t vfat -o ro,nosuid,nodev,noexec,noatime "/dev/${disk}p6" /mnt/SDCARD 2>/dev/null; then
 			if command -v fsck.fat >/dev/null 2>&1; then
 				fsck.fat -a "/dev/${disk}p6" >/tmp/datapart-fsck.log 2>&1 || true
@@ -84,6 +152,7 @@ for blk in /sys/class/block/mmcblk*; do
 	if [ -r "$p1/partition" ]; then
 		read -r start < "$p1/start" 2>/dev/null || continue
 		[ "$start" = 73728 ] || continue
+		repair_vfat_if_dirty "/dev/${disk}p1"
 		if mount -t vfat -o ro,nosuid,nodev,noexec,noatime "/dev/${disk}p1" /mnt/SDCARD 2>/dev/null; then
 			marker=""
 			read -r marker < /mnt/SDCARD/RETROLOG.ID 2>/dev/null || true
@@ -97,7 +166,18 @@ for blk in /sys/class/block/mmcblk*; do
 	fi
 done
 
-[ "$mounted" = 1 ] || exit 1
+if [ "$mounted" != 1 ]; then
+	msg="Retronos RG SP: could not mount SD card data partition (p6). See /tmp/expand-storage.log or /tmp/datapart-fsck.log."
+	printf '\n%s\n' "$msg" >/dev/tty0 2>/dev/null || true
+	printf '\n%s\n' "$msg" >/dev/console 2>/dev/null || true
+	lowpwr=/sys/class/power_supply/axp2202-battery/lowpwr_led
+	while true; do
+		[ -w "$lowpwr" ] && echo 1 >"$lowpwr" 2>/dev/null || true
+		usleep 400000 2>/dev/null || sleep 1
+		[ -w "$lowpwr" ] && echo 0 >"$lowpwr" 2>/dev/null || true
+		usleep 400000 2>/dev/null || sleep 1
+	done
+fi
 
 mkdir -p /mnt/SDCARD/ZyperOS /mnt/SDCARD/.userdata/rgsp /mnt/SDCARD/.userdata/rgsp/logs \
          /mnt/SDCARD/.userdata/rgsp/wifi /mnt/SDCARD/.userdata/shared \

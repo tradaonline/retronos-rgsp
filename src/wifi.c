@@ -29,11 +29,22 @@
 
 #ifdef __linux__
 
+#include <poll.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <unistd.h>
 
-#define WPA_CLI  "/usr/sbin/wpa_cli"
-#define WPA_SOCK "/var/run/wpa_supplicant"   /* wpa_supplicant's own default */
-#define WLAN     "wlan0"
+#define WPA_CLI       "/usr/sbin/wpa_cli"
+#define WPA_SOCK      "/var/run/wpa_supplicant"   /* wpa_supplicant's own default */
+#define WPA_SCAN_SOCK "/tmp/zyperos-wifi-scan"
+#define WLAN          "wlan0"
+
+static int    g_scan_fd = -1;
+static char   g_scan[16384];
+static bool   g_scanning;
+static time_t g_scan_deadline;
+
+static void scan_ctrl_close(void);
 
 /* wpa_cli with the socket and interface always supplied, because forgetting
  * either makes it talk to a default path that does not exist here and fail in
@@ -114,6 +125,8 @@ void wifi_down(void)
 {
 	char *argv[] = { (char *)"/etc/init.d/wpa_supplicant",
 	                 (char *)"stop", NULL };
+	scan_ctrl_close();
+	g_scanning = false;
 	fprintf(stderr, "wifi: off\n");
 	spawn_capture(argv, NULL, 0, 0);
 }
@@ -122,6 +135,8 @@ long wifi_down_begin(void)
 {
 	char *argv[] = { (char *)"/etc/init.d/wpa_supplicant",
 	                 (char *)"stop", NULL };
+	scan_ctrl_close();
+	g_scanning = false;
 	fprintf(stderr, "wifi: off, for the hotspot\n");
 	return spawn_child(argv);
 }
@@ -193,7 +208,14 @@ static int parse_results(char *buf, wifi_net *out, int max)
 			if (e.signal > out[i].signal) out[i].signal = e.signal;
 			continue;
 		}
-		if (n < max) out[n++] = e;
+		if (n < max) {
+			out[n++] = e;
+		} else if (max > 0) {
+			int weak = 0;
+			for (i = 1; i < max; i++)
+				if (out[i].signal < out[weak].signal) weak = i;
+			if (e.signal > out[weak].signal) out[weak] = e;
+		}
 	}
 
 	/* Strongest first. n is at most WIFI_MAX_NETS, so an insertion sort is
@@ -244,55 +266,110 @@ int wifi_known(wifi_net *out, int max)
  * What changed is only WHO waits. This holds the same state across calls and
  * does at most one scan_results per second, so a screen can poll it from the
  * frame it is already drawing instead of standing still for nine. */
-static char g_scan[8192];
-static int  g_scan_last, g_scan_stable, g_scan_ticks;
-static bool g_scanning;
-static time_t g_scan_next;
+static void scan_ctrl_close(void)
+{
+	if (g_scan_fd >= 0) {
+		(void)send(g_scan_fd, "DETACH", 6, MSG_DONTWAIT);
+		close(g_scan_fd);
+		g_scan_fd = -1;
+	}
+	unlink(WPA_SCAN_SOCK);
+}
+
+static bool scan_ctrl_attach(void)
+{
+	struct sockaddr_un me = { .sun_family = AF_UNIX };
+	struct sockaddr_un it = { .sun_family = AF_UNIX };
+	struct pollfd p;
+	char rep[64];
+	ssize_t got;
+
+	scan_ctrl_close();
+	g_scan_fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+	if (g_scan_fd < 0) return false;
+	snprintf(me.sun_path, sizeof me.sun_path, "%s", WPA_SCAN_SOCK);
+	snprintf(it.sun_path, sizeof it.sun_path, "%s/%s", WPA_SOCK, WLAN);
+	unlink(WPA_SCAN_SOCK);
+	if (bind(g_scan_fd, (struct sockaddr *)&me, sizeof me) < 0 ||
+	    connect(g_scan_fd, (struct sockaddr *)&it, sizeof it) < 0) {
+		scan_ctrl_close();
+		return false;
+	}
+	if (send(g_scan_fd, "ATTACH", 6, 0) < 0) {
+		scan_ctrl_close();
+		return false;
+	}
+	p.fd = g_scan_fd;
+	p.events = POLLIN;
+	if (poll(&p, 1, 200) <= 0) {
+		scan_ctrl_close();
+		return false;
+	}
+	got = recv(g_scan_fd, rep, sizeof rep - 1, MSG_DONTWAIT);
+	if (got <= 0) {
+		scan_ctrl_close();
+		return false;
+	}
+	rep[got] = '\0';
+	if (strncmp(rep, "OK", 2) != 0) {
+		scan_ctrl_close();
+		return false;
+	}
+	return true;
+}
 
 bool wifi_scan_start(void)
 {
 	char buf[512];
 
-	if (wpa(buf, sizeof buf, "ping", NULL, NULL, NULL) != 0 ||
-	    !strstr(buf, "PONG")) return false;
-	wpa(buf, sizeof buf, "scan", NULL, NULL, NULL);
+	if (!scan_ctrl_attach()) return false;
+	if (wpa(buf, sizeof buf, "scan", NULL, NULL, NULL) != 0 ||
+	    (!strstr(buf, "OK") && !strstr(buf, "FAIL-BUSY"))) {
+		scan_ctrl_close();
+		g_scanning = false;
+		return false;
+	}
 	g_scan[0] = '\0';
-	g_scan_last = -1;
-	g_scan_stable = 0;
-	g_scan_ticks = 0;
-	g_scan_next = time(NULL) + 1;
+	g_scan_deadline = time(NULL) + 12;
 	g_scanning = true;
 	return true;
 }
 
 /* 0 while running, 1 when results are ready to take, -1 if no scan is running.
- * Safe to call every frame: it does nothing until its next second is due. */
+ * Subscribes to wpa_supplicant's control socket for CTRL-EVENT-SCAN-RESULTS
+ * instead of guessing settle time from line counts. */
 int wifi_scan_poll(void)
 {
-	const char *q;
-	int c = 0;
+	char ev[512];
+	ssize_t got;
+	bool ready = false;
 
 	if (!g_scanning) return -1;
-	if (time(NULL) < g_scan_next) return 0;
-	g_scan_next = time(NULL) + 1;
-
-	if (++g_scan_ticks >= 9) { g_scanning = false; return 1; }  /* cap */
-	if (wpa(g_scan, sizeof g_scan, "scan_results", NULL, NULL, NULL) != 0)
-		return 0;
-
-	for (q = g_scan; *q; q++) if (*q == '\n') c++;
-	if (c > 0 && c == g_scan_last) {
-		if (++g_scan_stable >= 2) { g_scanning = false; return 1; }
-	} else {
-		g_scan_stable = 0;
-		g_scan_last = c;
+	while (g_scan_fd >= 0 &&
+	       (got = recv(g_scan_fd, ev, sizeof ev - 1, MSG_DONTWAIT)) > 0) {
+		ev[got] = '\0';
+		if (strstr(ev, "CTRL-EVENT-SCAN-RESULTS") ||
+		    strstr(ev, "CTRL-EVENT-SCAN-FAILED")) {
+			ready = true;
+			break;
+		}
+		if (strstr(ev, "CTRL-EVENT-TERMINATING")) {
+			scan_ctrl_close();
+			g_scanning = false;
+			return -1;
+		}
 	}
-	return 0;
+	if (!ready && time(NULL) < g_scan_deadline) return 0;
+	scan_ctrl_close();
+	g_scanning = false;
+	if (wpa(g_scan, sizeof g_scan, "scan_results", NULL, NULL, NULL) != 0)
+		g_scan[0] = '\0';
+	return 1;
 }
 
 int wifi_scan_take(wifi_net *out, int max)
 {
-	if (g_scan_last <= 0) return 0;           /* radio up, nothing heard */
+	if (!g_scan[0]) return 0;                 /* radio up, nothing heard */
 	return parse_results(g_scan, out, max);
 }
 

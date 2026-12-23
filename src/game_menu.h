@@ -14,6 +14,7 @@
 #include "menu.h"
 #include "library.h"
 #include "link.h"
+#include "netplay.h"
 #include "p2.h"
 #include "rahash.h"
 
@@ -238,6 +239,7 @@ typedef enum {
 	 * Off, Waiting, Linked or Lost, and A opens its page; quiet, Needs
 	 * Wi-Fi, with no adapter in */
 	GM_LINK,
+	GM_NETPLAY,
 	GM_MAX_ROWS
 } gm_row;
 
@@ -252,6 +254,7 @@ const char *gm_player2_value(p2_choice c, p2_state st, p2_link l);
 /* The Link Cable row's value for its state (src/link.h): Waiting while this
  * handheld hosts, Linked, Lost after the other one went; Off otherwise */
 const char *gm_link_value(link_state st);
+const char *gm_netplay_value(netplay_state st, int player);
 
 /* The layouts Diatom's SETSCREENS takes, in the Screens row's order, and how
  * the row says them. */
@@ -336,6 +339,9 @@ typedef struct {
 	bool        link;
 	const char *link_value;
 	bool        link_quiet;
+	bool        netplay;
+	const char *netplay_value;
+	bool        netplay_quiet;
 	/* The discs of a game on more than one (Diatom's DISC answer): how many
 	 * (under 2: no Disc row), the one in the tray, 0 based, and the core's
 	 * name for it, NULL or empty for none. disc_fits says whether a label

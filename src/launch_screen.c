@@ -4,6 +4,7 @@
 #include "loadstate.h"
 #include "lstick.h"
 #include "link_screen.h"
+#include "netplay_screen.h"
 
 #include "aout_route.h"
 #include "app.h"
@@ -1564,6 +1565,8 @@ static void launch_on(app *a)
 					else if (!strcmp(why, "link")) game_link_held(a);
 					/* ...and its game gone: held, and asked what next */
 					else if (!strcmp(why, "linklost")) game_link_lost(a);
+					else if (!strcmp(why, "netpause")) game_netplay_held(a);
+					else if (!strcmp(why, "netlost")) game_netplay_lost(a);
 					else if (link_open) game_link_open(a);
 					else game_menu(a);
 					link_open = false;
@@ -1593,6 +1596,7 @@ static void launch_on(app *a)
 			/* And the Link Cable: bye to the other handheld, and this
 			 * one's Wi-Fi back as it was */
 			link_game_end(a);
+			netplay_game_end(a);
 
 			/* The Auto card's picture, written ONLY here - at the same moment
 			 * Diatom wrote the state it belongs to, so the two cannot drift.
