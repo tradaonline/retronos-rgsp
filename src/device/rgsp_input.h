@@ -33,6 +33,12 @@ static const dev_code RGSP_KEYS[] = {
 
 #define RGSP_INPUT { DEV_KEYS(RGSP_KEYS), { DEV_NO_STICK, DEV_NO_STICK } }
 
-#define RGSP_SDL_PAD { "19000000414e4245524e49432d6b6500", "ANBERNIC-keys", "0000", 11, 0 }
+/* Verified on live RG SP hardware with SDL_LINUX_JOYSTICK_CLASSIC=1
+ * (sd/rgsp/portmaster.txt):
+ *   - GUID 00002cb4414e4245524e49432d6b6500, CRC-16 b42c (LE 2cb4)
+ *   - a:b0 (A cap), b:b1 (B cap), x:b3, y:b2, L1:b4, R1:b5, L2:b9, R2:b10,
+ *     START:b7, SELECT:b6 (b8 is MENU, omitted), D-pad on ABS_HAT0X/Y. */
+#define RGSP_SDL_PAD { "00002cb4414e4245524e49432d6b6500", "ANBERNIC-keys", "b42c", 11, 0, \
+                       true, true, { 0, 1, 3, 2, 4, 5, 9, 10, 7, 6 } }
 
 #endif

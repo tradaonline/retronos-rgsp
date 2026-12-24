@@ -3278,6 +3278,32 @@ static zychord ZC;
 static int vpad_wait = -1;                /* vpad_poll's last answer, for the loop's poll */
 static bool vpad_stick;                   /* the pad has the left stick's axes */
 static struct input_absinfo vpad_abs[2];  /* the joypad's left stick, x and y, as it was taken */
+static int vpad_hat[2];                   /* ABS_HAT0X / ABS_HAT0Y last value (-1, 0, 1) */
+
+/* Hardware evdev code -> canonical PKHOT_BTN_* when the profile's codes
+ * differ from Pixel 2's (DEV.sdl_pad.has_btn_map). Unchanged otherwise. */
+static uint16_t pk_code_of(uint16_t code)
+{
+	if (!DEV.sdl_pad.has_btn_map) return code;
+	switch (dev_button_of_code(&DEV.input, code)) {
+	case IN_ACCEPT: return PKHOT_BTN_SOUTH;
+	case IN_BACK:   return PKHOT_BTN_EAST;
+	case IN_X:      return PKHOT_BTN_NORTH;
+	case IN_Y:      return PKHOT_BTN_WEST;
+	case IN_L1:     return PKHOT_BTN_TL;
+	case IN_R1:     return PKHOT_BTN_TR;
+	case IN_L2:     return PKHOT_BTN_TL2;
+	case IN_R2:     return PKHOT_BTN_TR2;
+	case IN_SELECT: return PKHOT_BTN_SELECT;
+	case IN_START:  return PKHOT_BTN_START;
+	case IN_UP:     return PKHOT_BTN_UP;
+	case IN_DOWN:   return PKHOT_BTN_UP + 1;
+	case IN_LEFT:   return PKHOT_BTN_UP + 2;
+	case IN_RIGHT:  return PKHOT_BTN_UP + 3;
+	case IN_MENU:   return PK_BTN_MENU;
+	default:        return code;
+	}
+}
 
 /* The joypad's left stick's axis `k`, 0 its x and 1 its y, as DEV names it */
 static int stick_code(int k)
@@ -3437,17 +3463,17 @@ static void pad_home(void)
  * joypad is held. A press stamped before the joypad was taken may have
  * reached PICO-8 through it too, its let-go not: the joypad is let go of
  * again, PICO-8 has it whole, and it is taken at a later look. */
-static void vpad_event(uint16_t code, int32_t value, int64_t ms)
+static void vpad_event(uint16_t code, int32_t value, int64_t ms, bool is_menu)
 {
 	if (!vpad_held || value == 2) return;
-	if (value == 1 && ms <= vpad_grab_ms && code != menu_code && pkhot_bit(code)) {
+	if (value == 1 && ms <= vpad_grab_ms && !is_menu && pkhot_bit(code)) {
 		fprintf(stderr, "portkeys: a press as the joypad was taken; let go of it again\n");
 		vpad_let_go();
 		return;
 	}
 	vpad_forward();
-	if (code == menu_code || code == PKHOT_BTN_START)
-		zychord_key(&ZC, code == menu_code, value != 0, now_ms());
+	if (is_menu || code == PKHOT_BTN_START)
+		zychord_key(&ZC, is_menu, value != 0, now_ms());
 }
 
 /* After a resync of the joypad (resync_devices): the pad PICO-8 reads as
@@ -3465,6 +3491,7 @@ static void vpad_pad_gone(void)
 		vpad_stick_centre();
 	}
 	vpad_sent = 0;
+	vpad_hat[0] = vpad_hat[1] = 0;
 	vpad_held = false;
 	vpad_pad = -1;
 }
@@ -3796,16 +3823,41 @@ static bool keys_pass(const pk_key *keys, int nk, int64_t cutoff)
  * hotkeys too, so a table given after a menu starts from the pad as it is. */
 static void key_seen(int i, const struct input_event *e)
 {
+	const bool is_menu = e->code == menu_code;
+	const uint16_t c = is_menu ? PK_BTN_MENU : pk_code_of(e->code);
+	const int64_t ms = (int64_t)e->input_event_sec * 1000 + e->input_event_usec / 1000;
+
 	idle_input = true;
 	if (!has_menu[i]) return;
 	/* MENU by pkhot's own code for it, whatever the handheld's is */
-	hot_pending |= pkhot_key(&HOT, e->code == menu_code ? PK_BTN_MENU : e->code, e->value,
-	                         (uint64_t)((int64_t)e->input_event_sec * 1000 + e->input_event_usec / 1000));
+	hot_pending |= pkhot_key(&HOT, c, e->value, (uint64_t)ms);
 	/* ...and, while portkeys holds the joypad, to the pad PICO-8 reads at
 	 * once (vpad_event); START under MENU there is MENU+START's, so MENU let
 	 * go after it opens no menu */
-	vpad_event(e->code, e->value, (int64_t)e->input_event_sec * 1000 + e->input_event_usec / 1000);
-	if (vpad_held && e->code == PKHOT_BTN_START && e->value == 1 && K.menu_held) pkkeys_menu_state(&K, true);
+	vpad_event(c, e->value, ms, is_menu);
+	if (vpad_held && c == PKHOT_BTN_START && e->value == 1 && K.menu_held) pkkeys_menu_state(&K, true);
+}
+
+static void hat_seen(int i, const struct input_event *e)
+{
+	const int axis = e->code == ABS_HAT0X ? 0 : e->code == ABS_HAT0Y ? 1 : -1;
+	const uint16_t neg = axis ? PKHOT_BTN_UP : PKHOT_BTN_UP + 2;
+	const uint16_t pos = axis ? PKHOT_BTN_UP + 1 : PKHOT_BTN_UP + 3;
+	const int v = e->value < 0 ? -1 : e->value > 0 ? 1 : 0;
+	const int64_t ms = (int64_t)e->input_event_sec * 1000 + e->input_event_usec / 1000;
+
+	if (!DEV.sdl_pad.hat || axis < 0 || v == vpad_hat[axis]) return;
+	idle_input = true;
+	if (!has_menu[i]) return;
+	if ((vpad_hat[axis] < 0) != (v < 0)) {
+		hot_pending |= pkhot_key(&HOT, neg, v < 0 ? 1 : 0, (uint64_t)ms);
+		vpad_event(neg, v < 0 ? 1 : 0, ms, false);
+	}
+	if ((vpad_hat[axis] > 0) != (v > 0)) {
+		hot_pending |= pkhot_key(&HOT, pos, v > 0 ? 1 : 0, (uint64_t)ms);
+		vpad_event(pos, v > 0 ? 1 : 0, ms, false);
+	}
+	vpad_hat[axis] = v;
 }
 
 /* The joypad's file (the device with MENU), -1 when it is gone */
@@ -3825,9 +3877,17 @@ static uint32_t pad_held(const unsigned long *down)
 		PKHOT_BTN_UP + 1, PKHOT_BTN_UP + 2, PKHOT_BTN_UP + 3,
 	};
 	uint32_t held = 0;
-	size_t k;
 
-	for (k = 0; k < sizeof codes / sizeof codes[0]; k++)
+	if (DEV.sdl_pad.has_btn_map) {
+		for (int k = 0; k < DEV.input.n_keys; k++) {
+			const uint16_t raw = DEV.input.keys[k].code;
+
+			if (raw <= KEY_MAX && HAS(down, raw))
+				held |= pkhot_bit(pk_code_of(raw));
+		}
+		return held;
+	}
+	for (size_t k = 0; k < sizeof codes / sizeof codes[0]; k++)
 		if (HAS(down, codes[k])) held |= pkhot_bit(codes[k]);
 	/* MENU as pkhot counts it, whatever its code is here */
 	if (menu_code >= 0 && HAS(down, menu_code)) held |= pkhot_bit(PK_BTN_MENU);
@@ -3878,8 +3938,11 @@ static bool read_device(int i, pk_key *keys, int *nk, bool *unreliable, bool *pl
 				continue;
 			}
 			if (ev[k].type == EV_KEY) key_seen(i, &ev[k]);
-			/* The joypad's left stick, on to PICO-8's pad while it is held */
-			if (ev[k].type == EV_ABS && has_menu[i]) vpad_axis(ev[k].code, ev[k].value);
+			/* The joypad's hat d-pad and left stick, on to PICO-8's pad while held */
+			if (ev[k].type == EV_ABS && has_menu[i]) {
+				hat_seen(i, &ev[k]);
+				vpad_axis(ev[k].code, ev[k].value);
+			}
 			if (ev[k].type != EV_KEY || !pkkeys_relevant(&K, ev[k].code, ev[k].value)) continue;
 			if (*nk == PK_PASS_MAX) {
 				*unreliable = true;
@@ -3911,9 +3974,26 @@ static void resync_devices(bool *plugged)
 				continue;
 			}
 			if (has_menu[i]) {
+				uint32_t held = pad_held(down);
+
+				if (DEV.sdl_pad.hat) {
+					struct input_absinfo ha;
+
+					vpad_hat[0] = vpad_hat[1] = 0;
+					if (ioctl(fds[i].fd, EVIOCGABS(ABS_HAT0X), &ha) >= 0) {
+						vpad_hat[0] = ha.value < 0 ? -1 : ha.value > 0 ? 1 : 0;
+						if (vpad_hat[0] < 0) held |= pkhot_bit(PKHOT_BTN_UP + 2);
+						if (vpad_hat[0] > 0) held |= pkhot_bit(PKHOT_BTN_UP + 3);
+					}
+					if (ioctl(fds[i].fd, EVIOCGABS(ABS_HAT0Y), &ha) >= 0) {
+						vpad_hat[1] = ha.value < 0 ? -1 : ha.value > 0 ? 1 : 0;
+						if (vpad_hat[1] < 0) held |= pkhot_bit(PKHOT_BTN_UP);
+						if (vpad_hat[1] > 0) held |= pkhot_bit(PKHOT_BTN_UP + 1);
+					}
+				}
 				pkkeys_menu_state(&K, K.menu_held || (menu_code >= 0 && HAS(down, menu_code)));
 				/* and SELECT's rule from what is down now (pkhot_resync) */
-				pkhot_resync(&HOT, pad_held(down));
+				pkhot_resync(&HOT, held);
 				vpad_resync();
 			}
 		}

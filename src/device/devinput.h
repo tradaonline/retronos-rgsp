@@ -64,6 +64,9 @@ typedef struct {
 	const char *guid, *name, *crc;
 	int         dpad;
 	int         a;
+	bool        hat;          /* true: D-pad is ABS_HAT0X/Y (h0.1/h0.4/h0.8/h0.2) */
+	bool        has_btn_map;  /* true: btn_map[RM_*] gives each cap's SDL button directly */
+	signed char btn_map[10];  /* SDL button number per RM_A..RM_SELECT */
 } dev_sdl_pad;
 
 /* A table's rows and their count, for dev_input's first two */

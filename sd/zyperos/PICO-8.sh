@@ -171,7 +171,14 @@ body() {
 PAD=
 case ${ZYPEROS_SDL_PAD_DPAD:-} in
 '' | *[!0-9]*) JOY= ;;
-*) [ -n "$JOY" ] && PAD="${JOY}$(body "$ZYPEROS_SDL_PAD_DPAD")crc:${ZYPEROS_SDL_PAD_CRC:-0000},platform:Linux," ;;
+*)
+	if [ -n "$JOY" ]; then
+		if [ -n "${ZYPEROS_SDL_PAD_BODY:-}" ]; then
+			PAD="${JOY}${ZYPEROS_SDL_PAD_BODY}crc:${ZYPEROS_SDL_PAD_CRC:-0000},platform:Linux,"
+		else
+			PAD="${JOY}$(body "$ZYPEROS_SDL_PAD_DPAD")crc:${ZYPEROS_SDL_PAD_CRC:-0000},platform:Linux,"
+		fi
+	fi ;;
 esac
 [ -n "$JOY" ] || echo "pico8: no pad named (ZYPEROS_SDL_PAD); SDL's own mapping of the joypad"
 # portkeys's pad numbers its buttons as the Pixel 2's joypad does

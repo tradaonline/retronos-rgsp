@@ -3043,11 +3043,14 @@ static void gm_resume(app *a, SDL_Texture *bg)
 		 * frame stays the panel's while the resume loads, and a long load
 		 * dims it under Diatom's loading picture.
 		 *
-		 * Twice because this process alternates two pages and one present only
-		 * clears the one it lands on. Before RESUME and never after:
-		 * afterwards Diatom is drawing, and this would be a second presenter. */
+		 * Three times because Mali's swap chain on fb0 rotates through up to
+		 * three pages (diatom/port/rgsp.c, brick.c), and one present only
+		 * clears the one it lands on; two left the third holding the menu and
+		 * its top bar, flickering behind any non-full-screen game. Before
+		 * RESUME and never after: afterwards Diatom is drawing, and this would
+		 * be a second presenter. */
 		if (!bg && pv && *pv) bg = own = IMG_LoadTexture(a->r, pv);
-		for (k = 0; k < 2; k++) {
+		for (k = 0; k < 3; k++) {
 			g_frame_no++;
 			SDL_SetRenderDrawBlendMode(a->r, SDL_BLENDMODE_NONE);
 			SDL_SetRenderDrawColor(a->r, DIATOM_PAGE.r, DIATOM_PAGE.g, DIATOM_PAGE.b, 255);

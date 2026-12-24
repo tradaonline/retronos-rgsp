@@ -87,6 +87,12 @@ define RETRONOS_RGSP_UI_BUILD_CMDS
 		$(@D)/src/device/rgsp_profile.c $(@D)/src/device/rgsp_coreopts.c \
 		-o $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/portkeys \
 		-lsqlite3 -lz -lasound -lpthread -lm
+	$(TARGET_MAKE_ENV) $(TARGET_CC) -shared -fPIC -fvisibility=hidden -O2 -mcpu=cortex-a53 \
+		-Wall -Wextra -Wno-unused-parameter -std=gnu11 -D_GNU_SOURCE \
+		-I$(@D)/src -I$(@D)/diatom/include -I$(@D)/diatom/src \
+		-I$(STAGING_DIR)/usr/include/SDL2 -I$(STAGING_DIR)/usr/include \
+		$(@D)/src/p8fx/shim.c $(@D)/src/p8fx.c $(@D)/diatom/src/scale.c $(@D)/diatom/src/border.c \
+		-o $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/p8fx.so -ldl
 	$(TARGET_MAKE_ENV) $(MAKE) -C $(@D)/diatom PORT=rgsp CC="$(TARGET_CC) -mcpu=cortex-a53"
 endef
 
@@ -125,6 +131,11 @@ define RETRONOS_RGSP_UI_INSTALL_TARGET_CMDS
 	cp $(@D)/res/shaderdemo/640x480/*.png "$$P/res/shaderdemo/720x480/"; \
 	cp -R $(@D)/res/web/* "$$P/res/web/" && \
 	rm -f "$$P/res/web/icon.svg" "$$P/res/web/mark"*.svg "$$P/res/web/zyper"*.svg; \
+	mkdir -p "$$P/pico8/bin"; \
+	$(INSTALL) -m 0755 $(@D)/sd/zyperos/PICO-8.sh "$$P/pico8/PICO-8.sh"; \
+	$(INSTALL) -m 0755 $(@D)/sd/zyperos/PICO-8-wget.sh "$$P/pico8/bin/wget"; \
+	$(INSTALL) -m 0644 $(@D)/res/pico8/cover-light.png $(@D)/res/pico8/cover-dark.png $(@D)/res/pico8/icon.png "$$P/pico8/"; \
+	$(INSTALL) -m 0755 $(@D)/$(RETRONOS_RGSP_UI_BUILD_DIR)/p8fx.so "$$P/pico8/p8fx.so"; \
 	mkdir -p "$$P/portmaster"; \
 	$(INSTALL) -m 0644 $(@D)/res/portmaster/control.txt $(@D)/res/portmaster/libgl_ZyperOS.txt \
 		$(@D)/res/portmaster/mod_ZyperOS.txt $(@D)/res/portmaster/cover-dark.png \
