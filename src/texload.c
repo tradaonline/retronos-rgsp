@@ -83,6 +83,7 @@ static SDL_cond   *g_wake;
  * wait behind it, newest first as ever. */
 static SDL_cond   *g_room;
 static bool        g_running;
+static bool        g_paused;
 
 static req      g_rq[QN];
 static int      g_rq_head, g_rq_n;
@@ -190,7 +191,7 @@ static int worker(void *arg)
 		bool         drawn, gone;
 
 		SDL_LockMutex(g_lock);
-		while (g_running && g_rq_n == 0) SDL_CondWait(g_wake, g_lock);
+		while (g_running && (g_paused || g_rq_n == 0)) SDL_CondWait(g_wake, g_lock);
 		if (!g_running) { SDL_UnlockMutex(g_lock); break; }
 		/* NEWEST FIRST. A queue served oldest-first spends a fast scroll
 		 * decoding cards the cursor left several hops ago while the ones on
@@ -270,6 +271,7 @@ bool texload_start(void)
 		return false;
 	}
 	g_running = true;
+	g_paused = false;
 	for (k = 0; k < NWORKERS; k++) {
 		char name[24];
 		snprintf(name, sizeof name, "zyperos-texload%d", k);
@@ -288,11 +290,26 @@ bool texload_start(void)
 	return true;
 }
 
+void texload_game(bool on)
+{
+	if (!g_lock) {
+		g_paused = on;
+		return;
+	}
+	SDL_LockMutex(g_lock);
+	g_paused = on;
+	if (!on && g_rq_n > 0) SDL_CondBroadcast(g_wake);
+	SDL_UnlockMutex(g_lock);
+}
+
 void texload_stop(void)
 {
 	int k;
 
-	if (!g_thread[0]) return;
+	if (!g_thread[0]) {
+		g_paused = false;
+		return;
+	}
 	SDL_LockMutex(g_lock);
 	g_running = false;
 	SDL_CondBroadcast(g_wake);      /* every waiter, not one of them */
@@ -303,6 +320,7 @@ void texload_stop(void)
 		SDL_WaitThread(g_thread[k], NULL);
 		g_thread[k] = NULL;
 	}
+	g_paused = false;
 	texload_bump();              /* frees whatever was still waiting */
 	SDL_DestroyCond(g_wake);     g_wake = NULL;
 	SDL_DestroyCond(g_room);     g_room = NULL;

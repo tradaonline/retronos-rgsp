@@ -3351,7 +3351,7 @@ static void on_game_tick(void)
 	char msg[96];
 
 	/* Developer Mode's SSH, which a game does not end (see dev_ssh_tick) */
-	dev_ssh_tick();
+	dev_ssh_tick_game();
 	/* Night Mode's hour behind the game: Diatom loads its table, and this
 	 * keeps the launcher's right for when it has the display back, and the
 	 * nights in the file Diatom reads (platform.h) */
@@ -5284,6 +5284,9 @@ void tick_update_daily(bool in_game)
 		up_news("update.told", T(S_UPDATE_NEWS_AVAILABLE), v->st.version, in_game);
 	if (!v->running && v->st.state == SU_READY)
 		up_news("update.ready_told", T(S_UPDATE_NEWS_READY), v->st.version, in_game);
+	/* Never spawn curl / SquashFS downloads or SHA-256 verification while a
+	 * game or Netplay session is running; defer until back on the shelf. */
+	if (in_game) return;
 	if (g_up_channel_due && !v->running) {
 		g_up_channel_due = false;
 		up_spawn("check");
@@ -8491,9 +8494,10 @@ int main(int argc, char *argv[])
 		/* Rewritten at every boot, not only on change: it is derived, so a
 		 * card that lost it or never had one gets a correct one for free. */
 		db_write_boot_env();
-		/* Developer Mode's file for plastron's S40usbgadget, the same way */
+		/* Developer Mode's file for plastron's S40usbgadget, the same way.
+		 * usblink_release_dev runs after first frame (or before Quick-Resume
+		 * launch) so UDC bind never delays glass. */
 		if (!shot_path) usblink_sync(db_dev(), P_USERDATA);
-		if (!shot_path) usblink_release_dev(devmode_unlocked(db_dev()));
 		/* A port that is a host by default a host again, whatever a launcher
 		 * before this one (a crash) left held for a computer (usblink.h) */
 		if (!shot_path) usblink_port_start();
@@ -8871,9 +8875,13 @@ int main(int argc, char *argv[])
 	a.tint = a.sys.systems[a.sys_cursor].accent;
 	t_mark("restore place");
 
-	/* Home art decodes on texload's workers. Finished art wakes the loop. */
-	prime_window(&a, a.sys_cursor);
-	prime_home(&a);
+	/* Home art decodes on texload's workers. Finished art wakes the loop.
+	 * On live boot, defer off-screen neighbor priming until after the first
+	 * frame hits glass so workers and SD I/O never compete with frame 0. */
+	if (shot_path) {
+		prime_window(&a, a.sys_cursor);
+		prime_home(&a);
+	}
 	t_mark("card assets");
 
 	a.running = true;
@@ -9057,8 +9065,13 @@ int main(int argc, char *argv[])
 		 * the power-on did not show that video, paused. Before the launch, which only returns when
 		 * the game ends. */
 		if (!shot_path && !hand_back) resume_start();
+		if (!shot_path) usblink_release_dev(devmode_unlocked(db_dev()));
 		a.screen = SCREEN_GAMES;
 		launch(&a);
+		if (a.running) {
+			prime_window(&a, a.sys_cursor);
+			prime_home(&a);
+		}
 	}
 	/* Or, on a handheld that has never shown it, the tutorial, before the
 	 * shelf is ever drawn (DESIGN.md 11.10). Not on a start straight back
@@ -9182,15 +9195,18 @@ int main(int argc, char *argv[])
 		aout_apply(false);
 
 		/* An account answer that outlived its game, merged when it lands, and
-		 * then whatever was waiting on it sent. */
-		sync_poll();
+		 * then whatever was waiting on it sent. Deferred until after the
+		 * first frame so startup I/O and network probing never delay glass. */
+		if (last_render) {
+			sync_poll();
 
-		/* Unlocks sent in the background: apply what the account answered.
-		 * And a network that came back with unlocks waiting sends them, from
-		 * here only - never during a game (ra_flush_watch). */
-		ra_flush_poll();
-		ra_flush_watch(plat_now_ms());
-		ra_sent_news(ra_flush_take_sent());
+			/* Unlocks sent in the background: apply what the account answered.
+			 * And a network that came back with unlocks waiting sends them, from
+			 * here only - never during a game (ra_flush_watch). */
+			ra_flush_poll();
+			ra_flush_watch(plat_now_ms());
+			ra_sent_news(ra_flush_take_sent());
+		}
 
 		/* What MP4 said since the last pass - including END, which is how
 		 * the next track of an album starts while nobody is on its screen -
@@ -9199,30 +9215,32 @@ int main(int argc, char *argv[])
 		mp4_poll();
 		if (cover_answers()) redraw_now();
 
-		/* Albums straight in Music/ filed under their artists, from what the
-		 * player says their tags are; the shelf read again once anything
-		 * moved. See file_album. */
-		mp4_file_albums();
-		if (g_mp4_moved && !flat_albums_waiting()) {
-			g_mp4_moved = false;
-			rescan_all(&a);
-			redraw_now();
+		if (last_render) {
+			/* Albums straight in Music/ filed under their artists, from what the
+			 * player says their tags are; the shelf read again once anything
+			 * moved. See file_album. */
+			mp4_file_albums();
+			if (g_mp4_moved && !flat_albums_waiting()) {
+				g_mp4_moved = false;
+				rescan_all(&a);
+				redraw_now();
+			}
+			/* Files that arrived over a File Transfer behind the shelf, once
+			 * they have been still a moment, and the shelf after one ended */
+			if (xs_shelf_due()) {
+				rescan_all(&a);
+				redraw_now();
+			}
+			/* Games that came from RomM, once its downloads are over: one read
+			 * of the card for the batch (src/rommdl.h) */
+			if (!dlq_running(DLQ_ROMM) && rommdl_shelf_due(true)) {
+				rescan_all(&a);
+				redraw_now();
+			}
+			/* A save sent behind the shelf settled; what waited for the
+			 * network started once it is back (src/romm_screen.h) */
+			romm_tick();
 		}
-		/* Files that arrived over a File Transfer behind the shelf, once
-		 * they have been still a moment, and the shelf after one ended */
-		if (xs_shelf_due()) {
-			rescan_all(&a);
-			redraw_now();
-		}
-		/* Games that came from RomM, once its downloads are over: one read
-		 * of the card for the batch (src/rommdl.h) */
-		if (!dlq_running(DLQ_ROMM) && rommdl_shelf_due(true)) {
-			rescan_all(&a);
-			redraw_now();
-		}
-		/* A save sent behind the shelf settled; what waited for the
-		 * network started once it is back (src/romm_screen.h) */
-		romm_tick();
 
 		/* Auto Off is the same line as the power button, on every screen
 		 * that draws. Diatom watches it during a game, because it owns the
@@ -9274,17 +9292,19 @@ int main(int argc, char *argv[])
 
 		/* USB's questions (usb_questions), after the dark screen's turn,
 		 * so they wait for the screen to be lit rather than opening in the
-		 * dark */
-		usb_questions(&a);
-		/* Zyper's offer of Automatic, due from a USB Accessory answer
-		 * here or in MENU > USB Device: here, so never over a game */
-		if (g_usb_offer_due && a.running) usb_offer_show(&a);
-		/* A phone's USB tethering (phonelink.h): its link set up and its
-		 * lease asked for, the phone message gone once it has its address,
-		 * and the top bar's link mark as the route out comes and goes. No
-		 * File Transfer by itself (#481): MENU's USB File Transfer opens on
-		 * the link. */
-		phone_link_follow();
+		 * dark. Also deferred until after the first frame hits glass. */
+		if (last_render) {
+			usb_questions(&a);
+			/* Zyper's offer of Automatic, due from a USB Accessory answer
+			 * here or in MENU > USB Device: here, so never over a game */
+			if (g_usb_offer_due && a.running) usb_offer_show(&a);
+			/* A phone's USB tethering (phonelink.h): its link set up and its
+			 * lease asked for, the phone message gone once it has its address,
+			 * and the top bar's link mark as the route out comes and goes. No
+			 * File Transfer by itself (#481): MENU's USB File Transfer opens on
+			 * the link. */
+			phone_link_follow();
+		}
 
 		if (a.in.pressed[IN_POWER] || idle_due(&a)) { power_off(&a); break; }
 
@@ -9312,16 +9332,18 @@ int main(int argc, char *argv[])
 		 * device on past Auto Off; after px2-open's commands, which a
 		 * screensaver must not hold up. */
 		if (saver_pass(&a)) continue;
-		g_ctl_shelf_pass = true;
-		tick_theme(&a);
-		g_ctl_shelf_pass = false;
-		/* A Scraper run that ended behind the screens may have named games
-		 * and brought covers and snaps: the shelves take them here, on the
-		 * shelf's own pass, as the page's close does (scraper_screen.c) */
-		scraper_after_run(&a);
-		/* A screenshot MENU+L1 took (src/menukeys_screen.c) on its group,
-		 * read again here on the shelf's own pass, as after a game */
-		if (shots_take_new()) refresh_shots_shelf(&a);
+		if (last_render) {
+			g_ctl_shelf_pass = true;
+			tick_theme(&a);
+			g_ctl_shelf_pass = false;
+			/* A Scraper run that ended behind the screens may have named games
+			 * and brought covers and snaps: the shelves take them here, on the
+			 * shelf's own pass, as the page's close does (scraper_screen.c) */
+			scraper_after_run(&a);
+			/* A screenshot MENU+L1 took (src/menukeys_screen.c) on its group,
+			 * read again here on the shelf's own pass, as after a game */
+			if (shots_take_new()) refresh_shots_shelf(&a);
+		}
 
 		/* Back on the shelf, so any menu MENU closed is closed: put the flag
 		 * down before anything here can open another. See menu_leaving. And
@@ -9401,6 +9423,9 @@ int main(int argc, char *argv[])
 				if (!last_render) {
 					t_mark("first frame");
 					premap_home_say(&a);
+					if (!shot_path) usblink_release_dev(devmode_unlocked(db_dev()));
+					prime_window(&a, a.sys_cursor);
+					prime_home(&a);
 					start_reached_home();
 				}
 				last_render = plat_now_ms();

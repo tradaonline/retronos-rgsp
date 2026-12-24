@@ -156,9 +156,10 @@ static void dev_image_name(unsigned now)
 	g_dimg.started = now ? now : 1;
 }
 
-void dev_ssh_tick(void)
+static void dev_ssh_tick_at(bool in_game)
 {
 	unsigned now = plat_now_ms();
+	unsigned step_ms = in_game ? 2000u : 200u;
 	char keydir[CFG_STR * 2], ifn[16], wip[64];
 	sshlink_facts f;
 	sshlink_mode want;
@@ -203,19 +204,24 @@ void dev_ssh_tick(void)
 		dev_ssh_poll(now);
 		mdns_poll(now);
 	}
-	/* The port and the radio are read five times a second at most */
-	if (g_dv.at && now - g_dv.at < 200u) return;
+	/* The port and the radio are read five times a second on screens, and
+	 * once every two seconds during gameplay to avoid polling overhead. */
+	if (g_dv.at && now - g_dv.at < step_ms) return;
 	g_dv.at = now ? now : 1;
 	f.cable = plat_usb_peer() == USB_PEER_COMPUTER;
 	f.over_wifi = devmode_wifi(db_dev());
-	/* The address only when it is wanted: no getifaddrs with the choice off */
-	wip[0] = '\0';
-	f.radio = g_dv.radio = sshlink_radio(ifn, sizeof ifn, wip, f.over_wifi ? sizeof wip : 0);
-	f.cable_spent = false;                   /* sshlink_step's to say */
 	/* The Link Cable's network is the game's alone: SSH over Wi-Fi and its
-	 * name end while the link holds the radio, and come back after */
+	 * name end while the link holds the radio, and come back after. Check
+	 * before sshlink_radio() to skip getifaddrs() during Netplay/Link Cable. */
+	wip[0] = '\0';
 	f.link = link_holds_radio() || netplay_holds_radio();
-	if (f.link) wip[0] = '\0';
+	if (f.link) {
+		f.radio = g_dv.radio = false;
+	} else {
+		/* The address only when it is wanted: no getifaddrs with the choice off */
+		f.radio = g_dv.radio = sshlink_radio(ifn, sizeof ifn, wip, f.over_wifi ? sizeof wip : 0);
+	}
+	f.cable_spent = false;                   /* sshlink_step's to say */
 	{
 		sshlink_plan p = { g_dv.run ? (sshlink_mode)g_dv.mode : SSHLINK_OFF, g_dv.spent };
 
@@ -283,6 +289,9 @@ void dev_ssh_tick(void)
 		memset(g_dv.pw, 0, sizeof g_dv.pw);
 	}
 }
+
+void dev_ssh_tick(void) { dev_ssh_tick_at(false); }
+void dev_ssh_tick_game(void) { dev_ssh_tick_at(true); }
 
 /* ---- MENU > Developer Mode's page ---------------------------------------
  *

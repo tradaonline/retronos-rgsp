@@ -225,6 +225,13 @@ void plat_present(void)
 	wdog_feed();
 	plat_overlay_present(ren);
 	plat_screen_finish();
+	if (screen_tex) {
+		SDL_GetRenderDrawColor(ren, &r, &g, &b, &a);
+		show_scaled();
+		SDL_SetRenderDrawColor(ren, r, g, b, a);
+	} else {
+		SDL_RenderPresent(ren);
+	}
 	if (!shown) {
 #ifdef __linux__
 		static bool clock_logged, ready_sent;
@@ -250,13 +257,6 @@ void plat_present(void)
 #else
 		shown = true;
 #endif
-	}
-	if (screen_tex) {
-		SDL_GetRenderDrawColor(ren, &r, &g, &b, &a);
-		show_scaled();
-		SDL_SetRenderDrawColor(ren, r, g, b, a);
-	} else {
-		SDL_RenderPresent(ren);
 	}
 	fx_done = false;
 	if (bending()) SDL_SetRenderTarget(ren, screen_target());

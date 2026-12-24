@@ -550,6 +550,7 @@ void tick_update_daily(bool in_game);
 bool usb_drive_offered(void);
 bool replug_shown(void);
 void dev_ssh_tick(void);
+void dev_ssh_tick_game(void);
 void xs_tick_behind(app *a);
 void xs_end(void);
 void xfer_screen_way(app *a, int way);

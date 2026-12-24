@@ -38,6 +38,9 @@ void texload_stop(void);
 /* Whether workers decode: false before texload_start, after texload_stop,
  * and in a shot, where every card is read on the frame */
 bool texload_running(void);
+/* Pause/resume cover decode workers while a game runs so PNG decode and SD
+ * reads never compete with gameplay or Netplay. Resumed inside pause menus. */
+void texload_game(bool on);
 
 /* Everything in flight is stale from here on: the shelf it was for has been
  * rebuilt and its indices no longer mean what they meant. Results already

@@ -5,7 +5,7 @@ etc/inittab
 etc/fstab
 etc/hostname
 usr/sbin/rgsp-ui-start
-etc/init.d/datapart
+etc/init.d/usbgadget
 lib/modules/4.9.170/mali_kbase.ko
 usr/lib/libmali.so.0.20.0
 usr/lib/libEGL.so.1.4.0
@@ -15,4 +15,6 @@ usr/share/retronos/ZyperOS/zyperos.elf
 usr/share/retronos/ZyperOS/systems.cfg
 usr/share/retronos/ZyperOS/menu.ttf
 usr/share/retronos/ZyperOS/title.ttf
+usr/share/retronos/ZyperOS/hand.ttf
 usr/share/retronos/ZyperOS/singles.png
+usr/share/retronos/ZyperOS/cacert.pem

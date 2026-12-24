@@ -1,12 +1,28 @@
 #!/bin/sh
 # Retronos Anbernic RG SP Stage-2 UI launcher startup.
 # Critical path:
-#   1. Ensure /dev/input mtime > 0 for SDL2 evdev scan, boost CPU clocks for fast boot
-#   2. Load mali_kbase.ko in background while mounting / expanding p6 Roms
-#   3. Auto-expand last partition (p6 Roms) to fill the SD card on first boot,
+#   1. Early virtual mounts & symlinks in-shell (collapsed from etc/inittab)
+#   2. Ensure /dev/input mtime > 0 for SDL2 evdev scan, boost CPU clocks for fast boot
+#   3. Load mali_kbase.ko in background while mounting / expanding p6 Roms
+#   4. Auto-expand last partition (p6 Roms) to fill the SD card on first boot,
 #      then mount verified removable SD FAT32 (p6, or legacy p1) at /mnt/SDCARD
-#   4. Bind-mount /usr/share/retronos/ZyperOS -> /mnt/SDCARD/ZyperOS
-#   5. Wait for Mali driver if still loading, start Diatom + zyperos.elf
+#   5. Bind-mount /usr/share/retronos/ZyperOS -> /mnt/SDCARD/ZyperOS
+#   6. Wait for Mali driver if still loading, start Diatom + zyperos.elf
+# Deferred path (woken by /tmp/zyperos_ready FIFO after first UI frame):
+#   - Set CPU governor to ondemand, standby/VM tuning, guarded boot-update,
+#     zyperos-update confirm, macOS card marks, PPSSPP seed, Wi-Fi, BT, USB gadget.
+
+[ -c /dev/null ] || mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
+[ -e /proc/uptime ] || mount -t proc proc /proc 2>/dev/null || true
+[ -d /sys/class ] || mount -t sysfs sysfs /sys 2>/dev/null || true
+mkdir -p /dev/pts /dev/shm /run /tmp /sys/kernel/debug
+mount -a 2>/dev/null || true
+mountpoint -q /sys/kernel/debug || mount -t debugfs -o nodev,noexec,nosuid debugfs /sys/kernel/debug 2>/dev/null || true
+ln -sf /proc/self/fd /dev/fd
+ln -sf /proc/self/fd/0 /dev/stdin
+ln -sf /proc/self/fd/1 /dev/stdout
+ln -sf /proc/self/fd/2 /dev/stderr
+hostname -F /etc/hostname 2>/dev/null || true
 
 # Avoid SDL2 evdev skipping /dev/input when kernel RTC starts at epoch 0
 touch -c -d @1 /dev/input 2>/dev/null || true
@@ -101,17 +117,19 @@ for blk in /sys/class/block/mmcblk*; do
 		read -r p6_size < "$p6/size" 2>/dev/null || p6_size=0
 		tail_gap=$((disk_sectors - p6_start - p6_size))
 		do_expand=0
-		if p2_has_expand_marker "$p2_dev"; then
-			do_expand=1
-		elif [ "$tail_gap" -gt 16384 ] && [ "$p6_size" -le 262144 ]; then
-			if mount -t vfat -o ro,nosuid,nodev,noexec,noatime "/dev/${disk}p6" /mnt/SDCARD 2>/dev/null; then
-				if [ ! -d /mnt/SDCARD/Roms ] && [ ! -d /mnt/SDCARD/Saves ] &&
-				   [ ! -d /mnt/SDCARD/Bios ] && [ ! -d /mnt/SDCARD/.userdata ]; then
+		if [ "$tail_gap" -gt 16384 ]; then
+			if p2_has_expand_marker "$p2_dev"; then
+				do_expand=1
+			elif [ "$p6_size" -le 262144 ]; then
+				if mount -t vfat -o ro,nosuid,nodev,noexec,noatime "/dev/${disk}p6" /mnt/SDCARD 2>/dev/null; then
+					if [ ! -d /mnt/SDCARD/Roms ] && [ ! -d /mnt/SDCARD/Saves ] &&
+					   [ ! -d /mnt/SDCARD/Bios ] && [ ! -d /mnt/SDCARD/.userdata ]; then
+						do_expand=1
+					fi
+					umount /mnt/SDCARD 2>/dev/null || true
+				else
 					do_expand=1
 				fi
-				umount /mnt/SDCARD 2>/dev/null || true
-			else
-				do_expand=1
 			fi
 		fi
 		if [ "$do_expand" = 1 ] && command -v sfdisk >/dev/null 2>&1 && command -v mkfs.vfat >/dev/null 2>&1; then
@@ -145,6 +163,19 @@ for blk in /sys/class/block/mmcblk*; do
 				break
 			fi
 			umount /mnt/SDCARD 2>/dev/null || true
+		fi
+		# Crash-recovery: power failed after sfdisk grew p6 (tail_gap == 0)
+		# but before mkfs.vfat completed. Only mounts p2 when p6 mount failed.
+		if [ "$mounted" != 1 ] && p2_has_expand_marker "$p2_dev" && command -v mkfs.vfat >/dev/null 2>&1; then
+			printf 'Recovering interrupted first-boot format on %sp6\n' "$disk" >/tmp/expand-storage.log
+			if mkfs.vfat -F 32 -n RETRONOS "/dev/${disk}p6" >>/tmp/expand-storage.log 2>&1 &&
+			   mount -t vfat -o rw,noatime "/dev/${disk}p6" /mnt/SDCARD 2>>/tmp/expand-storage.log; then
+				printf 'RETRONOS-RGSP-PLASTRON-BASE-1\n' > /mnt/SDCARD/RETROLOG.ID
+				sync
+				clear_expand_marker "$p2_dev"
+				mounted=1
+				break
+			fi
 		fi
 	fi
 
@@ -185,21 +216,25 @@ mkdir -p /mnt/SDCARD/ZyperOS /mnt/SDCARD/.userdata/rgsp /mnt/SDCARD/.userdata/rg
          /mnt/SDCARD/Music /mnt/SDCARD/Audiobooks "/mnt/SDCARD/Menu Music"
 
 mountpoint -q /mnt/SDCARD/ZyperOS || mount --bind /usr/share/retronos/ZyperOS /mnt/SDCARD/ZyperOS
-# A boot image (p4) the OTA staged: written now, used from the next boot
-# (usr/sbin/rgsp-boot-update, .dev/boot-update.log)
-/usr/sbin/rgsp-boot-update
-# A System Update the initramfs applied: its result for MENU > System Update
-[ -x /usr/share/retronos/ZyperOS/zyperos-update ] && /usr/share/retronos/ZyperOS/zyperos-update confirm >/dev/null 2>&1
-# Keep macOS from indexing the SD card or writing .fseventsd logs (matching launch.sh card_marks)
-[ -e /mnt/SDCARD/.metadata_never_index ] || { : > /mnt/SDCARD/.metadata_never_index; } 2>/dev/null || true
-[ -e /mnt/SDCARD/.fseventsd/no_log ] || { mkdir -p /mnt/SDCARD/.fseventsd && : > /mnt/SDCARD/.fseventsd/no_log; } 2>/dev/null || true
 export USERDATA_PATH=/mnt/SDCARD/.userdata/rgsp
 [ -f "$USERDATA_PATH/.asoundrc" ] || : > "$USERDATA_PATH/.asoundrc"
 export ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$USERDATA_PATH/.asoundrc
 
+hdmi_connected_fast() {
+	for _hp in /sys/class/extcon/hdmi/state /sys/class/switch/hdmi/state; do
+		[ -r "$_hp" ] || continue
+		read -r _hst < "$_hp" 2>/dev/null || _hst=""
+		case "$_hst" in
+			1|HDMI=1|*HDMI=1*) return 0 ;;
+		esac
+		return 1
+	done
+	[ -x /usr/sbin/rgsp-hdmi ] && /usr/sbin/rgsp-hdmi connected
+}
+
 apply_hdmi() {
-	if [ -x /usr/sbin/rgsp-hdmi ] && /usr/sbin/rgsp-hdmi connected; then
-		/usr/sbin/rgsp-hdmi on
+	if hdmi_connected_fast; then
+		[ -x /usr/sbin/rgsp-hdmi ] && /usr/sbin/rgsp-hdmi on
 		if [ -f /tmp/asound-hdmi.conf ]; then
 			export ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$USERDATA_PATH/.asoundrc:/tmp/asound-hdmi.conf
 		else
@@ -212,6 +247,12 @@ apply_hdmi() {
 	fi
 }
 
+# Set up configfs USB gadget synchronously before waiting on Mali or starting
+# zyperos.elf: mkdir creates $g/UDC before linking mass_storage.0, so deferring
+# this behind /tmp/zyperos_ready raced with zyperos.elf pass 1 (errno 22 EINVAL).
+# Pure RAM configfs writes (~2 ms, zero SD I/O) overlapping mali_kbase load.
+[ -x /etc/init.d/usbgadget ] && /etc/init.d/usbgadget start >/dev/null 2>&1 || true
+
 # Ensure Mali GPU module finished loading before Diatom / zyperos.elf open fb0/EGL
 [ -n "$mali_pid" ] && wait "$mali_pid" 2>/dev/null || true
 apply_hdmi
@@ -223,14 +264,25 @@ apply_hdmi
 # for nobody.
 ifconfig lo 127.0.0.1 up 2>/dev/null || true
 
-# Set CPU governor to ondemand once zyperos.elf draws its first frame
-# (matching upstream Pixel 2 / Brick; Linux 4.9 schedutil holds Cortex-A53
-# around ~950 MHz on 60 Hz emulators even with scaling_max_freq at 1512 MHz).
+# Immediate power-LED feedback during boot
+[ -w /sys/class/power_supply/axp2202-battery/work_led ] && \
+	printf '1\n' > /sys/class/power_supply/axp2202-battery/work_led 2>/dev/null || true
+[ -w /sys/class/power_supply/axp2202-battery/lowpwr_led ] && \
+	printf '0\n' > /sys/class/power_supply/axp2202-battery/lowpwr_led 2>/dev/null || true
+
+# Deferred background bring-up: waits on /tmp/zyperos_ready FIFO (zero-CPU
+# kernel block, woken by zyperos.elf the instant its first UI frame hits the
+# screen) so zyperos.elf gets 100% of microSD bandwidth & CPU during boot.
+# Matches tg5050-ui-start. No zRAM: the RG SP's kernel is built without it
+# (reference/rgsp-kernel.config: CONFIG_ZRAM is not set, and no zram.ko).
 rm -f /tmp/zyperos_ready
 mkfifo /tmp/zyperos_ready
 (
 	read -r _ < /tmp/zyperos_ready 2>/dev/null || true
 	rm -f /tmp/zyperos_ready
+
+	# Linux 4.9 schedutil holds Cortex-A53 around ~950 MHz on 60 Hz emulators
+	# even with scaling_max_freq at 1512 MHz; settle to ondemand after frame 0.
 	for g in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
 		[ -w "$g" ] && printf 'ondemand\n' > "$g" 2>/dev/null || true
 	done
@@ -238,19 +290,21 @@ mkfifo /tmp/zyperos_ready
 		[ -w "$o/sampling_rate" ] && printf '50000\n' > "$o/sampling_rate" 2>/dev/null || true
 		[ -w "$o/up_threshold" ] && printf '80\n' > "$o/up_threshold" 2>/dev/null || true
 	done
-) &
 
-# Non-blocking background housekeeping (standby policy, page cache, PPSSPP
-# assets, Wi-Fi restore, LED). No zRAM: the RG SP's kernel is built without
-# it (reference/rgsp-kernel.config: CONFIG_ZRAM is not set, and no zram.ko
-# in its modules), so there is no swap and nothing to tune for one.
-(
 	os_sleep=/sys/class/power_supply/axp2202-battery/os_sleep
 	[ -w "$os_sleep" ] && printf '16\n' > "$os_sleep" 2>/dev/null || true
 
 	[ -w /proc/sys/vm/vfs_cache_pressure ] && printf '50\n' > /proc/sys/vm/vfs_cache_pressure 2>/dev/null || true
 	[ -w /proc/sys/vm/dirty_writeback_centisecs ] && printf '1500\n' > /proc/sys/vm/dirty_writeback_centisecs 2>/dev/null || true
 	[ -w /proc/sys/vm/dirty_expire_centisecs ] && printf '3000\n' > /proc/sys/vm/dirty_expire_centisecs 2>/dev/null || true
+
+	# A boot image (p4) the OTA staged: written now, used from the next boot
+	[ -f /mnt/SDCARD/.dev/boot-update.img ] && /usr/sbin/rgsp-boot-update
+	# A System Update the initramfs applied: its result for MENU > System Update
+	[ -x /usr/share/retronos/ZyperOS/zyperos-update ] && /usr/share/retronos/ZyperOS/zyperos-update confirm >/dev/null 2>&1 || true
+	# Keep macOS from indexing the SD card or writing .fseventsd logs (matching launch.sh card_marks)
+	[ -e /mnt/SDCARD/.metadata_never_index ] || { : > /mnt/SDCARD/.metadata_never_index; } 2>/dev/null || true
+	[ -e /mnt/SDCARD/.fseventsd/no_log ] || { mkdir -p /mnt/SDCARD/.fseventsd && : > /mnt/SDCARD/.fseventsd/no_log; } 2>/dev/null || true
 
 	if [ -d /mnt/SDCARD/ZyperOS/ppsspp ] && [ ! -f /mnt/SDCARD/Bios/PPSSPP/compat.ini ]; then
 		mkdir -p /mnt/SDCARD/Bios/PPSSPP
@@ -268,13 +322,6 @@ mkfifo /tmp/zyperos_ready
 			/etc/init.d/bluetooth start >/tmp/bt-boot.log 2>&1 &
 		fi
 	fi
-
-	[ -x /etc/init.d/usbgadget ] && /etc/init.d/usbgadget start >/dev/null 2>&1 || true
-
-	[ -w /sys/class/power_supply/axp2202-battery/work_led ] && \
-		printf '1\n' > /sys/class/power_supply/axp2202-battery/work_led 2>/dev/null || true
-	[ -w /sys/class/power_supply/axp2202-battery/lowpwr_led ] && \
-		printf '0\n' > /sys/class/power_supply/axp2202-battery/lowpwr_led 2>/dev/null || true
 ) &
 
 # Run Retronos/ZyperOS UI + Diatom

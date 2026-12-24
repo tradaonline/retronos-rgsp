@@ -147,6 +147,9 @@ $(BUILD)/snapsize-check: tools/snapsize-check.c src/snapview.c $(filter-out $(OB
 $(BUILD)/putpace-check: tools/putpace-check.c $(CHECK_OBJS) FORCE
 	$(CC) $(CFLAGS) -o $@ tools/putpace-check.c $(CHECK_OBJS) $(LDLIBS)
 
+$(BUILD)/bgpause-check: tools/bgpause-check.c $(CHECK_OBJS) FORCE
+	$(CC) $(CFLAGS) -o $@ tools/bgpause-check.c $(CHECK_OBJS) $(LDLIBS)
+
 # A measurement, not a check: the frame thread's time while a shelf lands
 # (tools/landbench.c, make landbench).
 $(BUILD)/landbench: tools/landbench.c $(CHECK_OBJS) FORCE

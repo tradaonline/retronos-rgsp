@@ -4112,6 +4112,11 @@ check-putpace:
 	@$(MAKE) --no-print-directory $(NATIVE_J) -f mk/native.mk VERSION=$(VERSION) build-native/putpace-check
 	@SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software ./build-native/putpace-check
 
+.PHONY: check-bgpause
+check-bgpause:
+	@$(MAKE) --no-print-directory $(NATIVE_J) -f mk/native.mk VERSION=$(VERSION) build-native/bgpause-check
+	@SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software ./build-native/bgpause-check
+
 # The frame thread's time while a shelf lands, for games with no art and with
 # box art (tools/landbench.c). A measurement, not in CHECKS: it prints times.
 .PHONY: landbench

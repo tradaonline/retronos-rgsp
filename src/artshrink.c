@@ -173,6 +173,7 @@ static SDL_Thread *g_thread;
 static SDL_mutex  *g_lock;
 static SDL_cond   *g_wake;
 static bool        g_stop;
+static bool        g_paused;
 static struct job *g_head, *g_tail;
 
 static int worker(void *unused)
@@ -182,7 +183,7 @@ static int worker(void *unused)
 	for (;;) {
 		struct job *j;
 
-		while (!g_stop && !g_head) SDL_CondWait(g_wake, g_lock);
+		while (!g_stop && (g_paused || !g_head)) SDL_CondWait(g_wake, g_lock);
 		if (g_stop) break;
 		j = g_head;
 		g_head = j->next;
@@ -240,11 +241,26 @@ void art_shrink(const char *path)
 	SDL_UnlockMutex(g_lock);
 }
 
+void art_shrink_game(bool on)
+{
+	if (!g_lock) {
+		g_paused = on;
+		return;
+	}
+	SDL_LockMutex(g_lock);
+	g_paused = on;
+	if (!on && g_head) SDL_CondSignal(g_wake);
+	SDL_UnlockMutex(g_lock);
+}
+
 void art_shrink_stop(void)
 {
 	struct job *j;
 
-	if (!g_thread) return;
+	if (!g_thread) {
+		g_paused = false;
+		return;
+	}
 	SDL_LockMutex(g_lock);
 	g_stop = true;
 	SDL_CondSignal(g_wake);
@@ -252,6 +268,7 @@ void art_shrink_stop(void)
 	/* Waits for the cover in hand, at most one resize, and no more. */
 	SDL_WaitThread(g_thread, NULL);
 	g_thread = NULL;
+	g_paused = false;
 
 	while ((j = g_head)) {
 		g_head = j->next;

@@ -8,6 +8,7 @@
 
 #include "aout_route.h"
 #include "app.h"
+#include "artshrink.h"
 #include "bgm.h"
 #include "biosfile.h"
 #include "dsbios.h"
@@ -55,6 +56,7 @@
 #include "startfail.h"
 #include "stats.h"
 #include "strength.h"
+#include "texload.h"
 #include "ui.h"
 #include "uisound.h"
 #include "update_screen.h"
@@ -1537,15 +1539,19 @@ static void launch_on(app *a)
 			 * from Diatom, which asks for it (LOADING) in the wait below:
 			 * this process draws it off the panel and Diatom shows it
 			 * (src/loadstate.h). */
-			/* The downloads behind the screens wait while the game runs
-			 * (src/dlq.h): no frame of it is spent on them */
+			/* The downloads and background image workers wait while the game
+			 * runs (src/dlq.h, src/artshrink.h, src/texload.h): no frame of
+			 * it is spent on them. */
 			dlq_game(true);
+			art_shrink_game(true);
+			texload_game(true);
 			for (;;) {
 				r = plat_resident_wait();
 				plat_video_reclaim();
 				if (r == RES_PAUSED) {
 					const char *why = plat_resident_paused_for();
 
+					texload_game(false);
 					g_ctl_game.paused = true;
 					/* The volume keys over it are the game's (src/levels.h):
 					 * a press down empties a cell, as in the game */
@@ -1572,10 +1578,13 @@ static void launch_on(app *a)
 					link_open = false;
 					levels_game_paused(false);
 					g_ctl_game.paused = false;
+					texload_game(true);
 					continue;
 				}
 				break;
 			}
+			texload_game(false);
+			art_shrink_game(false);
 			dlq_game(false);
 			g_ctl_game.on = false;
 			screen_shader_apply();
