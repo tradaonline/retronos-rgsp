@@ -84,6 +84,10 @@ const char *plat_flag(const char *path);   /* shared: platform.c */
 
 /* Overridable at runtime so the launcher can be pointed at a test tree. */
 extern const char *P_ROOT;     /* /mnt/SDCARD/ZyperOS      */
+/* Where the launcher keeps its place (.last, .playing: src/place.c). P_ROOT
+ * where that is a folder of the card, which System Update carries them over
+ * with; P_USERDATA where P_ROOT is the system image, mounted read-only. */
+extern const char *P_STATE;
 extern const char *P_CARD;     /* /mnt/SDCARD             */
 extern const char *P_ROMS;     /* /mnt/SDCARD/Roms        */
 extern const char *P_USERDATA; /* /mnt/SDCARD/.userdata/brick or pixel2 */

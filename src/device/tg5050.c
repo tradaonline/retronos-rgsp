@@ -21,5 +21,7 @@
 #define RK_WIFI_BUILTIN   1
 #define RK_FN_SWITCH      1
 #define RK_TG5050_POWER   1
+/* /mnt/SDCARD/ZyperOS is the root squashfs here, read-only (tg5050-ui-start) */
+#define RK_STATE_DIR      "/mnt/SDCARD/.userdata/" RK_ID
 
 #include "pixel2.c"

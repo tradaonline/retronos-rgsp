@@ -115,6 +115,10 @@
 #include <unistd.h>
 
 const char *P_ROOT = "/mnt/SDCARD/ZyperOS";
+#ifndef RK_STATE_DIR
+#define RK_STATE_DIR "/mnt/SDCARD/ZyperOS"
+#endif
+const char *P_STATE = RK_STATE_DIR;
 const char *P_CARD = "/mnt/SDCARD";
 const char *P_ROMS = "/mnt/SDCARD/Roms";
 const char *P_USERDATA = "/mnt/SDCARD/.userdata/" RK_ID;

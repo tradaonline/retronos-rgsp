@@ -3980,6 +3980,12 @@ check-homesys-setup: native
 check-recents-played: native
 	@python3 tools/recents-played-check.py
 
+# Out of a port, back on Ports, on the port, with the launcher's own folder
+# read-only (tools/port-return-check.py)
+.PHONY: check-port-return
+check-port-return: native
+	@python3 tools/port-return-check.py
+
 # A late frame left undrawn reaches Diatom when the launcher starts a Diatom
 # of its own for the game (no resident one), as RUN's frameskip=late does
 .PHONY: check-lateskip-launch

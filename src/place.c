@@ -7,6 +7,7 @@
 #include "platform.h"
 #include "shelfbuild.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -21,14 +22,17 @@ void remember_place(app *a)
 	char p[CFG_STR * 2];
 	sysview *v = &a->view[a->sys_cursor];
 	FILE *f;
-	snprintf(p, sizeof p, "%s/.last", P_ROOT);
+	snprintf(p, sizeof p, "%s/.last", P_STATE);
 	f = atomic_open(p, 0644);
-	if (!f) return;
+	if (!f) {
+		fprintf(stderr, "place: couldn't write %s: %s\n", p, strerror(errno));
+		return;
+	}
 	/* And the folder of its games the shelf showed (src/shelfdir.h), a
 	 * third line a launcher before 1.0.5 never read */
 	fprintf(f, "%s\n%s\n%s\n", a->sys.systems[a->sys_cursor].tag,
 	        v->list.count ? v->list.items[v->cursor].file : "", v->dir);
-	atomic_commit(f, p);
+	if (!atomic_commit(f, p)) fprintf(stderr, "place: couldn't keep %s\n", p);
 }
 
 /* Whether a game was running when this process last stopped.
@@ -42,7 +46,7 @@ void remember_place(app *a)
  * Beside `.last` and in the same shape, because it is the same two facts. */
 static void playing_path(char *out, size_t n)
 {
-	snprintf(out, n, "%s/.playing", P_ROOT);
+	snprintf(out, n, "%s/.playing", P_STATE);
 }
 
 void playing_set(app *a)
@@ -55,12 +59,15 @@ void playing_set(app *a)
 	if (v->list.count == 0) return;
 	playing_path(p, sizeof p);
 	f = atomic_open(p, 0644);
-	if (!f) return;
+	if (!f) {
+		fprintf(stderr, "place: couldn't write %s: %s\n", p, strerror(errno));
+		return;
+	}
 	/* The GAME's system, not the shelf's - launching from Favorites otherwise
 	 * records a system that does not own the ROM, exactly as the launch path
 	 * itself had to learn. */
 	fprintf(f, "%s\n%s\n", a->sys.systems[o].tag, v->list.items[v->cursor].file);
-	atomic_commit(f, p);
+	if (!atomic_commit(f, p)) fprintf(stderr, "place: couldn't keep %s\n", p);
 }
 
 /* The third line, "off": the power-off was asked for (playing_mark_clean).
@@ -179,7 +186,7 @@ void restore_place(app *a)
 {
 	char p[CFG_STR * 2], tag[64] = { 0 }, file[LIB_PATH] = { 0 }, dir[LIB_PATH] = { 0 };
 	FILE *f;
-	snprintf(p, sizeof p, "%s/.last", P_ROOT);
+	snprintf(p, sizeof p, "%s/.last", P_STATE);
 	f = fopen(p, "r");
 	if (!f) return;
 	if (fgets(tag, sizeof tag, f)) tag[strcspn(tag, "\r\n")] = 0;

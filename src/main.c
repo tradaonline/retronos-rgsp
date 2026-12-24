@@ -8487,7 +8487,7 @@ int main(int argc, char *argv[])
 			char last[512];
 			int moved = mp4keys_tag_migrate(db_dev()) + mp4keys_tag_migrate(db_lib());
 
-			snprintf(last, sizeof last, "%s/.last", P_ROOT);
+			snprintf(last, sizeof last, "%s/.last", P_STATE);
 			if (mp4keys_last_migrate(last)) moved++;
 			if (moved) fprintf(stderr, "mp4: %d setting(s) moved from the tag MUSE to MP4, once\n", moved);
 		}

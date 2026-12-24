@@ -128,6 +128,8 @@ const char *P_ROMS = "/mnt/SDCARD/Roms";
 #define ZYPEROS_DEVICE_ID "rgsp"
 #endif
 const char *P_USERDATA = "/mnt/SDCARD/.userdata/" ZYPEROS_DEVICE_ID;
+/* P_ROOT is the root squashfs here, read-only (rgsp-ui-start) */
+const char *P_STATE = "/mnt/SDCARD/.userdata/" ZYPEROS_DEVICE_ID;
 const char *P_SHARED = "/mnt/SDCARD/.userdata/shared";
 const char *P_WEB = "/mnt/SDCARD/ZyperOS/res/web";
 const char *P_FONT = "/mnt/SDCARD/ZyperOS/menu.ttf";

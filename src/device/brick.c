@@ -79,6 +79,7 @@ static int jack_fd = -1;    /* "audiocodec sunxi Audio Jack": the jack switch, f
 static int dbg_input;
 
 const char *P_ROOT = "/mnt/SDCARD/ZyperOS";
+const char *P_STATE = "/mnt/SDCARD/ZyperOS";
 const char *P_CARD = "/mnt/SDCARD";
 const char *P_ROMS = "/mnt/SDCARD/Roms";
 /* The card folder of the device built for: the Brick's own, or the Smart

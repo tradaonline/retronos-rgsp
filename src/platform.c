@@ -191,11 +191,12 @@ const char *plat_turbo_map(const char *tag)
 void paths_init(void)
 {
 	const char *v;
-	if ((v = getenv("ZYPEROS_ROOT"))) P_ROOT = v;
+	if ((v = getenv("ZYPEROS_ROOT"))) P_ROOT = P_STATE = v;
 	if ((v = getenv("ZYPEROS_CARD"))) P_CARD = v;
 	if ((v = getenv("ZYPEROS_ROMS"))) P_ROMS = v;
 	if ((v = getenv("ZYPEROS_USERDATA"))) P_USERDATA = v;
 	if ((v = getenv("ZYPEROS_SHARED"))) P_SHARED = v;
+	if ((v = getenv("ZYPEROS_STATE"))) P_STATE = v;   /* after ZYPEROS_ROOT, which sets it too */
 	if ((v = getenv("ZYPEROS_WEB")))    P_WEB = v;
 	if ((v = getenv("ZYPEROS_FONT"))) P_FONT = v;
 }
