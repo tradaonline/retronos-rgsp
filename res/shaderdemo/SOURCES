@@ -1,5 +1,5 @@
 # What res/shaderdemo was made from (tools/shaderdemo-check.py --write)
 461b58a8750e8da2276ef83a72441a289c567a2edb43035f26c73fdd18a81202  diatom/port/gles_shaders.h (the filters' GLSL)
 cac78522b4f65f45f8c8307e1842d6c74f4e07f68849d27aa1d2c852b1580546  res/shaders/dots.glsl
-2e794c2aa33dc23346ff3ab6dada7665756d4631b2c19c7b63e68434453a0575  res/shaders/colors.glsl
+ef62aa3c6d929b0110346efc39803ee2d47532f2b79ff6bd9ea93d54a7bda302  res/shaders/colors.glsl
 faf2e6ed17b8af0ba4d7416da7e387d07af89d6a1f068e8763b281495b7d65f5  diatom/port/brick.c (Sharp-Shimmerless on the CPU)

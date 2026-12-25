@@ -33,17 +33,14 @@ uniform float u_strength;
 in vec2 v_src;
 out vec4 o_color;
 
-// RAMP: a channel's 5-bit code's light. RESPONSE, WHITE, BLACK, LEAST: the
-// panel's matrix, its reflector's white, its black and the darkest a colour is
-// drawn, all linear. PAPER: what white comes to, for the ink. GAP: how dark the
+// CURVE: the square root of a channel's light, a curve through the 32 lights
+// measured for its 5-bit codes: within 2 levels of 255 of each on the Color, 1
+// on the Advance. RESPONSE, WHITE, BLACK, LEAST: the panel's matrix, its
+// reflector's white, its black and the darkest a colour is drawn, all linear. PAPER: what white comes to, for the ink. GAP: how dark the
 // gaps between columns and rows are. GRAIN: the reflector's sparkle through the
 // filters, a still one.
 #if defined(GBC)
-const float RAMP[32] = float[32](
-	0.0, 0.002348, 0.006913, 0.017874, 0.032976, 0.053804, 0.093036, 0.141365,
-	0.178441, 0.222873, 0.263868, 0.316267, 0.341876, 0.377409, 0.405091, 0.433653,
-	0.483199, 0.535155, 0.578444, 0.623253, 0.657854, 0.687337, 0.717405, 0.748061,
-	0.779299, 0.817553, 0.84352, 0.8765, 0.937319, 0.978899, 0.992944, 1.0);
+#define CURVE(x) (x * (1.630864 + x * (-14.146683 + x * (172.216136 + x * (-803.550659 + x * (1856.73218 + x * (-2290.872076 + x * (1447.369185 - x * 368.387647))))))))
 const mat3 RESPONSE = mat3(
 	0.641388, 0.056941, 0.087286,
 	0.109077, 0.463082, 0.074418,
@@ -55,11 +52,7 @@ const vec3 PAPER = vec3(0.704283, 0.697716, 0.671757);
 const vec2 GAP = vec2(0.6, 0.85);
 const float GRAIN = 0.03;
 #elif defined(GBA)
-const float RAMP[32] = float[32](
-	0.0, 0.000057, 0.000262, 0.000805, 0.001963, 0.006041, 0.013473, 0.027755,
-	0.044553, 0.060032, 0.082414, 0.106156, 0.133209, 0.154152, 0.176774, 0.20471,
-	0.230998, 0.259027, 0.288816, 0.320382, 0.358654, 0.399293, 0.442323, 0.487765,
-	0.541798, 0.598942, 0.659224, 0.708298, 0.789314, 0.875138, 0.948965, 1.0);
+#define CURVE(x) (x * (-0.434646 + x * (8.805496 + x * (-20.313511 + x * (19.899961 - x * 6.951304)))))
 const mat3 RESPONSE = mat3(
 	0.198242, 0.009492, 0.024496,
 	0.011923, 0.178481, 0.020612,
@@ -72,6 +65,15 @@ const vec2 GAP = vec2(0.45, 0.2);
 const float GRAIN = 0.0;
 #endif
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+
+// The light of a colour of 0 to 1. Worked out and not looked up in an array of
+// the 32: indexed by what a texel says, one is copied to each thread's own
+// memory, which the RG SP's Mali-G31 ran out of (GL_OUT_OF_MEMORY, nothing
+// drawn), and picking the numbers by a code's bits took longer than a frame.
+vec3 lit(vec3 x) {
+	vec3 r = max(CURVE(x), 0.0);
+	return r * r;
+}
 
 vec3 panel(vec3 light) {
 	return clamp(RESPONSE * light + BLACK, LEAST, WHITE);
@@ -96,8 +98,8 @@ void main() {
 	vec2 g = clamp((min(hi, b + u_inv) - max(lo, b)) * u_scale, 0.0, 1.0) * room;
 	// The code is a channel's top 5 bits; the core's own colour correction is
 	// off while this is on (diatom_options_look)
-	ivec3 code = ivec3(texture(u_tex, (m + 0.5 + u_origin) / u_size).rgb * 255.0 + 0.5) >> 3;
-	vec3 own = panel(vec3(RAMP[code.r], RAMP[code.g], RAMP[code.b]));
+	vec3 code = floor((texture(u_tex, (m + 0.5 + u_origin) / u_size).rgb * 255.0 + 0.5) / 8.0);
+	vec3 own = panel(lit(code / 31.0));
 	// Lit so that with its gaps a pixel averages to the measured colour
 	vec2 dark = GAP * room, thin = min(u_inv, 1.0);
 	float grid = thin.x * (1.0 - thin.y) * dark.x + thin.y * (1.0 - thin.x) * dark.y
@@ -118,10 +120,7 @@ void main() {
 	// lighter one, hidden by ink in front of it, less so in a gap
 	vec2 s = q + vec2(1.0, -1.0);
 	vec2 cover = clamp(min(s, u_quad - s) + 0.5, 0.0, 1.0);
-	vec3 from = texture(u_tex, (s + u_origin) / u_size).rgb * 31.0;
-	ivec3 e = min(ivec3(from), 30);
-	vec3 thrown = mix(vec3(RAMP[e.r], RAMP[e.g], RAMP[e.b]), vec3(RAMP[e.r + 1], RAMP[e.g + 1], RAMP[e.b + 1]),
-	                from - vec3(e));
+	vec3 thrown = lit(texture(u_tex, (s + u_origin) / u_size).rgb);
 	float over = ink(panel(thrown)), front = ink(own);
 	float shadow = mix(over, max(over - front, 0.0), 0.9) * cover.x * cover.y * 0.72
 	             * (1.0 - 0.55 * front * (1.0 - max(g.x, g.y))) * min(room.x, room.y);

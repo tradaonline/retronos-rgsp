@@ -433,17 +433,27 @@ static const struct { float panel[3], ink[3], dots[4], glass[3]; } DOTS_LOOK[] =
 	{ { 0.756863f, 0.760784f, 0.831373f }, { 0.058f, 0.06f, 0.098f },
 	  { 1.0f, 0.0f, 0.45f, 0.155f }, { 0.0f, 0.0f, 0.0f } },
 };
-static const struct { float ramp[32], response[9], white[3], black[3], least[3], paper[3], gap[2], grain; } COLORS_LOOK[] = {
-	{ { 0.0f, 0.002348f, 0.006913f, 0.017874f, 0.032976f, 0.053804f, 0.093036f, 0.141365f, 0.178441f, 0.222873f, 0.263868f, 0.316267f, 0.341876f, 0.377409f, 0.405091f, 0.433653f, 0.483199f, 0.535155f, 0.578444f, 0.623253f, 0.657854f, 0.687337f, 0.717405f, 0.748061f, 0.779299f, 0.817553f, 0.84352f, 0.8765f, 0.937319f, 0.978899f, 0.992944f, 1.0f },
+static const struct { float curve[8], response[9], white[3], black[3], least[3], paper[3], gap[2], grain; } COLORS_LOOK[] = {
+	{ { 1.630864f, -14.146683f, 172.216136f, -803.550659f, 1856.73218f, -2290.872076f, 1447.369185f, -368.387647f },
 	  { 0.641388f, 0.056941f, 0.087286f, 0.109077f, 0.463082f, 0.074418f, -0.051182f, 0.172693f, 0.505052f },
 	  { 0.704283f, 0.697716f, 0.671757f }, { 0.005f, 0.005f, 0.005f }, { 0.0f, 0.0f, 0.0f },
 	  { 0.704283f, 0.697716f, 0.671757f }, { 0.6f, 0.85f }, 0.03f },
-	{ { 0.0f, 0.000057f, 0.000262f, 0.000805f, 0.001963f, 0.006041f, 0.013473f, 0.027755f, 0.044553f, 0.060032f, 0.082414f, 0.106156f, 0.133209f, 0.154152f, 0.176774f, 0.20471f, 0.230998f, 0.259027f, 0.288816f, 0.320382f, 0.358654f, 0.399293f, 0.442323f, 0.487765f, 0.541798f, 0.598942f, 0.659224f, 0.708298f, 0.789314f, 0.875138f, 0.948965f, 1.0f },
+	{ { -0.434646f, 8.805496f, -20.313511f, 19.899961f, -6.951304f },
 	  { 0.198242f, 0.009492f, 0.024496f, 0.011923f, 0.178481f, 0.020612f, -0.0258f, 0.043446f, 0.204684f },
 	  { 0.213011f, 0.266982f, 0.288944f }, { 0.006208f, 0.007399f, 0.008751f },
 	  { 0.006208f, 0.007399f, 0.008751f }, { 0.190573f, 0.238818f, 0.258543f }, { 0.45f, 0.2f }, 0.0f },
 };
 static const float LUMA[3] = { 0.2126f, 0.7152f, 0.0722f };
+
+/* colors.glsl's lit(), one channel */
+static float colors_lit(int i, float x)
+{
+	float r = 0.0f;
+
+	for (int k = 7; k >= 0; k--) r = x * (COLORS_LOOK[i].curve[k] + r);
+	r = fmaxf(r, 0.0f);
+	return r * r;
+}
 
 /* colors.glsl's panel() */
 static void colors_panel(int i, const float light[3], float out[3])
@@ -520,8 +530,9 @@ static v3 shade_family(filt f, v2 px, v2 scale)
 	} else {
 		const int i = f - F_GBC;
 		const unsigned char *t = scene[(int)m[1]][(int)m[0]];
-		const float *ramp = COLORS_LOOK[i].ramp, *black = COLORS_LOOK[i].black;
-		const float r[3] = { ramp[t[0] >> 3], ramp[t[1] >> 3], ramp[t[2] >> 3] };
+		const float *black = COLORS_LOOK[i].black;
+		const float r[3] = { colors_lit(i, (float)(t[0] >> 3) / 31.0f), colors_lit(i, (float)(t[1] >> 3) / 31.0f),
+		                     colors_lit(i, (float)(t[2] >> 3) / 31.0f) };
 		float gap[2], thin[2], own[3], from[3], cast[3];
 
 		for (int k = 0; k < 2; k++) {
@@ -542,10 +553,7 @@ static v3 shade_family(filt f, v2 px, v2 scale)
 		colors_panel(i, r, own);
 		if (f == F_GBC) high = mixf(high, 1.4f, smoothf(0.54f, 0.7f, fmaxf(own[0], fmaxf(own[1], own[2]))));
 		for (int k = 0; k < 3; k++) {
-			const float v = raw[k] * 31.0f;
-			const int e = v < 30.0f ? (int)v : 30;
-
-			from[k] = mixf(ramp[e], ramp[e + 1], v - (float)e);
+			from[k] = colors_lit(i, raw[k]);
 		}
 		colors_panel(i, from, cast);
 		const float over = colors_ink(i, cast), front = colors_ink(i, own);
