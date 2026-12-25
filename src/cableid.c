@@ -3,6 +3,7 @@
 #include "cableid.h"
 
 #include <arpa/inet.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <ifaddrs.h>
 #include <netinet/in.h>
@@ -251,7 +252,8 @@ static void parents_of(const char *path)
 }
 
 /* `value` kept at `path` unless a value is there already: written beside
- * it, then linked in, which never replaces one. What `path` holds after,
+ * it, then linked in, which never replaces one (moved in on a card with no
+ * links). What `path` holds after,
  * into `out`; false when it holds nothing. */
 static bool keep_at(const char *path, const char *value, char *out, size_t n)
 {
@@ -266,7 +268,15 @@ static bool keep_at(const char *path, const char *value, char *out, size_t n)
 
 		close(fd);
 		/* Taken already (EEXIST): the one there is read back below */
-		if (whole && link(tmp, path) != 0) { }
+		if (whole && link(tmp, path) != 0 && errno != EEXIST &&
+		    access(path, F_OK) != 0) {
+			/* A card in FAT or exFAT has no links (EPERM): moved in
+			 * instead. Without this nothing was ever kept there, and each
+			 * start made another value and waited for the card to take a
+			 * file it then lost. */
+			if (rename(tmp, path) != 0)
+				fprintf(stderr, "cable: couldn't keep %s: %s\n", path, strerror(errno));
+		}
 		unlink(tmp);
 	}
 	return read_word(path, out, n) && made_ok(out);
