@@ -1145,6 +1145,66 @@ ja = 反射型 LCD
 it = LCD senza luce
 vi = LCD không đèn nền
 
+[gamemenu.shader_dmg]
+note = The Shader row's value on the Game Boy only: the first Game Boy's own screen. The console's own name, as its makers write it in each language.
+en = Game Boy
+zh-Hans = Game Boy
+es = Game Boy
+pt-BR = Game Boy
+fr = Game Boy
+de = Game Boy
+ja = ゲームボーイ
+it = Game Boy
+vi = Game Boy
+
+[gamemenu.shader_pocket]
+note = The Shader row's value on the Game Boy only: the Game Boy Pocket's screen. The console's own name, as its makers write it in each language.
+en = Game Boy Pocket
+zh-Hans = Game Boy Pocket
+es = Game Boy Pocket
+pt-BR = Game Boy Pocket
+fr = Game Boy Pocket
+de = Game Boy Pocket
+ja = ゲームボーイポケット
+it = Game Boy Pocket
+vi = Game Boy Pocket
+
+[gamemenu.shader_light]
+note = The Shader row's value on the Game Boy only: the Game Boy Light's screen, a model with its own turquoise light. The console's own name, as its makers write it in each language.
+en = Game Boy Light
+zh-Hans = Game Boy Light
+es = Game Boy Light
+pt-BR = Game Boy Light
+fr = Game Boy Light
+de = Game Boy Light
+ja = ゲームボーイライト
+it = Game Boy Light
+vi = Game Boy Light
+
+[gamemenu.shader_gbc]
+note = The Shader row's value on the Game Boy Color only: that console's own screen. The console's own name, as its makers write it in each language.
+en = Game Boy Color
+zh-Hans = Game Boy Color
+es = Game Boy Color
+pt-BR = Game Boy Color
+fr = Game Boy Color
+de = Game Boy Color
+ja = ゲームボーイカラー
+it = Game Boy Color
+vi = Game Boy Color
+
+[gamemenu.shader_gba]
+note = The Shader row's value on the Game Boy Advance only: the first model's screen. The console's own name, as its makers write it in each language.
+en = Game Boy Advance
+zh-Hans = Game Boy Advance
+es = Game Boy Advance
+pt-BR = Game Boy Advance
+fr = Game Boy Advance
+de = Game Boy Advance
+ja = ゲームボーイアドバンス
+it = Game Boy Advance
+vi = Game Boy Advance
+
 [gamemenu.shader_off_note]
 note = Under the Shader list's picture: what Off does to a game's pixels at a size the screen cannot divide evenly. One short line.
 en = Sharp pixels, some a little wider than others.
@@ -1228,6 +1288,66 @@ de = Kein Licht dahinter: weiße Pixel zeigen den Bildschirm.
 ja = 背面の光なし。白い画素は画面そのもの。
 it = Senza luce dietro: i pixel bianchi mostrano lo schermo.
 vi = Không có đèn nền: pixel trắng hiện màu màn hình.
+
+[gamemenu.shader_dmg_note]
+note = Under the Shader list's picture: the first Game Boy's screen. One short line.
+en = Dark dots and their shadow on yellow-green.
+zh-Hans = 黄绿色屏幕上的深色点和阴影。
+es = Puntos oscuros y su sombra sobre verde amarillento.
+pt-BR = Pontos escuros e sua sombra em verde-oliva.
+fr = Des points sombres et leur ombre sur du vert-jaune.
+de = Dunkle Punkte mit Schatten auf Gelbgrün.
+ja = 黄緑の画面に濃いドットとその影。
+it = Punti scuri e la loro ombra su verde giallastro.
+vi = Chấm đậm có bóng đổ trên nền xanh vàng.
+
+[gamemenu.shader_pocket_note]
+note = Under the Shader list's picture: the Game Boy Pocket's screen. One short line.
+en = Black dots and their shadow on olive grey.
+zh-Hans = 灰绿色屏幕上的黑色点和阴影。
+es = Puntos negros y su sombra sobre gris oliva.
+pt-BR = Pontos pretos e sua sombra em cinza-oliva.
+fr = Des points noirs et leur ombre sur du gris olive.
+de = Schwarze Punkte mit Schatten auf Olivgrau.
+ja = オリーブがかった灰色の画面に黒いドットとその影。
+it = Punti neri e la loro ombra su grigio oliva.
+vi = Chấm đen có bóng đổ trên nền xám ô liu.
+
+[gamemenu.shader_light_note]
+note = Under the Shader list's picture: the Game Boy Light's screen, lit turquoise. One short line.
+en = The Pocket's dots on a turquoise light.
+zh-Hans = 青绿色背光上的 Pocket 像素点。
+es = Los puntos de la Pocket sobre luz turquesa.
+pt-BR = Os pontos do Pocket sobre luz turquesa.
+fr = Les points de la Pocket sur une lumière turquoise.
+de = Die Punkte des Pocket auf türkisem Licht.
+ja = 青緑の光に浮かぶポケットのドット。
+it = I punti del Pocket su una luce turchese.
+vi = Chấm của máy Pocket trên nền sáng xanh ngọc.
+
+[gamemenu.shader_gbc_note]
+note = Under the Shader list's picture: the Game Boy Color's screen, with no light behind it. One short line.
+en = Its soft colors, with a fine sparkle.
+zh-Hans = 柔和的色彩，带细微闪光。
+es = Sus colores suaves, con un brillo fino.
+pt-BR = Suas cores suaves, com um brilho fino.
+fr = Ses couleurs douces, avec un fin scintillement.
+de = Seine sanften Farben mit feinem Glitzern.
+ja = やわらかな色と細かなきらめき。
+it = I suoi colori tenui, con un fine luccichio.
+vi = Màu dịu của máy, có hạt lấp lánh nhỏ.
+
+[gamemenu.shader_gba_note]
+note = Under the Shader list's picture: the first Game Boy Advance's screen, with no light behind it. One short line.
+en = The first model's cool, muted colors.
+zh-Hans = 初代机型偏冷、柔和的色彩。
+es = Los colores fríos y apagados del primer modelo.
+pt-BR = As cores frias e suaves do primeiro modelo.
+fr = Les couleurs froides et sourdes du premier modèle.
+de = Die kühlen, matten Farben des ersten Modells.
+ja = 初代モデルの、青みがかった控えめな色。
+it = I colori freddi e smorzati del primo modello.
+vi = Màu trầm, hơi lạnh của đời máy đầu tiên.
 
 [gamemenu.shader_screens_note]
 note = Under MENU's Shader list, the same for every choice: that row is for ZyperOS's own screens (the home, the shelves, the menus) while no game is on; each system chooses its games' shader in its own menu. The choice under the cursor shows on the whole screen. Two short lines at most.

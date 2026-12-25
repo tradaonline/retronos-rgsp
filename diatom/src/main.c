@@ -1273,6 +1273,7 @@ static void apply_display(int mode, diatom_filter filter)
 
 	g_mode   = mode;
 	g_filter = filter;
+	diatom_options_look(filter);
 	g_dst = diatom_scale_rect(diatom_modes[mode].mode, g_base_w, g_base_h,
 	                          g_base_aspect, g_caps.surface_w, g_caps.surface_h);
 	/* A handheld's frame puts the game in its window (border_set) */
@@ -4742,6 +4743,7 @@ int main(int argc, char **argv)
 	 * hardware 2026-08-26 by asking with no game loaded. */
 	g_mode   = start_mode;
 	g_filter = start_filter;
+	diatom_options_look(start_filter);
 	set_strength(start_strength);
 
 	if (!g_policy.system_dir) g_policy.system_dir = ".";

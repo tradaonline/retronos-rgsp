@@ -136,6 +136,9 @@ DEMO=$(sed -n 's/^ZYDEV_SHADERDEMO = *//p' "$DEVFILE")
 DEMO=${DEMO:-1024x768}
 mkdir -p "$P/res/shaderdemo/$DEMO"
 cp "$ROOT/res/shaderdemo/$DEMO/"*.png "$P/res/shaderdemo/$DEMO/"
+# The Game Boy family's own screens, which Diatom reads beside itself
+mkdir -p "$P/res/shaders"
+cp "$ROOT/res/shaders/"*.glsl "$P/res/shaders/"
 # Wi-Fi File Transfer's page. The launcher serves these off the card at P_WEB, so a
 # payload without them is a card whose transfer screen starts a server and then
 # answers its own page with a 404, which only shows on a built card - the

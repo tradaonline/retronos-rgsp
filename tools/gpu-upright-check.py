@@ -111,7 +111,8 @@ def run(cc, B):
             return 1
         if r.stderr.strip():
             print(r.stderr.strip())
-        r = subprocess.run([str(exe), str(B)], cwd=ROOT, capture_output=True, text=True)
+        r = subprocess.run([str(exe), str(B)], cwd=ROOT, capture_output=True, text=True,
+                           env=dict(os.environ, DIATOM_SHADERS=str(ROOT / "res/shaders")))
         out = r.stdout.strip()
         if r.returncode == 77:
             return skip(out.replace("skipped: ", "", 1) or "no OpenGL ES 3 here")

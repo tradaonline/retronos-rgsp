@@ -346,6 +346,25 @@ int main(void)
 	/* Nothing past the last option's lines */
 	check(!strncmp(g_line[g_n - 1], "OPTION\tkey=wordy\t", 17), "and the lines end with the last option");
 
+	/* A Game Boy's own screen on: the core draws grey, told once, and what
+	 * the player chose is still what a menu is given */
+	diatom_options_take_update();
+	diatom_options_look(DIATOM_FILTER_DMG);
+	check(diatom_options_take_update(), "a Game Boy screen tells the core its options changed");
+	check(!strcmp(diatom_options_get("gambatte_gb_internal_palette"), "GBC - Grayscale"),
+	      "and the core is answered with the grey palette");
+	diatom_options_look(DIATOM_FILTER_POCKET);
+	check(!diatom_options_take_update(), "another of them changes nothing for the core");
+	gather("gambatte_gb_internal_palette", vals, labs, sizeof vals, &more);
+	for (i = 0; i < g_n; i++)
+		if (strstr(g_line[i], "key=gambatte_gb_internal_palette\tvalue=GB - DMG\t")) break;
+	check(i < g_n, "a menu still shows the player's palette");
+	diatom_options_look(DIATOM_FILTER_GBC);
+	check(diatom_options_take_update() &&
+	      !strcmp(diatom_options_get("gambatte_gb_internal_palette"), "GB - DMG"),
+	      "it is the player's again once the screen goes");
+	diatom_options_look(DIATOM_FILTER_NEAREST);
+
 	legacy();
 
 	printf("options: %d passed, %d failed\n", g_pass, g_fail);

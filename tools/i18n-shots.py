@@ -934,6 +934,12 @@ SHOT_SETTINGS["system-menu-shader-list-gba"] = {"shader.GBA": "lcd-unlit"}
 EXTRA.setdefault("system-menu-shader-list-snes", ("demo", "SNES", ["--screen", "games", "--menu", "Shader",
                                                                    "--press", "a"]))
 SHOT_SETTINGS["system-menu-shader-list-snes"] = {"shader.SNES": "lcd-unlit"}
+# The Game Boy family's own screens, each for its one system: the Game Boy's
+# three on its shelf's list, the Color's and the Advance's on theirs
+for _tag, _name in (("GB", "pocket"), ("GBC", "gbc"), ("GBA", "gba")):
+    EXTRA.setdefault("system-menu-shader-list-own-" + _tag.lower(),
+                     ("demo", _tag, ["--screen", "games", "--menu", "Shader", "--press", "a"]))
+    SHOT_SETTINGS["system-menu-shader-list-own-" + _tag.lower()] = {"shader." + _tag: _name}
 EXTRA.setdefault("menu-shader-list-unlit", ("demo", "PS1", ["--menu", "Shader", "--press", "a"]))
 SHOT_SETTINGS["menu-shader-list-unlit"] = {"launcher_shader": "lcd-unlit"}
 

@@ -308,6 +308,73 @@ static void draw_low_battery(bool turned)
 	}
 }
 
+/* The Game Boy family's own screens' shaders are not Diatom's: they are GPL
+ * files of the host's, <file>.glsl in res/shaders beside this program (or in
+ * $DIATOM_SHADERS), so Diatom's license stays its own. Each holds a few looks,
+ * chosen by a #define before it, and its Strength under SOFT. */
+static const struct { const char *file, *look; } FAMILY[DIATOM_FILTER_COUNT] = {
+	[DIATOM_FILTER_DMG]    = { "dots",   "DMG" },
+	[DIATOM_FILTER_POCKET] = { "dots",   "POCKET" },
+	[DIATOM_FILTER_LIGHT]  = { "dots",   "LIGHT" },
+	[DIATOM_FILTER_GBC]    = { "colors", "GBC" },
+	[DIATOM_FILTER_GBA]    = { "colors", "GBA" },
+};
+
+/* Filter f's shader from its file, malloc'd, or NULL with the reason logged */
+static char *family_source(diatom_filter f, bool soft)
+{
+	const char *dir = getenv("DIATOM_SHADERS");
+	char exe[384], path[512], *src;
+	ssize_t n;
+	size_t head, got;
+	long size;
+	FILE *fp;
+
+	if (dir) {
+		snprintf(path, sizeof path, "%s/%s.glsl", dir, FAMILY[f].file);
+	} else {
+		n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+		if (n <= 0) {
+			port_logf(DIATOM_LOG_ERROR, PORT_NAME ": where this program is: %s", strerror(errno));
+			return NULL;
+		}
+		exe[n] = '\0';
+		*strrchr(exe, '/') = '\0';
+		snprintf(path, sizeof path, "%s/res/shaders/%s.glsl", exe, FAMILY[f].file);
+	}
+	fp = fopen(path, "rb");
+	if (!fp || fseek(fp, 0, SEEK_END) != 0 || (size = ftell(fp)) <= 0 || fseek(fp, 0, SEEK_SET) != 0) {
+		port_logf(DIATOM_LOG_ERROR, PORT_NAME ": %s: %s", path, strerror(errno));
+		if (fp) fclose(fp);
+		return NULL;
+	}
+	src = malloc((size_t)size + 96);
+	if (!src) { fclose(fp); return NULL; }
+	head = (size_t)sprintf(src, "#version 300 es\n#define %s 1\n%s", FAMILY[f].look, soft ? "#define SOFT 1\n" : "");
+	got = fread(src + head, 1, (size_t)size, fp);
+	fclose(fp);
+	if (got != (size_t)size) {
+		port_logf(DIATOM_LOG_ERROR, PORT_NAME ": %s: read %zu of %ld bytes", path, got, size);
+		free(src);
+		return NULL;
+	}
+	src[head + got] = '\0';
+	return src;
+}
+
+/* Filter f's program, or 0 */
+static GLuint filter_link(diatom_filter f, bool soft)
+{
+	char *src;
+	GLuint p;
+
+	if (!FAMILY[f].file) return link_program(soft ? *SOFT_SHADER[f] : *FILTER_SHADER[f]);
+	if (!(src = family_source(f, soft))) return 0;
+	p = link_program(src);
+	free(src);
+	return p;
+}
+
 /* The final pass's program for a filter, linked the first time it is asked
  * for rather than at start: Diatom starts with the device, and six programs
  * nobody may choose are time spent then, where one link as the game the
@@ -320,9 +387,9 @@ static GLuint filter_prog(diatom_filter f, int strength, bool *soft)
 	if (f <= DIATOM_FILTER_NEAREST || f >= DIATOM_FILTER_COUNT) return g_prog_plain;
 	/* Under 100%: the soft program, linked the same way. One that fails
 	 * draws the filter at full, which is closer than nearest. */
-	if (strength < 100 && SOFT_SHADER[f]) {
+	if (strength < 100 && (SOFT_SHADER[f] || FAMILY[f].file)) {
 		if (!g_prog_soft[f] && !g_soft_failed[f]) {
-			g_prog_soft[f] = link_program(*SOFT_SHADER[f]);
+			g_prog_soft[f] = filter_link(f, true);
 			g_soft_failed[f] = !g_prog_soft[f];
 			if (g_soft_failed[f])
 				port_logf(DIATOM_LOG_ERROR, PORT_NAME ": filter %d's strength did not link; full", (int)f);
@@ -333,7 +400,7 @@ static GLuint filter_prog(diatom_filter f, int strength, bool *soft)
 		}
 	}
 	if (!g_prog_filter[f] && !g_prog_failed[f]) {
-		g_prog_filter[f] = link_program(*FILTER_SHADER[f]);
+		g_prog_filter[f] = filter_link(f, false);
 		g_prog_failed[f] = !g_prog_filter[f];
 		if (g_prog_failed[f])
 			port_logf(DIATOM_LOG_ERROR, PORT_NAME ": filter %d did not link; nearest", (int)f);

@@ -84,6 +84,8 @@ def sources():
         "diatom/port/gles_shaders.h (the filters' GLSL)":
             between(ROOT / "diatom/port/gles_shaders.h", "static const char *SHIMMERLESS_SHADER",
                     "/* Each filter's shader, in diatom_filter's order"),
+        "res/shaders/dots.glsl": (ROOT / "res/shaders/dots.glsl").read_text(encoding="utf-8"),
+        "res/shaders/colors.glsl": (ROOT / "res/shaders/colors.glsl").read_text(encoding="utf-8"),
         "diatom/port/brick.c (Sharp-Shimmerless on the CPU)": brick_block(ROOT / "diatom/port/brick.c"),
     }
     return {k: hashlib.sha256(v.encode("utf-8")).hexdigest() for k, v in parts.items()}

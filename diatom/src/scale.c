@@ -68,6 +68,16 @@ const diatom_filter_info diatom_filters[DIATOM_FILTER_COUNT] = {
 	  "a handheld LCD's grid, Sharp-Shimmerless underneath" },
 	{ "lcd-unlit",   DIATOM_FILTER_LCD_UNLIT,
 	  "the LCD's grid with no backlight: light pixels show the backing" },
+	{ "dmg",         DIATOM_FILTER_DMG,
+	  "the Game Boy's screen: dots and their shadow on yellow-green" },
+	{ "pocket",      DIATOM_FILTER_POCKET,
+	  "the Game Boy Pocket's: the same on pale grey-green" },
+	{ "light",       DIATOM_FILTER_LIGHT,
+	  "the Game Boy Light's: the same on its turquoise light" },
+	{ "gbc",         DIATOM_FILTER_GBC,
+	  "the Game Boy Color's screen: its measured colours, grid and grain" },
+	{ "gba",         DIATOM_FILTER_GBA,
+	  "the first Game Boy Advance's: its measured colours and grid" },
 };
 
 int diatom_filter_index(const char *name)

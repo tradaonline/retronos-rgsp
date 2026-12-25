@@ -575,6 +575,13 @@ int main(int argc, char **argv)
 		{ DIATOM_FILTER_LCD, "LCD Grid", 100 },
 		{ DIATOM_FILTER_LCD, "LCD Grid at 30%", 30 },
 		{ DIATOM_FILTER_LCD_UNLIT, "LCD No Backlight", 100 },
+		{ DIATOM_FILTER_DMG, "Game Boy", 100 },
+		{ DIATOM_FILTER_POCKET, "Game Boy Pocket", 100 },
+		{ DIATOM_FILTER_LIGHT, "Game Boy Light", 100 },
+		{ DIATOM_FILTER_LIGHT, "Game Boy Light at 50%", 50 },
+		{ DIATOM_FILTER_GBC, "Game Boy Color", 100 },
+		{ DIATOM_FILTER_GBC, "Game Boy Color at 50%", 50 },
+		{ DIATOM_FILTER_GBA, "Game Boy Advance", 100 },
 	};
 	const char *dir = argc > 1 ? argv[1] : "/tmp";
 	char path[512];

@@ -402,9 +402,57 @@ void diatom_options_define_vars(const struct retro_variable *vars)
 	log_(DIATOM_LOG_INFO, "options: core declared %d (legacy format)", g_active->n);
 }
 
+/* The Game Boy family's own screens (port/gles_draw.h, FAMILY) lay the panel's
+ * colours over the core's picture, so the core must not have done it already:
+ * the Game Boy's grey, the Color's and the Advance's with no colour
+ * correction. While such a filter is on, these answer the core in place of
+ * the value the table holds, which stays what the player chose: Core Settings
+ * shows that, and it is back the moment the filter goes. A value the core
+ * does not offer is not said. */
+static const struct { bool dots; const char *key, *value; } LOOK[] = {
+	{ true,  "gambatte_gb_colorization",      "internal" },
+	{ true,  "gambatte_gb_internal_palette",  "GBC - Grayscale" },
+	{ true,  "mgba_gb_colors",                "Grayscale" },
+	{ false, "gambatte_gbc_color_correction", "disabled" },
+	{ false, "mgba_color_correction",         "OFF" },
+	{ false, "gpsp_color_correction",         "disabled" },
+};
+static diatom_filter g_look;
+
+static const char *look_value(diatom_filter f, const diatom_option *o)
+{
+	const bool dots = f >= DIATOM_FILTER_DMG && f <= DIATOM_FILTER_LIGHT;
+	size_t i;
+
+	if (!dots && f != DIATOM_FILTER_GBC && f != DIATOM_FILTER_GBA) return NULL;
+	for (i = 0; i < sizeof LOOK / sizeof LOOK[0]; i++)
+		if (LOOK[i].dots == dots && !strcmp(LOOK[i].key, o->key) && offered(o, LOOK[i].value))
+			return LOOK[i].value;
+	return NULL;
+}
+
+void diatom_options_look(diatom_filter filter)
+{
+	const diatom_filter was = g_look;
+	int i;
+
+	g_look = filter;
+	if (!g_active || was == filter) return;
+	/* The core asks again only when told something changed */
+	for (i = 0; i < g_active->n; i++) {
+		const diatom_option *o = &g_active->opt[i];
+		const char *a = look_value(was, o), *b = look_value(filter, o);
+
+		if (strcmp(a ? a : o->value, b ? b : o->value)) g_active->dirty = true;
+	}
+}
+
 const char *diatom_options_get(const char *key)
 {
 	diatom_option *o = find(key);
+	const char *look = o ? look_value(g_look, o) : NULL;
+
+	if (look) return look;
 	return (o && o->value[0]) ? o->value : NULL;
 }
 

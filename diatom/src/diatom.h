@@ -273,6 +273,10 @@ void        diatom_options_define(const struct retro_core_option_definition *def
 void        diatom_options_define_intl(const struct retro_core_options_intl *in);
 void        diatom_options_define_vars(const struct retro_variable *vars);
 const char *diatom_options_get(const char *key);
+/* The filter now drawn: the Game Boy family's own screens (DIATOM_FILTER_DMG
+ * to _GBA) put the panel's colours on themselves, so while one is on the core
+ * is answered with its plain picture (options.c) */
+void        diatom_options_look(diatom_filter filter);
 bool        diatom_options_set(const char *key, const char *value);
 bool        diatom_options_take_update(void);   /* consumes the flag */
 void        diatom_options_list(void);

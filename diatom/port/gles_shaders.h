@@ -271,7 +271,8 @@ static const char *CRT_CURVED_SHADER = CRT_SHADER_SRC("#define WARP 1\n", "", ""
 static const char *CRT_SOFT_SHADER = CRT_SHADER_SRC("", CRT_SOFT, CRT_SOFT_MIX);
 static const char *CRT_CURVED_SOFT_SHADER = CRT_SHADER_SRC("#define WARP 1\n", CRT_SOFT, CRT_SOFT_MIX);
 
-/* Each filter's shader, in diatom_filter's order; nearest is the sampler's
+/* Each filter's shader, in diatom_filter's order (the Game Boy family's own
+ * screens have none here: gles_draw.h reads theirs); nearest is the sampler's
  * own (PLAIN_SHADER), the rest are shaders over a LINEAR sampler. A shader
  * to come is a row here and in diatom_filters. */
 static const char *const *const FILTER_SHADER[DIATOM_FILTER_COUNT] = {

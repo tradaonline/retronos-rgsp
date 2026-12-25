@@ -198,6 +198,11 @@ static const struct { const char *name; str_id text; bool gpu; const char *only;
 	{ "scanlines",   S_GAMEMENU_SHADER_SCANLINES,    true,  NULL },
 	{ "lcd",         S_GAMEMENU_SHADER_LCD,          true,  NULL },
 	{ "lcd-unlit",   S_GAMEMENU_SHADER_LCD_UNLIT,    true,  " GB GBC GBA " },
+	{ "dmg",         S_GAMEMENU_SHADER_DMG,          true,  " GB " },
+	{ "pocket",      S_GAMEMENU_SHADER_POCKET,       true,  " GB " },
+	{ "light",       S_GAMEMENU_SHADER_LIGHT,        true,  " GB " },
+	{ "gbc",         S_GAMEMENU_SHADER_GBC,          true,  " GBC " },
+	{ "gba",         S_GAMEMENU_SHADER_GBA,          true,  " GBA " },
 };
 #define SHADER_COUNT ((int)(sizeof SHADERS / sizeof SHADERS[0]))
 

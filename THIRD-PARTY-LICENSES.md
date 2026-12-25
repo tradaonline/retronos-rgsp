@@ -49,6 +49,14 @@ Diatom and for plastron, the Linux system under ZyperOS, and ZyperOS's own
     *"PUBLIC DOMAIN CRT-STYLED SCALAR - 20180120b"*, from libretro's
     glsl-shaders (https://github.com/libretro/glsl-shaders at a350698,
     `crt/shaders/crt-lottes-fast.glsl`): **public domain**.
+- **The Game Boy family's own screens** (the Shader rows' Game Boy, Game Boy
+  Pocket, Game Boy Light, Game Boy Color and Game Boy Advance) are not
+  Diatom's code: `res/shaders/dots.glsl` and `res/shaders/colors.glsl`,
+  shipped as `ZyperOS/res/shaders/`, which Diatom reads as files when one is
+  chosen. They are Prashant Vaibhav's Authentic LCD shaders
+  (https://github.com/pvaibhav/authentic-shaders at f23fb4f), after
+  Harlequin's gameboy shader in libretro's glsl-shaders, changed for
+  Retronos, under the **GPL-3.0**.
 
 ---
 

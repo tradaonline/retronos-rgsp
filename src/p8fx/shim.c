@@ -235,9 +235,10 @@ static void look_poll(void)
 		g.mtime = st.st_mtim;
 	}
 	if (!there || !p8fx_look_read(g.path, &l)) p8fx_look_default(&l);
-	/* A shader Diatom has not, or not for PICO-8 (LCD No Backlight): Off */
+	/* A shader Diatom has not, or not for PICO-8 (LCD No Backlight and the
+	 * Game Boy family's, last in diatom_filter): Off */
 	f = diatom_filter_index(l.shader);
-	if (f < 0 || f == DIATOM_FILTER_LCD_UNLIT) {
+	if (f < 0 || f >= DIATOM_FILTER_LCD_UNLIT) {
 		if (strcmp(l.shader, "nearest")) say("no shader \"%s\"; Off", l.shader);
 		f = DIATOM_FILTER_NEAREST;
 	}
