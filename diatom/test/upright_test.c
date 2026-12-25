@@ -579,6 +579,7 @@ int main(int argc, char **argv)
 		{ DIATOM_FILTER_POCKET, "Game Boy Pocket", 100 },
 		{ DIATOM_FILTER_LIGHT, "Game Boy Light", 100 },
 		{ DIATOM_FILTER_LIGHT, "Game Boy Light at 50%", 50 },
+		{ DIATOM_FILTER_FROST, "Frost 1280", 100 },
 		{ DIATOM_FILTER_GBC, "Game Boy Color", 100 },
 		{ DIATOM_FILTER_GBC, "Game Boy Color at 50%", 50 },
 		{ DIATOM_FILTER_GBA, "Game Boy Advance", 100 },

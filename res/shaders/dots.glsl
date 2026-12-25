@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
-// The Game Boy's, the Pocket's and the Light's screens: dots of ink over a lit
-// panel, their shadow on it.
+// The Game Boy's, the Pocket's and the Light's screens, and one after the Nokia
+// 1280's: dots of ink over a lit panel, their shadow on it.
 //
 // From Authentic LCD shaders, Copyright Prashant Vaibhav, GPL-3.0
 // (https://github.com/pvaibhav/authentic-shaders, nextui/src/shaders.py and
@@ -10,6 +10,8 @@
 // them; the gap keeps its width at a scale that is not whole; and Strength.
 // The dots are Harlequin's gameboy shader's, its dmg-3x and gb-pocket-3x
 // presets (libretro glsl-shaders); the Light's colours are TWB64's.
+// FROST is the pack "TrimUI Brick LCD" 1.2.1's Frost 1280, itself made from
+// Authentic's Pocket.
 //
 // Not part of Diatom's program: it reads this file as the filter is first
 // drawn (diatom/port/gles_draw.h, family_source) and puts before it the
@@ -47,6 +49,10 @@ const vec3 PANEL = vec3(0.0, 0.796078, 0.564706);
 const vec3 INK = vec3(0.0, 0.396078, 0.313725);
 const vec4 DOTS = vec4(0.857143, 0.03, 0.38, 0.324);
 const vec3 GLASS = vec3(0.8, 0.9, 0.76);
+#elif defined(FROST)
+const vec3 PANEL = vec3(0.756863, 0.760784, 0.831373);
+const vec3 INK = vec3(0.058, 0.06, 0.098);
+const vec4 DOTS = vec4(1.0, 0.0, 0.45, 0.155);
 #endif
 
 // A dot's ink from its grey: white is the bare panel, black full ink. The core
@@ -73,14 +79,22 @@ void main() {
 	float d = ink(m + 0.5);
 	float col = DOTS.z * (d + there.x * ink(vec2(o.x, m.y) + 0.5));
 	float row = DOTS.z * (d + there.y * ink(vec2(m.x, o.y) + 0.5));
-	// Where two gaps cross there is no ink
+	// Where two gaps cross there is no ink, but on FROST half of each gap's
 	float a = (1.0 - g.x) * (1.0 - g.y) * d + g.x * (1.0 - g.y) * col + (1.0 - g.x) * g.y * row;
+#ifdef FROST
+	a += g.x * g.y * 0.5 * (col + row);
+#endif
 	// The shadow, a game pixel down and to the left, soft as the sampler
 	// makes it, and none from past the picture; ink in front of it hides it
 	vec2 s = q + vec2(1.0, -1.0);
 	vec2 cover = clamp(min(s, u_quad - s) + 0.5, 0.0, 1.0);
 	float shadow = min(ink(s) * cover.x * cover.y * DOTS.w * (1.0 - 0.75 * a), 1.0);
+#ifdef FROST
+	// Lit from behind: the ink covers the panel, whose gaps are a little darker
+	vec3 c = mix(PANEL * (1.0 - 0.056 * max(g.x, g.y)) * (1.0 - shadow), INK, a);
+#else
 	vec3 c = INK * a * (1.0 - GLASS.x * a * a) + PANEL * (1.0 - shadow) * (GLASS.y - GLASS.z * a);
+#endif
 #ifdef SOFT
 	// Under 100%: toward the game's own picture as Sharp-Shimmerless draws it
 	vec2 px = q * u_scale, tl = floor(px), br = ceil(px);

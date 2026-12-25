@@ -80,12 +80,13 @@ typedef enum {
 	 * for is the host's to say (ZyperOS: the Game Boy's three). */
 	DIATOM_FILTER_LCD_UNLIT,
 	/* The Game Boy family's own screens: the Game Boy's, the Pocket's and
-	 * the Light's dots over their panel, the Game Boy Color's and the
-	 * first Game Boy Advance's colours. Each is for one system, the host's
+	 * the Light's dots over their panel, the same after a Nokia 1280's, the
+	 * Game Boy Color's and the first Game Boy Advance's colours. Each is for one system, the host's
 	 * to say, and wants the core's picture plain (diatom_options_look). */
 	DIATOM_FILTER_DMG,
 	DIATOM_FILTER_POCKET,
 	DIATOM_FILTER_LIGHT,
+	DIATOM_FILTER_FROST,
 	DIATOM_FILTER_GBC,
 	DIATOM_FILTER_GBA,
 	DIATOM_FILTER_COUNT

@@ -316,6 +316,7 @@ static const struct { const char *file, *look; } FAMILY[DIATOM_FILTER_COUNT] = {
 	[DIATOM_FILTER_DMG]    = { "dots",   "DMG" },
 	[DIATOM_FILTER_POCKET] = { "dots",   "POCKET" },
 	[DIATOM_FILTER_LIGHT]  = { "dots",   "LIGHT" },
+	[DIATOM_FILTER_FROST]  = { "dots",   "FROST" },
 	[DIATOM_FILTER_GBC]    = { "colors", "GBC" },
 	[DIATOM_FILTER_GBA]    = { "colors", "GBA" },
 };

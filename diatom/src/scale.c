@@ -74,10 +74,12 @@ const diatom_filter_info diatom_filters[DIATOM_FILTER_COUNT] = {
 	  "the Game Boy Pocket's: the same on pale grey-green" },
 	{ "light",       DIATOM_FILTER_LIGHT,
 	  "the Game Boy Light's: the same on its turquoise light" },
+	{ "frost",       DIATOM_FILTER_FROST,
+	  "the same after a Nokia 1280's: near-black on pale lavender grey" },
 	{ "gbc",         DIATOM_FILTER_GBC,
-	  "the Game Boy Color's screen: its measured colours, grid and grain" },
+	  "the Game Boy Color's screen: its colours, brightened, its grid, grain and shadow" },
 	{ "gba",         DIATOM_FILTER_GBA,
-	  "the first Game Boy Advance's: its measured colours and grid" },
+	  "the first Game Boy Advance's: its colours, brightened, its grid and shadow" },
 };
 
 int diatom_filter_index(const char *name)

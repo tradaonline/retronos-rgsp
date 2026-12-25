@@ -50,13 +50,16 @@ Diatom and for plastron, the Linux system under ZyperOS, and ZyperOS's own
     glsl-shaders (https://github.com/libretro/glsl-shaders at a350698,
     `crt/shaders/crt-lottes-fast.glsl`): **public domain**.
 - **The Game Boy family's own screens** (the Shader rows' Game Boy, Game Boy
-  Pocket, Game Boy Light, Game Boy Color and Game Boy Advance) are not
+  Pocket, Game Boy Light, Frost 1280, Game Boy Color and Game Boy Advance) are not
   Diatom's code: `res/shaders/dots.glsl` and `res/shaders/colors.glsl`,
   shipped as `ZyperOS/res/shaders/`, which Diatom reads as files when one is
   chosen. They are Prashant Vaibhav's Authentic LCD shaders
   (https://github.com/pvaibhav/authentic-shaders at f23fb4f), after
   Harlequin's gameboy shader in libretro's glsl-shaders, changed for
-  Retronos, under the **GPL-3.0**.
+  Retronos, under the **GPL-3.0**. Frost 1280, and the Color's and Advance's
+  brighter colours and shadow, are from the pack "TrimUI Brick LCD" 1.2.1,
+  an adaptation of the same shaders that names no author or license of its
+  own.
 
 ---
 

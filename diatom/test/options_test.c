@@ -353,7 +353,7 @@ int main(void)
 	check(diatom_options_take_update(), "a Game Boy screen tells the core its options changed");
 	check(!strcmp(diatom_options_get("gambatte_gb_internal_palette"), "GBC - Grayscale"),
 	      "and the core is answered with the grey palette");
-	diatom_options_look(DIATOM_FILTER_POCKET);
+	diatom_options_look(DIATOM_FILTER_FROST);
 	check(!diatom_options_take_update(), "another of them changes nothing for the core");
 	gather("gambatte_gb_internal_palette", vals, labs, sizeof vals, &more);
 	for (i = 0; i < g_n; i++)

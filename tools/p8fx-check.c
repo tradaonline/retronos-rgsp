@@ -111,6 +111,7 @@ static void shaders(void)
 	for (i = 0; i < n; i++) CHECK(strcmp(names[i], "lcd-unlit") != 0, "never LCD No Backlight, the Game Boys'");
 	for (i = 0; i < n; i++)
 		CHECK(strcmp(names[i], "dmg") && strcmp(names[i], "pocket") && strcmp(names[i], "light") &&
+		      strcmp(names[i], "frost") &&
 		      strcmp(names[i], "gbc") && strcmp(names[i], "gba"), "nor the Game Boy family's own screens");
 	CHECK(p8fx_shaders(names, 2) == 2, "no more than asked for");
 	n = p8fx_shaders_on(false, names, 16);

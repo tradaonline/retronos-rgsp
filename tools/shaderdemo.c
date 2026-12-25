@@ -410,13 +410,13 @@ static v3 texture(float u, float v)
 }
 
 typedef enum { F_NEAREST, F_SHIMMERLESS, F_CRT, F_CRT_CURVED, F_SCANLINES, F_LCD, F_LCD_UNLIT,
-               F_DMG, F_POCKET, F_LIGHT, F_GBC, F_GBA, F_COUNT } filt;
+               F_DMG, F_POCKET, F_LIGHT, F_FROST, F_GBC, F_GBA, F_COUNT } filt;
 
 /* CRT Curved's curve, the game's at 1 and 0 (its corner at quad.y): larger
  * only for the Shader list's picture of it (curved_small) */
 static float g_warp = 1.0f, g_corner = 0.0f;
 static const char *NAME[F_COUNT] = { "nearest", "shimmerless", "crt", "crt-curved", "scanlines", "lcd",
-                                     "lcd-unlit", "dmg", "pocket", "light", "gbc", "gba" };
+                                     "lcd-unlit", "dmg", "pocket", "light", "frost", "gbc", "gba" };
 /* LCD No Backlight's backing, the colour white becomes, and its shadow
  * (UNLIT_BACKING) */
 static const v3 BACKING = { 0.78f, 0.80f, 0.71f };
@@ -430,21 +430,49 @@ static const struct { float panel[3], ink[3], dots[4], glass[3]; } DOTS_LOOK[] =
 	  { 0.857143f, 0.03f, 0.38f, 0.324f }, { 0.8f, 0.9f, 0.76f } },
 	{ { 0.0f, 0.796078f, 0.564706f }, { 0.0f, 0.396078f, 0.313725f },
 	  { 0.857143f, 0.03f, 0.38f, 0.324f }, { 0.8f, 0.9f, 0.76f } },
+	{ { 0.756863f, 0.760784f, 0.831373f }, { 0.058f, 0.06f, 0.098f },
+	  { 1.0f, 0.0f, 0.45f, 0.155f }, { 0.0f, 0.0f, 0.0f } },
 };
-static const struct { float ramp[3][32], response[9], white[3], black[3], least[3], gap[2], grain; } COLORS_LOOK[] = {
-	{ { { 0.0f, 0.000493f, 0.001963f, 0.006585f, 0.014311f, 0.026549f, 0.052842f, 0.089194f, 0.119264f, 0.157281f, 0.193972f, 0.242796f, 0.267358f, 0.302125f, 0.329729f, 0.358654f, 0.409826f, 0.464741f, 0.511398f, 0.560499f, 0.598942f, 0.632043f, 0.666117f, 0.70117f, 0.737205f, 0.781751f, 0.812241f, 0.851252f, 0.923993f, 0.9743f, 0.991393f, 1.0f },
-	    { 0.0f, 0.002733f, 0.007982f, 0.020388f, 0.037208f, 0.060067f, 0.102402f, 0.153641f, 0.19244f, 0.238464f, 0.280542f, 0.333859f, 0.359747f, 0.395499f, 0.423225f, 0.451724f, 0.500915f, 0.55219f, 0.594687f, 0.638477f, 0.672161f, 0.700775f, 0.72988f, 0.759474f, 0.789552f, 0.826281f, 0.85115f, 0.882663f, 0.940575f, 0.980024f, 0.993323f, 1.0f },
-	    { 0.0f, 0.003999f, 0.0109f, 0.026209f, 0.04601f, 0.072016f, 0.11862f, 0.173377f, 0.214027f, 0.261571f, 0.304517f, 0.358344f, 0.384275f, 0.41989f, 0.447367f, 0.475488f, 0.523763f, 0.573757f, 0.614965f, 0.657229f, 0.68961f, 0.717036f, 0.744859f, 0.773075f, 0.801681f, 0.836516f, 0.860046f, 0.889799f, 0.9443f, 0.981301f, 0.993752f, 1.0f } },
-	  { 0.22117f, 0.02148f, 0.02484f, 0.037613f, 0.174691f, 0.021178f, -0.017649f, 0.065146f, 0.143728f },
-	  { 0.242796f, 0.267358f, 0.197516f }, { 0.001687f, 0.006041f, 0.007751f },
-	  { 0.0f, 0.0f, 0.0f }, { 0.6f, 0.85f }, 0.03f },
-	{ { { 0.0f, 0.000057f, 0.000262f, 0.000805f, 0.001963f, 0.006041f, 0.013473f, 0.027755f, 0.044553f, 0.060032f, 0.082414f, 0.106156f, 0.133209f, 0.154152f, 0.176774f, 0.20471f, 0.230998f, 0.259027f, 0.288816f, 0.320382f, 0.358654f, 0.399293f, 0.442323f, 0.487765f, 0.541798f, 0.598942f, 0.659224f, 0.708298f, 0.789314f, 0.875138f, 0.948965f, 1.0f },
-	    { 0.0f, 0.000057f, 0.000262f, 0.000805f, 0.001963f, 0.006041f, 0.013473f, 0.027755f, 0.044553f, 0.060032f, 0.082414f, 0.106156f, 0.133209f, 0.154152f, 0.176774f, 0.20471f, 0.230998f, 0.259027f, 0.288816f, 0.320382f, 0.358654f, 0.399293f, 0.442323f, 0.487765f, 0.541798f, 0.598942f, 0.659224f, 0.708298f, 0.789314f, 0.875138f, 0.948965f, 1.0f },
-	    { 0.0f, 0.000057f, 0.000262f, 0.000805f, 0.001963f, 0.006041f, 0.013473f, 0.027755f, 0.044553f, 0.060032f, 0.082414f, 0.106156f, 0.133209f, 0.154152f, 0.176774f, 0.20471f, 0.230998f, 0.259027f, 0.288816f, 0.320382f, 0.358654f, 0.399293f, 0.442323f, 0.487765f, 0.541798f, 0.598942f, 0.659224f, 0.708298f, 0.789314f, 0.875138f, 0.948965f, 1.0f } },
-	  { 0.165707f, 0.026914f, 0.045737f, 0.041095f, 0.143873f, 0.060899f, -0.022437f, 0.060632f, 0.143156f },
+static const struct { float ramp[32], response[9], white[3], black[3], least[3], paper[3], gap[2], grain; } COLORS_LOOK[] = {
+	{ { 0.0f, 0.002348f, 0.006913f, 0.017874f, 0.032976f, 0.053804f, 0.093036f, 0.141365f, 0.178441f, 0.222873f, 0.263868f, 0.316267f, 0.341876f, 0.377409f, 0.405091f, 0.433653f, 0.483199f, 0.535155f, 0.578444f, 0.623253f, 0.657854f, 0.687337f, 0.717405f, 0.748061f, 0.779299f, 0.817553f, 0.84352f, 0.8765f, 0.937319f, 0.978899f, 0.992944f, 1.0f },
+	  { 0.641388f, 0.056941f, 0.087286f, 0.109077f, 0.463082f, 0.074418f, -0.051182f, 0.172693f, 0.505052f },
+	  { 0.704283f, 0.697716f, 0.671757f }, { 0.005f, 0.005f, 0.005f }, { 0.0f, 0.0f, 0.0f },
+	  { 0.704283f, 0.697716f, 0.671757f }, { 0.6f, 0.85f }, 0.03f },
+	{ { 0.0f, 0.000057f, 0.000262f, 0.000805f, 0.001963f, 0.006041f, 0.013473f, 0.027755f, 0.044553f, 0.060032f, 0.082414f, 0.106156f, 0.133209f, 0.154152f, 0.176774f, 0.20471f, 0.230998f, 0.259027f, 0.288816f, 0.320382f, 0.358654f, 0.399293f, 0.442323f, 0.487765f, 0.541798f, 0.598942f, 0.659224f, 0.708298f, 0.789314f, 0.875138f, 0.948965f, 1.0f },
+	  { 0.198242f, 0.009492f, 0.024496f, 0.011923f, 0.178481f, 0.020612f, -0.0258f, 0.043446f, 0.204684f },
 	  { 0.213011f, 0.266982f, 0.288944f }, { 0.006208f, 0.007399f, 0.008751f },
-	  { 0.006208f, 0.007399f, 0.008751f }, { 0.45f, 0.2f }, 0.0f },
+	  { 0.006208f, 0.007399f, 0.008751f }, { 0.190573f, 0.238818f, 0.258543f }, { 0.45f, 0.2f }, 0.0f },
 };
+static const float LUMA[3] = { 0.2126f, 0.7152f, 0.0722f };
+
+/* colors.glsl's panel() */
+static void colors_panel(int i, const float light[3], float out[3])
+{
+	const float *w = COLORS_LOOK[i].response;
+
+	for (int k = 0; k < 3; k++)
+		out[k] = clampf(w[k] * light[0] + w[3 + k] * light[1] + w[6 + k] * light[2] + COLORS_LOOK[i].black[k],
+		                COLORS_LOOK[i].least[k], COLORS_LOOK[i].white[k]);
+}
+
+/* colors.glsl's ink() */
+static float colors_ink(int i, const float c[3])
+{
+	float up = 0.0f, of = 0.0f;
+
+	for (int k = 0; k < 3; k++) {
+		up += (c[k] - COLORS_LOOK[i].black[k]) * LUMA[k];
+		of += (COLORS_LOOK[i].paper[k] - COLORS_LOOK[i].black[k]) * LUMA[k];
+	}
+	return 0.857143f * (1.0f - clampf(up / of, 0.0f, 1.0f)) + 0.03f;
+}
+
+static float smoothf(float a, float b, float x)
+{
+	const float t = clampf((x - a) / (b - a), 0.0f, 1.0f);
+
+	return t * t * (3.0f - 2.0f * t);
+}
 
 /* dots.glsl's ink(), at a point in texels */
 static float dots_ink(const float *dots, float x, float y)
@@ -469,28 +497,32 @@ static v3 shade_family(filt f, v2 px, v2 scale)
 		g[k] = clampf((fminf(hi, b + inv[k]) - fmaxf(lo, b)) * s[k], 0.0f, 1.0f) * clampf(s[k] - 1.0f, 0.0f, 1.0f);
 		o[k] = m[k] == b ? b - 1.0f : b;
 	}
-	if (f <= F_LIGHT) {
+	if (f <= F_FROST) {
 		const float *dots = DOTS_LOOK[f - F_DMG].dots, *glass = DOTS_LOOK[f - F_DMG].glass;
 		const float dot = dots_ink(dots, m[0] + 0.5f, m[1] + 0.5f);
 		const float in_x = stepf(0.0f, o[0]) * stepf(o[0], size[0] - 1.0f);
 		const float in_y = stepf(0.0f, o[1]) * stepf(o[1], size[1] - 1.0f);
 		const float col = dots[2] * (dot + in_x * dots_ink(dots, o[0] + 0.5f, m[1] + 0.5f));
 		const float row = dots[2] * (dot + in_y * dots_ink(dots, m[0] + 0.5f, o[1] + 0.5f));
-		const float a = (1.0f - g[0]) * (1.0f - g[1]) * dot + g[0] * (1.0f - g[1]) * col + (1.0f - g[0]) * g[1] * row;
+		const float a = (1.0f - g[0]) * (1.0f - g[1]) * dot + g[0] * (1.0f - g[1]) * col + (1.0f - g[0]) * g[1] * row
+		              + (f == F_FROST ? g[0] * g[1] * 0.5f * (col + row) : 0.0f);
 		const float sx = q[0] + 1.0f, sy = q[1] - 1.0f;
 		float shadow = dots_ink(dots, sx, sy) * clampf(fminf(sx, size[0] - sx) + 0.5f, 0.0f, 1.0f)
 		             * clampf(fminf(sy, size[1] - sy) + 0.5f, 0.0f, 1.0f);
 
 		shadow = fminf(shadow * dots[3] * (1.0f - 0.75f * a), 1.0f);
 		for (int k = 0; k < 3; k++)
-			c[k] = DOTS_LOOK[f - F_DMG].ink[k] * a * (1.0f - glass[0] * a * a)
+			c[k] = f == F_FROST
+			     ? mixf(DOTS_LOOK[f - F_DMG].panel[k] * (1.0f - 0.056f * fmaxf(g[0], g[1])) * (1.0f - shadow),
+			            DOTS_LOOK[f - F_DMG].ink[k], a)
+			     : DOTS_LOOK[f - F_DMG].ink[k] * a * (1.0f - glass[0] * a * a)
 			     + DOTS_LOOK[f - F_DMG].panel[k] * (1.0f - shadow) * (glass[1] - glass[2] * a);
 	} else {
 		const int i = f - F_GBC;
 		const unsigned char *t = scene[(int)m[1]][(int)m[0]];
-		const float r[3] = { COLORS_LOOK[i].ramp[0][t[0] >> 3], COLORS_LOOK[i].ramp[1][t[1] >> 3],
-		                     COLORS_LOOK[i].ramp[2][t[2] >> 3] };
-		float gap[2], thin[2];
+		const float *ramp = COLORS_LOOK[i].ramp, *black = COLORS_LOOK[i].black;
+		const float r[3] = { ramp[t[0] >> 3], ramp[t[1] >> 3], ramp[t[2] >> 3] };
+		float gap[2], thin[2], own[3], from[3], cast[3];
 
 		for (int k = 0; k < 2; k++) {
 			gap[k] = COLORS_LOOK[i].gap[k] * clampf(s[k] - 1.0f, 0.0f, 1.0f);
@@ -501,16 +533,44 @@ static v3 shade_family(filt f, v2 px, v2 scale)
 		const uint32_t h = (uint32_t)floorf(p[0]) * 0x8da6b343u ^ (uint32_t)floorf(p[1]) * 0xd8163841u;
 		const bool spark = (h ^ (h >> 15)) * 0x2c1b3c6du >= 0xe6666666u;
 		const float grain = COLORS_LOOK[i].grain;
-		const float light = (spark ? 1.0f + 9.0f * grain : 1.0f - grain) / (1.0f - grid);
 		const float dark = fmaxf(g[0] * COLORS_LOOK[i].gap[0], g[1] * COLORS_LOOK[i].gap[1]);
+		const float sx = q[0] + 1.0f, sy = q[1] - 1.0f;
+		const v3 at = texture(sx / size[0], sy / size[1]);
+		const float raw[3] = { at.r, at.g, at.b };
+		float high = (1.0f + 9.0f * grain) / (1.0f - grid), tone = 0.0f, y = 0.0f;
+
+		colors_panel(i, r, own);
+		if (f == F_GBC) high = mixf(high, 1.4f, smoothf(0.54f, 0.7f, fmaxf(own[0], fmaxf(own[1], own[2]))));
+		for (int k = 0; k < 3; k++) {
+			const float v = raw[k] * 31.0f;
+			const int e = v < 30.0f ? (int)v : 30;
+
+			from[k] = mixf(ramp[e], ramp[e + 1], v - (float)e);
+		}
+		colors_panel(i, from, cast);
+		const float over = colors_ink(i, cast), front = colors_ink(i, own);
+		const float shadow = mixf(over, fmaxf(over - front, 0.0f), 0.9f) * 0.72f
+		                   * clampf(fminf(sx, size[0] - sx) + 0.5f, 0.0f, 1.0f)
+		                   * clampf(fminf(sy, size[1] - sy) + 0.5f, 0.0f, 1.0f)
+		                   * (1.0f - 0.55f * front * (1.0f - fmaxf(g[0], g[1])))
+		                   * clampf(fminf(s[0], s[1]) - 1.0f, 0.0f, 1.0f);
 
 		for (int k = 0; k < 3; k++) {
-			const float *w = COLORS_LOOK[i].response, black = COLORS_LOOK[i].black[k];
-			float v = clampf(w[k] * r[0] + w[3 + k] * r[1] + w[6 + k] * r[2] + black, COLORS_LOOK[i].least[k],
-			                 COLORS_LOOK[i].white[k]);
+			float v = fminf(black[k] + (own[k] - black[k]) * (spark ? high : (1.0f - grain) / (1.0f - grid)), 1.0f);
 
-			v = mixf(fminf(black + (v - black) * light, 1.0f), black, dark);
-			c[k] = powf(fmaxf(v, 0.0f), 1.0f / 2.2f);
+			v = mixf(v, black[k], dark);
+			c[k] = powf(fmaxf(black[k] + (v - black[k]) * (1.0f - shadow), black[k]), 1.0f / 2.2f);
+			tone += LUMA[k] * clampf((own[k] - black[k]) / (COLORS_LOOK[i].paper[k] - black[k]), 0.0f, 1.0f);
+		}
+		if (f == F_GBA) {
+			static const float WHITER[3] = { 1.566255f, 1.406042f, 1.334468f };
+
+			for (int k = 0; k < 3; k++) {
+				c[k] = fminf(c[k] * WHITER[k] * (1.0f + 0.22f * tone * (1.0f - tone)), 1.0f);
+				y += c[k] * LUMA[k];
+			}
+			for (int k = 0; k < 3; k++)
+				c[k] = fmaxf(c[k] * (0.8f + 0.2f * smoothf(0.19f, 0.49f, y)) - 0.28f * fmaxf(0.32f - y, 0.0f), 0.0f);
 		}
 	}
 	return (v3){ c[0], c[1], c[2] };
@@ -947,13 +1007,13 @@ int main(int argc, char **argv)
 		}
 		/* LCD No Backlight and the Game Boy family's own screens on the
 		 * handheld's scene, its pixels square, as Original Shape draws a
-		 * Game Boy Color on the panel; the Game Boy's three in its grey */
+		 * Game Boy Color on the panel; the Game Boy's four in its grey */
 		if (DEV[d].gpu) {
 			const v2 hs = { (float)DEV[d].ph / HH, (float)DEV[d].ph / HH };
 
 			for (int f = F_LCD_UNLIT; f < F_COUNT; f++) {
 				draw_handheld();
-				if (f >= F_DMG && f <= F_LIGHT) four_greys();
+				if (f >= F_DMG && f <= F_FROST) four_greys();
 				for (int s = 10; s <= 100; s += 10)
 					bad |= save(argv[1], DEV[d].id, (filt)f, s, hs, DEV[d].cw, DEV[d].ch, 0, 0);
 			}

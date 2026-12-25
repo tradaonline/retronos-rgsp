@@ -201,6 +201,7 @@ static const struct { const char *name; str_id text; bool gpu; const char *only;
 	{ "dmg",         S_GAMEMENU_SHADER_DMG,          true,  " GB " },
 	{ "pocket",      S_GAMEMENU_SHADER_POCKET,       true,  " GB " },
 	{ "light",       S_GAMEMENU_SHADER_LIGHT,        true,  " GB " },
+	{ "frost",       S_GAMEMENU_SHADER_FROST,        true,  " GB " },
 	{ "gbc",         S_GAMEMENU_SHADER_GBC,          true,  " GBC " },
 	{ "gba",         S_GAMEMENU_SHADER_GBA,          true,  " GBA " },
 };

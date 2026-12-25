@@ -421,7 +421,7 @@ static diatom_filter g_look;
 
 static const char *look_value(diatom_filter f, const diatom_option *o)
 {
-	const bool dots = f >= DIATOM_FILTER_DMG && f <= DIATOM_FILTER_LIGHT;
+	const bool dots = f >= DIATOM_FILTER_DMG && f <= DIATOM_FILTER_FROST;
 	size_t i;
 
 	if (!dots && f != DIATOM_FILTER_GBC && f != DIATOM_FILTER_GBA) return NULL;

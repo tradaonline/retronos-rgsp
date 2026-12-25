@@ -996,7 +996,7 @@ The system menu opens on a shelf of games and applies to that system alone:
 | **Display** | how the picture fills the screen: Full Screen, Original Shape, Square Pixels, Sharp Pixels, Sharp Pixels, Tall, Sharp Pixels, Zoomed, Fill, Edges Cut or Actual Size; left/right cycles it, and A opens the list, with a small picture of your game in the mode under the cursor and a line that says what it does; saved the moment it changes. `Square Pixels` (1.1.0) draws every pixel of the game square, whatever shape its core asks for, as tall as the screen (as wide, for a wide game such as the GBA's): an NES or SNES game at 8:7, a Game Gear game at 10:9, a PC Engine game at 16:15, as RetroArch's 1:1 PAR does with integer scaling off. `Sharp Pixels` draws them square too, at a whole number of times their size, so it can leave a border all round |
 | **Border** | under Display, while the display mode leaves room around the system's games, and always on the Game Boys (the Game Boys and other handhelds, a Sharp Pixels picture smaller than the screen): `Off` to start with, black as before; `Blur`, the game's own picture blurred and darker around it; on the Game Boy, Game Boy Color and Game Boy Advance, in any display mode, `Handheld`, a drawing of the handheld's own face around the game at its full size, cut at the screen's edge, and `Handheld, Whole`, the game smaller so the whole screen glass and some of the body show (not for the Advance on the Pixel 2, where the game would be tiny); choosing either turns the system's Display to Sharp Pixels, the size the frames are drawn for; or `Your Own`, the first PNG in `Borders/<the system's folder>/` on the card (or in NextUI's `Overlays/<tag>/`), shown only when there is one. For this system alone; the same row is in a game's Display tab, where it changes the game's at once |
 | **Handheld Color** | under Border while it is a Game Boy Color frame: the handheld's color, `Yellow`, `Red`, `Purple`, `Green`, `Teal` or `Clear Purple` |
-| **Shader** | `Off`, `Sharp-Shimmerless`, `CRT`, `CRT Curved`, `Scanlines` or `LCD Grid`, on the Game Boy, Game Boy Color and Game Boy Advance `LCD No Backlight` too, and on each of those three its own screen (`Game Boy`, `Game Boy Pocket` and `Game Boy Light`; `Game Boy Color`; `Game Boy Advance`), for this system alone: left, right or A steps it, saved the moment it changes. The next game started plays with it |
+| **Shader** | `Off`, `Sharp-Shimmerless`, `CRT`, `CRT Curved`, `Scanlines` or `LCD Grid`, on the Game Boy, Game Boy Color and Game Boy Advance `LCD No Backlight` too, and on each of those three its own screen (`Game Boy`, `Game Boy Pocket`, `Game Boy Light` and `Frost 1280`; `Game Boy Color`; `Game Boy Advance`), for this system alone: left, right or A steps it, saved the moment it changes. The next game started plays with it |
 | **Strength** | right under Shader while it is `CRT`, `CRT Curved`, `Scanlines`, `LCD Grid`, `LCD No Backlight` or one of the Game Boy family's own screens: `10%` to `100%`, for this system alone. Left and right step it 10% at a time and stop at the ends |
 | **Downloads** | MENU > Downloads for this system alone (below): what it is missing, and **Download** gets it |
 | **Rescan Folder** | read the card again, for ROMs that arrived since boot |
@@ -1149,17 +1149,20 @@ other four. An idea from mattakins's Pixel Transparency for RetroArch;
 ZyperOS draws it with its own shader.
 
 The Game Boy family's own screens are for one system each. The Game Boy has
-three, `Game Boy` (yellow-green), `Game Boy Pocket` (pale grey) and `Game Boy
-Light` (turquoise): its picture is dots of ink over the panel, with thin gaps
+four, `Game Boy` (yellow-green), `Game Boy Pocket` (olive grey), `Game Boy
+Light` (turquoise) and `Frost 1280` (pale lavender grey, after the Nokia
+1280's screen): its picture is dots of ink over the panel, with thin gaps
 between them and a soft shadow down and to the left. `Game Boy Color` and `Game
-Boy Advance` (the first model) draw the colors those panels were measured to
-show, softer than a modern screen's, and their grid; the Color's has a fine,
-still sparkle. They look their best at a whole number of times the game's size
+Boy Advance` (the first model) start from the colors those panels were
+measured to show, softer than a modern screen's, and draw them brighter than
+those unlit screens were, with their grid and a soft shadow; the Color's has a
+fine, still sparkle. They look their best at a whole number of times the game's size
 (Sharp Pixels). While one is on, the core draws its plain picture whatever its
 own palette or color correction in Core Settings says, and goes back to that
 when you choose another shader. For the slow, smeared look of those screens, turn
 on the core's own LCD ghosting in Core Settings. They are Prashant Vaibhav's
-Authentic LCD shaders.
+Authentic LCD shaders; Frost 1280, the brighter colors and their shadow are from
+the TrimUI Brick LCD pack made from them.
 
 The in-game menu's **Shader** row, in its Display tab right under Display, changes it for
 the game's system, from the next frame after Continue (the paused picture

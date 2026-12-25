@@ -1181,6 +1181,18 @@ ja = ゲームボーイライト
 it = Game Boy Light
 vi = Game Boy Light
 
+[gamemenu.shader_frost]
+note = The Shader row's value on the Game Boy only: a grey screen after the Nokia 1280's. A name, the same in every language.
+en = Frost 1280
+zh-Hans = Frost 1280
+es = Frost 1280
+pt-BR = Frost 1280
+fr = Frost 1280
+de = Frost 1280
+ja = Frost 1280
+it = Frost 1280
+vi = Frost 1280
+
 [gamemenu.shader_gbc]
 note = The Shader row's value on the Game Boy Color only: that console's own screen. The console's own name, as its makers write it in each language.
 en = Game Boy Color
@@ -1325,6 +1337,18 @@ ja = 青緑の光に浮かぶポケットのドット。
 it = I punti del Pocket su una luce turchese.
 vi = Chấm của máy Pocket trên nền sáng xanh ngọc.
 
+[gamemenu.shader_frost_note]
+note = Under the Shader list's picture: a pale lavender-grey screen after the Nokia 1280's. One short line.
+en = Near-black dots on a cool, pale grey.
+zh-Hans = 冷调浅灰色屏幕上的近黑色点。
+es = Puntos casi negros sobre un gris frío.
+pt-BR = Pontos quase pretos em cinza frio.
+fr = Des points presque noirs sur un gris froid.
+de = Fast schwarze Punkte auf kühlem Grau.
+ja = 冷たい淡い灰色に黒に近いドット。
+it = Punti quasi neri su un grigio freddo.
+vi = Chấm gần đen trên nền xám lạnh, sáng.
+
 [gamemenu.shader_gbc_note]
 note = Under the Shader list's picture: the Game Boy Color's screen, with no light behind it. One short line.
 en = Its soft colors, with a fine sparkle.
@@ -1339,15 +1363,15 @@ vi = Màu dịu của máy, có hạt lấp lánh nhỏ.
 
 [gamemenu.shader_gba_note]
 note = Under the Shader list's picture: the first Game Boy Advance's screen, with no light behind it. One short line.
-en = The first model's cool, muted colors.
-zh-Hans = 初代机型偏冷、柔和的色彩。
-es = Los colores fríos y apagados del primer modelo.
-pt-BR = As cores frias e suaves do primeiro modelo.
-fr = Les couleurs froides et sourdes du premier modèle.
-de = Die kühlen, matten Farben des ersten Modells.
-ja = 初代モデルの、青みがかった控えめな色。
-it = I colori freddi e smorzati del primo modello.
-vi = Màu trầm, hơi lạnh của đời máy đầu tiên.
+en = The first model's muted colors.
+zh-Hans = 初代机型柔和的色彩。
+es = Los colores apagados del primer modelo.
+pt-BR = As cores suaves do primeiro modelo.
+fr = Les couleurs sourdes du premier modèle.
+de = Die matten Farben des ersten Modells.
+ja = 初代モデルの控えめな色。
+it = I colori smorzati del primo modello.
+vi = Màu trầm của đời máy đầu tiên.
 
 [gamemenu.shader_screens_note]
 note = Under MENU's Shader list, the same for every choice: that row is for ZyperOS's own screens (the home, the shelves, the menus) while no game is on; each system chooses its games' shader in its own menu. The choice under the cursor shows on the whole screen. Two short lines at most.
