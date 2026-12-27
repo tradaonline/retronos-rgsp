@@ -9064,6 +9064,7 @@ int main(int argc, char *argv[])
 		 * before the power-off. Mine, 1.1.0-rc.3: SELECT in the menu after
 		 * the power-on did not show that video, paused. Before the launch, which only returns when
 		 * the game ends. */
+		if (!shot_path) plat_boot_read_done();
 		if (!shot_path && !hand_back) resume_start();
 		if (!shot_path) usblink_release_dev(devmode_unlocked(db_dev()));
 		a.screen = SCREEN_GAMES;

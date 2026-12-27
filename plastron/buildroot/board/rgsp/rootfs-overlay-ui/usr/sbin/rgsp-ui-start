@@ -33,6 +33,16 @@ for g in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
 done
 [ -w /sys/kernel/rcu_expedited ] && printf '1\n' > /sys/kernel/rcu_expedited 2>/dev/null || true
 
+# No read-ahead on the card until the first UI frame. Nearly all boot reads
+# are page faults into the SquashFS rootfs (programs and libmali.so), where
+# SquashFS fills a whole 128K block per fault; Linux's unaligned 128 KiB
+# read-ahead window pulls and unpacks the adjacent 128K block unnecessarily.
+# Matches tg5050-ui-start (commit 866167710). Restored to 128 KiB below at the
+# first UI frame, and by the launcher before an auto-resumed game is read
+# sequentially (plat_boot_read_done, src/device/rgsp.c).
+CARD_RA=/sys/block/mmcblk0/queue/read_ahead_kb
+[ -w "$CARD_RA" ] && printf '0\n' > "$CARD_RA" 2>/dev/null || true
+
 # Load Mali-G31 MP2 GPU driver in background to overlap SD expansion/mount
 mali_pid=""
 if [ ! -e /dev/mali0 ] && [ -f /lib/modules/4.9.170/mali_kbase.ko ]; then
@@ -280,6 +290,8 @@ mkfifo /tmp/zyperos_ready
 (
 	read -r _ < /tmp/zyperos_ready 2>/dev/null || true
 	rm -f /tmp/zyperos_ready
+	# Restore SD card read-ahead to Linux's 128 KiB default for sequential game reads
+	[ -w "$CARD_RA" ] && printf '128\n' > "$CARD_RA" 2>/dev/null || true
 
 	# Linux 4.9 schedutil holds Cortex-A53 around ~950 MHz on 60 Hz emulators
 	# even with scaling_max_freq at 1512 MHz; settle to ondemand after frame 0.

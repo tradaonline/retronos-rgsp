@@ -3605,6 +3605,7 @@ static int run_session_inner(const diatom_session *sn)
 		 * than be refused (audio.c, HOLD), at 1x: fast forward's own
 		 * silence is the loop's, and never waits */
 		diatom_audio_hold(sound_paced && !fast);
+		diatom_audio_stretch(diatom_hw_active() && !fast && !diatom_netplay_busy());
 		/* Only the last frame of a turn is drawn on the panel, so fast, a core
 		 * with a frameskip runs the frames before it unshown and skips their
 		 * drawing (env.c, diatom_env_frame_shown). A frame runs unshown while
@@ -4408,6 +4409,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * resets the hold). */
 	diatom_rumble_hold(true);
 	diatom_audio_hold(false);
+	diatom_audio_stretch(false);
 	diatom_port_fast_clock(false, false);
 	diatom_port_power(DIATOM_POWER_FULL);
 	/* And player 2's file goes now, before EXIT, so it is gone by the time
@@ -4507,6 +4509,10 @@ static int run_session_inner(const diatom_session *sn)
 		if (diatom_audio_held_pushes())
 			printf("diatom: audio waited %.1f s for room, over %llu push(es)\n",
 			       diatom_audio_held_us() / 1e6, (unsigned long long)diatom_audio_held_pushes());
+		if (diatom_audio_stretched_count())
+			printf("diatom: audio stretched %llu frame(s) over %llu splice(s)\n",
+			       (unsigned long long)diatom_audio_stretched_frames(),
+			       (unsigned long long)diatom_audio_stretched_count());
 		printf("diatom: audio IN  peak %d rms %.0f, %llu of %llu non-zero\n",
 		       diatom_audio_in_peak(), diatom_audio_in_rms(),
 		       (unsigned long long)diatom_audio_in_nonzero(),

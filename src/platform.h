@@ -262,6 +262,10 @@ void plat_input_alone(void);   /* optional: nothing, the queues emptied after */
 bool plat_rumble_buzz(float scale, int ms);   /* optional: false, no motor */
 /* Hardware Check's LEDs' 5 V switch (src/devtools_hwcheck.c); optional: true */
 bool plat_lights_power(bool on);   /* optional: true, nothing to power */
+/* What the boot set for its own reads put back, before a game resumed at the
+ * start is read off the card: it comes before the first frame, at which the
+ * boot does this itself */
+void plat_boot_read_done(void);   /* optional: nothing */
 void plat_input_quit(void);   /* required */
 void plat_input_poll(in_state *st);   /* required */
 void plat_input_flush(void);   /* required */

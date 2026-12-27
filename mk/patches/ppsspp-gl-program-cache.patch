@@ -1,0 +1,771 @@
+Retronos: persist linked OpenGL ES 3.0+ program binaries on disk.
+
+PPSSPP's built-in .glshadercache only records (VShaderID, FShaderID) keys
+and recompiles/relinks every shader program from GLSL source on every boot
+or save-state resume, causing multi-second stalls on Mali GLES drivers.
+Cache linked driver binaries (glGetProgramBinary / glProgramBinary) under
+PSP/SYSTEM/CACHE/<discID>.glprogbin, validated with XXH3 checksums and the
+GL driver/format signature, written asynchronously by a background thread
+(16 MB cap). Gracefully disables when GL_NUM_PROGRAM_BINARY_FORMATS == 0
+or ES 3 program binary procs are absent.
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 910f32214e..4bfc4b3da0 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -771,6 +771,8 @@ add_library(Common STATIC
+ 	Common/GPU/OpenGL/GLMemory.h
+ 	Common/GPU/OpenGL/GLRenderManager.cpp
+ 	Common/GPU/OpenGL/GLRenderManager.h
++	Common/GPU/OpenGL/GLProgBinCache.cpp
++	Common/GPU/OpenGL/GLProgBinCache.h
+ 	Common/GPU/OpenGL/GLQueueRunner.cpp
+ 	Common/GPU/OpenGL/GLQueueRunner.h
+ 	Common/GPU/OpenGL/GLProfiler.cpp
+diff --git a/Common/GPU/OpenGL/GLProgBinCache.cpp b/Common/GPU/OpenGL/GLProgBinCache.cpp
+new file mode 100644
+index 0000000000..314e2ee72a
+--- /dev/null
++++ b/Common/GPU/OpenGL/GLProgBinCache.cpp
+@@ -0,0 +1,366 @@
++// Copyright (c) 2026 Retronos / ZyperOS contributors.
++//
++// This program is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
++// the Free Software Foundation, version 2.0 or later versions.
++//
++// This program is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++// GNU General Public License 2.0 for more details.
++
++#include "Common/GPU/OpenGL/GLProgBinCache.h"
++
++#include <cstring>
++#include <string>
++
++#include "Common/File/FileUtil.h"
++#include "Common/GPU/OpenGL/GLFeatures.h"
++#include "Common/Log.h"
++#include "ext/xxhash.h"
++
++#ifndef GL_PROGRAM_BINARY_LENGTH
++#define GL_PROGRAM_BINARY_LENGTH 0x8741
++#endif
++#ifndef GL_PROGRAM_BINARY_RETRIEVABLE_HINT
++#define GL_PROGRAM_BINARY_RETRIEVABLE_HINT 0x8257
++#endif
++#ifndef GL_NUM_PROGRAM_BINARY_FORMATS
++#define GL_NUM_PROGRAM_BINARY_FORMATS 0x87FE
++#endif
++#ifndef GL_PROGRAM_BINARY_FORMATS
++#define GL_PROGRAM_BINARY_FORMATS 0x87FF
++#endif
++
++namespace {
++
++constexpr uint32_t kCacheMagic = 0x42474E52u;  // "RNGB"
++constexpr uint32_t kCacheVersion = 1u;
++constexpr size_t kMaxCacheBytes = 16u * 1024u * 1024u;
++constexpr size_t kMaxEntryBytes = 4u * 1024u * 1024u;
++
++struct CacheFileHeader {
++	uint32_t magic;
++	uint32_t version;
++	uint64_t driverHash;
++};
++
++struct CacheRecordHeader {
++	uint64_t key;
++	uint64_t checksum;
++	uint32_t format;
++	uint32_t size;
++};
++
++uint64_t RecordChecksum(uint64_t key, uint32_t format, const uint8_t *data, size_t size) {
++	return XXH3_64bits_withSeed(data, size, key ^ ((uint64_t)format << 32));
++}
++
++void AppendStr(std::string &dst, const char *s) {
++	if (s)
++		dst.append(s);
++	dst.push_back('\0');
++}
++
++}  // namespace
++
++GLProgBinCache::~GLProgBinCache() {
++	Close();
++}
++
++void GLProgBinCache::Open(const Path &path) {
++	Close();
++
++	std::vector<uint8_t> raw;
++	if (FILE *f = File::OpenCFile(path, "rb")) {
++		uint64_t sz = File::GetFileSize(f);
++		if (sz >= sizeof(CacheFileHeader) && sz <= kMaxCacheBytes) {
++			raw.resize((size_t)sz);
++			if (fread(raw.data(), 1, raw.size(), f) != raw.size())
++				raw.clear();
++		}
++		fclose(f);
++	}
++
++	std::lock_guard<std::mutex> lock(mutex_);
++	path_ = path;
++	blob_.clear();
++	index_.clear();
++	fileDriverHash_ = 0;
++	needRewrite_ = true;
++	diskBytes_ = 0;
++	statHits_ = statMisses_ = statSaved_ = 0;
++
++	if (raw.size() >= sizeof(CacheFileHeader)) {
++		CacheFileHeader hdr{};
++		memcpy(&hdr, raw.data(), sizeof(hdr));
++		if (hdr.magic == kCacheMagic && hdr.version == kCacheVersion) {
++			size_t pos = sizeof(CacheFileHeader);
++			bool clean = true;
++			while (pos + sizeof(CacheRecordHeader) <= raw.size()) {
++				CacheRecordHeader rec{};
++				memcpy(&rec, raw.data() + pos, sizeof(rec));
++				pos += sizeof(CacheRecordHeader);
++				if (rec.size == 0 || rec.size > kMaxEntryBytes || rec.size > raw.size() - pos) {
++					clean = false;
++					break;
++				}
++				if (rec.checksum != RecordChecksum(rec.key, rec.format, raw.data() + pos, rec.size)) {
++					clean = false;
++					break;
++				}
++				index_[rec.key] = {pos, rec.size, rec.format};
++				pos += rec.size;
++			}
++			if (pos != raw.size())
++				clean = false;
++			if (!index_.empty() && clean) {
++				blob_ = std::move(raw);
++				fileDriverHash_ = hdr.driverHash;
++				needRewrite_ = false;
++				diskBytes_ = blob_.size();
++			} else {
++				index_.clear();
++				blob_.clear();
++				fileDriverHash_ = 0;
++				needRewrite_ = true;
++				diskBytes_ = 0;
++			}
++		}
++	}
++
++	open_.store(true, std::memory_order_release);
++}
++
++void GLProgBinCache::Close() {
++	if (!open_.exchange(false, std::memory_order_acq_rel))
++		return;
++
++	{
++		std::lock_guard<std::mutex> lock(mutex_);
++		stopWriter_ = true;
++	}
++	cv_.notify_one();
++	if (writer_.joinable())
++		writer_.join();
++
++	std::lock_guard<std::mutex> lock(mutex_);
++	if (statHits_ || statMisses_ || statSaved_) {
++		INFO_LOG(Log::G3D, "GLProgBinCache: %u hits, %u misses, %u saved (%s)",
++			statHits_, statMisses_, statSaved_, path_.c_str());
++	}
++	blob_.clear();
++	index_.clear();
++	writeQueue_.clear();
++	stopWriter_ = false;
++	driverProbed_ = false;
++	driverSupported_ = false;
++	driverHash_ = 0;
++	fileDriverHash_ = 0;
++	needRewrite_ = false;
++	diskBytes_ = 0;
++}
++
++void GLProgBinCache::ResetDriverState() {
++	driverProbed_ = false;
++	driverSupported_ = false;
++	driverHash_ = 0;
++}
++
++bool GLProgBinCache::ProbeDriver() {
++	if (!open_.load(std::memory_order_acquire))
++		return false;
++	if (driverProbed_)
++		return driverSupported_;
++
++	driverProbed_ = true;
++	driverSupported_ = false;
++
++#if defined(USING_GLES2)
++	if (!gl_extensions.GLES3 || !glGetProgramBinary || !glProgramBinary || !glProgramParameteri)
++		return false;
++#else
++	if (!gl_extensions.ARB_get_program_binary && !gl_extensions.VersionGEThan(4, 1, 0))
++		return false;
++#endif
++
++	GLint numFormats = 0;
++	glGetIntegerv(GL_NUM_PROGRAM_BINARY_FORMATS, &numFormats);
++	if (numFormats <= 0 || numFormats > 64)
++		return false;
++
++	std::vector<GLint> formats((size_t)numFormats, 0);
++	glGetIntegerv(GL_PROGRAM_BINARY_FORMATS, formats.data());
++
++	std::string sig;
++	sig.reserve(256);
++	AppendStr(sig, (const char *)glGetString(GL_VENDOR));
++	AppendStr(sig, (const char *)glGetString(GL_RENDERER));
++	AppendStr(sig, (const char *)glGetString(GL_VERSION));
++	AppendStr(sig, (const char *)glGetString(GL_SHADING_LANGUAGE_VERSION));
++	sig.append((const char *)formats.data(), formats.size() * sizeof(GLint));
++	driverHash_ = XXH3_64bits(sig.data(), sig.size());
++	driverSupported_ = true;
++
++	std::lock_guard<std::mutex> lock(mutex_);
++	if (fileDriverHash_ != 0 && fileDriverHash_ != driverHash_) {
++		INFO_LOG(Log::G3D, "GLProgBinCache: GL driver changed, invalidating cached binaries");
++		index_.clear();
++		blob_.clear();
++		fileDriverHash_ = 0;
++		needRewrite_ = true;
++		diskBytes_ = 0;
++	}
++	return true;
++}
++
++bool GLProgBinCache::TryLoad(uint64_t key, GLuint program) {
++	if (!ProbeDriver())
++		return false;
++
++	uint32_t format = 0;
++	uint32_t size = 0;
++	const uint8_t *ptr = nullptr;
++	{
++		std::lock_guard<std::mutex> lock(mutex_);
++		auto it = index_.find(key);
++		if (it == index_.end()) {
++			statMisses_++;
++			return false;
++		}
++		if (it->second.offset + it->second.size > blob_.size()) {
++			statMisses_++;
++			return false;
++		}
++		format = it->second.format;
++		size = it->second.size;
++		ptr = blob_.data() + it->second.offset;
++	}
++
++	glProgramBinary(program, (GLenum)format, ptr, (GLsizei)size);
++	GLint linked = GL_FALSE;
++	glGetProgramiv(program, GL_LINK_STATUS, &linked);
++	if (linked == GL_TRUE) {
++		std::lock_guard<std::mutex> lock(mutex_);
++		statHits_++;
++		return true;
++	}
++
++	// Drain any GL error raised by a rejected binary so normal link starts clean.
++	while (glGetError() != GL_NO_ERROR) {}
++	std::lock_guard<std::mutex> lock(mutex_);
++	index_.erase(key);
++	statMisses_++;
++	return false;
++}
++
++void GLProgBinCache::Store(uint64_t key, GLuint program) {
++	if (!ProbeDriver())
++		return;
++
++	GLint binLen = 0;
++	glGetProgramiv(program, GL_PROGRAM_BINARY_LENGTH, &binLen);
++	if (binLen <= 0 || (size_t)binLen > kMaxEntryBytes)
++		return;
++
++	std::vector<uint8_t> bytes((size_t)binLen);
++	GLsizei actualLen = 0;
++	GLenum format = 0;
++	glGetProgramBinary(program, binLen, &actualLen, &format, bytes.data());
++	if (actualLen <= 0 || actualLen > binLen) {
++		while (glGetError() != GL_NO_ERROR) {}
++		return;
++	}
++	bytes.resize((size_t)actualLen);
++
++	{
++		std::lock_guard<std::mutex> lock(mutex_);
++		if (!open_.load(std::memory_order_relaxed))
++			return;
++		if (index_.find(key) != index_.end())
++			return;
++		if (diskBytes_ + sizeof(CacheRecordHeader) + bytes.size() > kMaxCacheBytes)
++			return;
++		// Reserve key in index_ (offset=size=0 sentinel not in blob_) so duplicate
++		// compiles in the same session are not queued twice.
++		index_[key] = {blob_.size(), 0, (uint32_t)format};
++		writeQueue_.push_back({key, (uint32_t)format, std::move(bytes)});
++		StartWriterLocked();
++	}
++	cv_.notify_one();
++}
++
++void GLProgBinCache::StartWriterLocked() {
++	if (!writer_.joinable() && !stopWriter_) {
++		writer_ = std::thread(&GLProgBinCache::WriterLoop, this);
++	}
++}
++
++void GLProgBinCache::WriterLoop() {
++	FILE *f = nullptr;
++	for (;;) {
++		PendingRecord rec;
++		bool rewrite = false;
++		uint64_t drvHash = 0;
++		Path path;
++		{
++			std::unique_lock<std::mutex> lock(mutex_);
++			cv_.wait(lock, [this]() { return stopWriter_ || !writeQueue_.empty(); });
++			if (writeQueue_.empty()) {
++				if (stopWriter_)
++					break;
++				continue;
++			}
++			rec = std::move(writeQueue_.front());
++			writeQueue_.pop_front();
++			rewrite = needRewrite_;
++			drvHash = driverHash_;
++			path = path_;
++			if (rewrite) {
++				needRewrite_ = false;
++				diskBytes_ = sizeof(CacheFileHeader);
++			}
++		}
++
++		if (rewrite && f) {
++			fclose(f);
++			f = nullptr;
++		}
++		if (!f) {
++			if (rewrite) {
++				f = File::OpenCFile(path, "wb");
++				if (f) {
++					CacheFileHeader hdr{kCacheMagic, kCacheVersion, drvHash};
++					if (fwrite(&hdr, 1, sizeof(hdr), f) != sizeof(hdr)) {
++						fclose(f);
++						f = nullptr;
++					}
++				}
++			} else {
++				f = File::OpenCFile(path, "ab");
++			}
++		}
++		if (!f)
++			continue;
++
++		CacheRecordHeader rhdr{};
++		rhdr.key = rec.key;
++		rhdr.format = rec.format;
++		rhdr.size = (uint32_t)rec.bytes.size();
++		rhdr.checksum = RecordChecksum(rec.key, rec.format, rec.bytes.data(), rec.bytes.size());
++
++		bool ok = fwrite(&rhdr, 1, sizeof(rhdr), f) == sizeof(rhdr) &&
++			fwrite(rec.bytes.data(), 1, rec.bytes.size(), f) == rec.bytes.size();
++		if (ok) {
++			fflush(f);
++			std::lock_guard<std::mutex> lock(mutex_);
++			diskBytes_ += sizeof(rhdr) + rec.bytes.size();
++			statSaved_++;
++		} else {
++			fclose(f);
++			f = nullptr;
++		}
++	}
++	if (f)
++		fclose(f);
++}
+diff --git a/Common/GPU/OpenGL/GLProgBinCache.h b/Common/GPU/OpenGL/GLProgBinCache.h
+new file mode 100644
+index 0000000000..ab61bc6dab
+--- /dev/null
++++ b/Common/GPU/OpenGL/GLProgBinCache.h
+@@ -0,0 +1,93 @@
++// Copyright (c) 2026 Retronos / ZyperOS contributors.
++//
++// This program is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
++// the Free Software Foundation, version 2.0 or later versions.
++//
++// This program is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++// GNU General Public License 2.0 for more details.
++
++#pragma once
++
++#include <atomic>
++#include <condition_variable>
++#include <cstdint>
++#include <deque>
++#include <mutex>
++#include <thread>
++#include <unordered_map>
++#include <vector>
++
++#include "Common/File/Path.h"
++#include "Common/GPU/OpenGL/GLCommon.h"
++
++// Persistent disk cache of linked OpenGL ES 3.0+ program binaries
++// (glGetProgramBinary / glProgramBinary), keyed by shader source + attribute
++// semantics + GPU driver signature. Eliminates multi-second Mali GLSL link
++// stalls on game start and save-state resume.
++class GLProgBinCache {
++public:
++	GLProgBinCache() = default;
++	~GLProgBinCache();
++
++	GLProgBinCache(const GLProgBinCache &) = delete;
++	GLProgBinCache &operator=(const GLProgBinCache &) = delete;
++
++	// Called from the emulation/GPU setup thread when a game opens or closes.
++	void Open(const Path &path);
++	void Close();
++
++	// Called from the GL thread when the context is torn down.
++	void ResetDriverState();
++
++	bool IsOpen() const { return open_.load(std::memory_order_acquire); }
++
++	// GL-thread helpers: probe driver support once, load cached binary, or
++	// capture and asynchronously persist a newly linked program binary.
++	bool ProbeDriver();
++	bool TryLoad(uint64_t key, GLuint program);
++	void Store(uint64_t key, GLuint program);
++
++private:
++	struct IndexEntry {
++		size_t offset;
++		uint32_t size;
++		uint32_t format;
++	};
++
++	struct PendingRecord {
++		uint64_t key;
++		uint32_t format;
++		std::vector<uint8_t> bytes;
++	};
++
++	void WriterLoop();
++	void StartWriterLocked();
++
++	Path path_;
++	std::atomic<bool> open_{false};
++
++	// GL-thread-only state (probed lazily when GL context is current).
++	bool driverProbed_ = false;
++	bool driverSupported_ = false;
++	uint64_t driverHash_ = 0;
++
++	// Shared between Open/Close, GL thread, and background writer thread.
++	mutable std::mutex mutex_;
++	std::condition_variable cv_;
++	std::vector<uint8_t> blob_;
++	std::unordered_map<uint64_t, IndexEntry> index_;
++	uint64_t fileDriverHash_ = 0;
++	bool needRewrite_ = false;
++	size_t diskBytes_ = 0;
++
++	std::deque<PendingRecord> writeQueue_;
++	std::thread writer_;
++	bool stopWriter_ = false;
++
++	uint32_t statHits_ = 0;
++	uint32_t statMisses_ = 0;
++	uint32_t statSaved_ = 0;
++};
+diff --git a/Common/GPU/OpenGL/GLQueueRunner.cpp b/Common/GPU/OpenGL/GLQueueRunner.cpp
+index a46d9dbb25..3809ece87a 100644
+--- a/Common/GPU/OpenGL/GLQueueRunner.cpp
++++ b/Common/GPU/OpenGL/GLQueueRunner.cpp
+@@ -16,6 +16,38 @@
+ #include "GLQueueRunner.h"
+ #include "GLRenderManager.h"
+ #include "DataFormatGL.h"
++#include "ext/xxhash.h"
++
++#ifndef GL_PROGRAM_BINARY_RETRIEVABLE_HINT
++#define GL_PROGRAM_BINARY_RETRIEVABLE_HINT 0x8257
++#endif
++
++static uint64_t HashProgramSpec(const GLRInitStep &step) {
++	XXH3_state_t *st = XXH3_createState();
++	XXH3_64bits_reset(st);
++	const uint32_t flags = (uint32_t)(step.create_program.num_shaders & 0xFF) |
++		(step.create_program.support_dual_source ? 0x100u : 0u);
++	XXH3_64bits_update(st, &flags, sizeof(flags));
++	for (int j = 0; j < step.create_program.num_shaders; j++) {
++		const std::string &code = step.create_program.shaders[j]->code;
++		const uint32_t len = (uint32_t)code.size();
++		XXH3_64bits_update(st, &len, sizeof(len));
++		if (len > 0)
++			XXH3_64bits_update(st, code.data(), len);
++	}
++	const GLRProgram *program = step.create_program.program;
++	const uint32_t nsem = (uint32_t)program->semantics_.size();
++	XXH3_64bits_update(st, &nsem, sizeof(nsem));
++	for (const auto &sem : program->semantics_) {
++		const int32_t loc = sem.location;
++		XXH3_64bits_update(st, &loc, sizeof(loc));
++		if (sem.attrib)
++			XXH3_64bits_update(st, sem.attrib, strlen(sem.attrib) + 1);
++	}
++	const uint64_t key = XXH3_64bits_digest(st);
++	XXH3_freeState(st);
++	return key;
++}
+ 
+ // These are the same value, alias for simplicity.
+ #if defined(GL_CLIP_DISTANCE0_EXT) && !defined(GL_CLIP_DISTANCE0)
+@@ -80,6 +112,7 @@ void GLQueueRunner::CreateDeviceObjects() {
+ }
+ 
+ void GLQueueRunner::DestroyDeviceObjects() {
++	progCache_.ResetDriverState();
+ 	profiler_.Shutdown();
+ 	CHECK_GL_ERROR_IF_DEBUG();
+ 	if (gl_extensions.ARB_vertex_array_object) {
+@@ -198,62 +231,90 @@ void GLQueueRunner::RunInitSteps(const FastVec<GLRInitStep> &steps, bool skipGLC
+ 			for (int j = 0; j < step.create_program.num_shaders; j++) {
+ 				_dbg_assert_msg_(step.create_program.shaders[j]->shader, "Can't create a program with a null shader");
+ 				anyFailed = anyFailed || step.create_program.shaders[j]->failed;
+-				glAttachShader(program->program, step.create_program.shaders[j]->shader);
+ 			}
+ 
+-			for (const auto &iter : program->semantics_) {
+-				glBindAttribLocation(program->program, iter.location, iter.attrib);
++			bool loadedFromCache = false;
++			bool cacheReady = false;
++			uint64_t cacheKey = 0;
++			if (!anyFailed && progCache_.IsOpen()) {
++				cacheReady = progCache_.ProbeDriver();
++				if (cacheReady) {
++					cacheKey = HashProgramSpec(step);
++					if (progCache_.TryLoad(cacheKey, program->program)) {
++						loadedFromCache = true;
++					} else {
++						// Recreate program object cleanly after binary miss/rejection.
++						glDeleteProgram(program->program);
++						program->program = glCreateProgram();
++					}
++				}
+ 			}
+ 
++			if (!loadedFromCache) {
++				for (int j = 0; j < step.create_program.num_shaders; j++) {
++					glAttachShader(program->program, step.create_program.shaders[j]->shader);
++				}
++
++				for (const auto &iter : program->semantics_) {
++					glBindAttribLocation(program->program, iter.location, iter.attrib);
++				}
++
+ #if !defined(USING_GLES2)
+-			if (step.create_program.support_dual_source) {
+-				_dbg_assert_msg_(caps_.dualSourceBlend, "ARB/EXT_blend_func_extended required for dual src blend");
+-				// Dual source alpha
+-				glBindFragDataLocationIndexed(program->program, 0, 0, "fragColor0");
+-				glBindFragDataLocationIndexed(program->program, 0, 1, "fragColor1");
+-			} else if (gl_extensions.VersionGEThan(3, 0, 0)) {
+-				glBindFragDataLocation(program->program, 0, "fragColor0");
+-			}
++				if (step.create_program.support_dual_source) {
++					_dbg_assert_msg_(caps_.dualSourceBlend, "ARB/EXT_blend_func_extended required for dual src blend");
++					// Dual source alpha
++					glBindFragDataLocationIndexed(program->program, 0, 0, "fragColor0");
++					glBindFragDataLocationIndexed(program->program, 0, 1, "fragColor1");
++				} else if (gl_extensions.VersionGEThan(3, 0, 0)) {
++					glBindFragDataLocation(program->program, 0, "fragColor0");
++				}
+ #elif !PPSSPP_PLATFORM(IOS)
+-			if (gl_extensions.GLES3 && step.create_program.support_dual_source) {
+-				// For GLES2, we use gl_SecondaryFragColorEXT as fragColor1.
+-				_dbg_assert_msg_(gl_extensions.EXT_blend_func_extended, "EXT_blend_func_extended required for dual src");
+-				glBindFragDataLocationIndexedEXT(program->program, 0, 0, "fragColor0");
+-				glBindFragDataLocationIndexedEXT(program->program, 0, 1, "fragColor1");
+-			}
++				if (gl_extensions.GLES3 && step.create_program.support_dual_source) {
++					// For GLES2, we use gl_SecondaryFragColorEXT as fragColor1.
++					_dbg_assert_msg_(gl_extensions.EXT_blend_func_extended, "EXT_blend_func_extended required for dual src");
++					glBindFragDataLocationIndexedEXT(program->program, 0, 0, "fragColor0");
++					glBindFragDataLocationIndexedEXT(program->program, 0, 1, "fragColor1");
++				}
+ #endif
+-			glLinkProgram(program->program);
+-
+-			GLint linkStatus = GL_FALSE;
+-			glGetProgramiv(program->program, GL_LINK_STATUS, &linkStatus);
+-			if (linkStatus != GL_TRUE) {
+-				std::string infoLog = GetInfoLog(program->program, glGetProgramiv, glGetProgramInfoLog);
+-
+-				// TODO: Could be other than vs/fs.  Also, we're assuming order here...
+-				GLRShader *vs = step.create_program.shaders[0];
+-				GLRShader *fs = step.create_program.num_shaders > 1 ? step.create_program.shaders[1] : nullptr;
+-				std::string vsDesc = vs->desc + (vs->failed ? " (failed)" : "");
+-				std::string fsDesc = fs ? (fs->desc + (fs->failed ? " (failed)" : "")) : "(none)";
+-				const char *vsCode = vs->code.c_str();
+-				const char *fsCode = fs ? fs->code.c_str() : "(none)";
+-				if (!anyFailed)
+-					Reporting::ReportMessage("Error in shader program link: info: %s\nfs: %s\n%s\nvs: %s\n%s", infoLog.c_str(), fsDesc.c_str(), fsCode, vsDesc.c_str(), vsCode);
+-
+-				ERROR_LOG(Log::G3D, "Could not link program:\n %s", infoLog.c_str());
+-				ERROR_LOG(Log::G3D, "VS desc:\n%s", vsDesc.c_str());
+-				ERROR_LOG(Log::G3D, "FS desc:\n%s", fsDesc.c_str());
+-				ERROR_LOG(Log::G3D, "VS:\n%s\n", LineNumberString(vsCode).c_str());
+-				ERROR_LOG(Log::G3D, "FS:\n%s\n", LineNumberString(fsCode).c_str());
++				if (cacheReady) {
++					glProgramParameteri(program->program, GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL_TRUE);
++				}
++				glLinkProgram(program->program);
++
++				GLint linkStatus = GL_FALSE;
++				glGetProgramiv(program->program, GL_LINK_STATUS, &linkStatus);
++				if (linkStatus != GL_TRUE) {
++					std::string infoLog = GetInfoLog(program->program, glGetProgramiv, glGetProgramInfoLog);
++
++					// TODO: Could be other than vs/fs.  Also, we're assuming order here...
++					GLRShader *vs = step.create_program.shaders[0];
++					GLRShader *fs = step.create_program.num_shaders > 1 ? step.create_program.shaders[1] : nullptr;
++					std::string vsDesc = vs->desc + (vs->failed ? " (failed)" : "");
++					std::string fsDesc = fs ? (fs->desc + (fs->failed ? " (failed)" : "")) : "(none)";
++					const char *vsCode = vs->code.c_str();
++					const char *fsCode = fs ? fs->code.c_str() : "(none)";
++					if (!anyFailed)
++						Reporting::ReportMessage("Error in shader program link: info: %s\nfs: %s\n%s\nvs: %s\n%s", infoLog.c_str(), fsDesc.c_str(), fsCode, vsDesc.c_str(), vsCode);
++
++					ERROR_LOG(Log::G3D, "Could not link program:\n %s", infoLog.c_str());
++					ERROR_LOG(Log::G3D, "VS desc:\n%s", vsDesc.c_str());
++					ERROR_LOG(Log::G3D, "FS desc:\n%s", fsDesc.c_str());
++					ERROR_LOG(Log::G3D, "VS:\n%s\n", LineNumberString(vsCode).c_str());
++					ERROR_LOG(Log::G3D, "FS:\n%s\n", LineNumberString(fsCode).c_str());
+ 
+ #ifdef _WIN32
+-				OutputDebugStringUTF8(infoLog.c_str());
+-				if (vsCode)
+-					OutputDebugStringUTF8(LineNumberString(vsCode).c_str());
+-				if (fsCode)
+-					OutputDebugStringUTF8(LineNumberString(fsCode).c_str());
++					OutputDebugStringUTF8(infoLog.c_str());
++					if (vsCode)
++						OutputDebugStringUTF8(LineNumberString(vsCode).c_str());
++					if (fsCode)
++						OutputDebugStringUTF8(LineNumberString(fsCode).c_str());
+ #endif
+-				CHECK_GL_ERROR_IF_DEBUG();
+-				break;
++					CHECK_GL_ERROR_IF_DEBUG();
++					break;
++				}
++				if (cacheReady) {
++					progCache_.Store(cacheKey, program->program);
++				}
+ 			}
+ 
+ 			glUseProgram(program->program);
+diff --git a/Common/GPU/OpenGL/GLQueueRunner.h b/Common/GPU/OpenGL/GLQueueRunner.h
+index f07e1d325a..961da9028b 100644
+--- a/Common/GPU/OpenGL/GLQueueRunner.h
++++ b/Common/GPU/OpenGL/GLQueueRunner.h
+@@ -8,6 +8,7 @@
+ #include "Common/GPU/OpenGL/GLCommon.h"
+ #include "Common/GPU/OpenGL/GLFrameData.h"
+ #include "Common/GPU/OpenGL/GLProfiler.h"
++#include "Common/GPU/OpenGL/GLProgBinCache.h"
+ #include "Common/GPU/DataFormat.h"
+ #include "Common/GPU/Shader.h"
+ #include "Common/GPU/thin3d.h"
+@@ -361,6 +362,9 @@ class GLQueueRunner {
+ 	void CreateDeviceObjects();
+ 	void DestroyDeviceObjects();
+ 
++	void OpenProgramCache(const Path &path) { progCache_.Open(path); }
++	void CloseProgramCache() { progCache_.Close(); }
++
+ 	void CopyFromReadbackBuffer(GLRFramebuffer *framebuffer, int width, int height, Draw::DataFormat srcFormat, Draw::DataFormat destFormat, int pixelStride, uint8_t *pixels);
+ 
+ 	void Resize(int width, int height) {
+@@ -420,6 +424,7 @@ class GLQueueRunner {
+ 	bool useDebugGroups_ = false;
+ 
+ 	GLProfiler profiler_;
++	GLProgBinCache progCache_;
+ 
+ 	ErrorCallbackFn errorCallback_ = nullptr;
+ 	void *errorCallbackUserData_ = nullptr;
+diff --git a/Common/GPU/OpenGL/GLRenderManager.h b/Common/GPU/OpenGL/GLRenderManager.h
+index 1ca337d8d7..11ccfceae0 100644
+--- a/Common/GPU/OpenGL/GLRenderManager.h
++++ b/Common/GPU/OpenGL/GLRenderManager.h
+@@ -838,6 +838,14 @@ class GLRenderManager {
+ 		return queueRunner_.GetGLString(name);
+ 	}
+ 
++	void OpenProgramCache(const Path &path) {
++		queueRunner_.OpenProgramCache(path);
++	}
++
++	void CloseProgramCache() {
++		queueRunner_.CloseProgramCache();
++	}
++
+ 	// Used during Android-style ugly shutdown. No need to have a way to set it back because we'll be
+ 	// destroyed.
+ 	void SetSkipGLCalls() {
+diff --git a/GPU/GLES/GPU_GLES.cpp b/GPU/GLES/GPU_GLES.cpp
+index 307ad5e122..205822ea14 100644
+--- a/GPU/GLES/GPU_GLES.cpp
++++ b/GPU/GLES/GPU_GLES.cpp
+@@ -89,6 +89,9 @@ GPU_GLES::GPU_GLES(GraphicsContext *gfxCtx, Draw::DrawContext *draw)
+ 	if (discID.size()) {
+ 		if (g_Config.bShaderCache) {
+ 			File::CreateFullPath(GetSysDirectory(DIRECTORY_APP_CACHE));
++			if (GLRenderManager *render = (GLRenderManager *)draw_->GetNativeObject(Draw::NativeObject::RENDER_MANAGER)) {
++				render->OpenProgramCache(GetSysDirectory(DIRECTORY_APP_CACHE) / (discID + ".glprogbin"));
++			}
+ 			shaderCachePath_ = GetSysDirectory(DIRECTORY_APP_CACHE) / (discID + ".glshadercache");
+ 			// Actually precompiled by IsReady() since we're single-threaded.
+ 			File::IOFile f(shaderCachePath_, "rb");
+@@ -129,6 +132,11 @@ GPU_GLES::~GPU_GLES() {
+ 			INFO_LOG(Log::G3D, "Shader cache disabled. Not saving.");
+ 		}
+ 	}
++	if (draw_) {
++		if (GLRenderManager *render = (GLRenderManager *)draw_->GetNativeObject(Draw::NativeObject::RENDER_MANAGER)) {
++			render->CloseProgramCache();
++		}
++	}
+ 	fragmentTestCache_.Clear();
+ }
+ 
+@@ -220,6 +228,12 @@ void GPU_GLES::BuildReportingInfo() {
+ void GPU_GLES::DeviceLost() {
+ 	INFO_LOG(Log::G3D, "GPU_GLES: DeviceLost");
+ 
++	if (draw_) {
++		if (GLRenderManager *render = (GLRenderManager *)draw_->GetNativeObject(Draw::NativeObject::RENDER_MANAGER)) {
++			render->CloseProgramCache();
++		}
++	}
++
+ 	// Simply drop all caches and textures.
+ 	// FBOs appear to survive? Or no?
+ 	// TransformDraw has registered as a GfxResourceHolder.

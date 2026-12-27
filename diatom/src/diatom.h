@@ -736,6 +736,12 @@ uint64_t diatom_audio_dropped(void);
 void     diatom_audio_hold(bool on);
 uint64_t diatom_audio_held_us(void);
 uint64_t diatom_audio_held_pushes(void);
+/* Pitch-preserving time-stretch when the sink queue drops below low water
+ * (src/astretch.h), for GPU-rendered cores running slightly below 1x speed.
+ * Zero-cost passthrough at full speed or when disabled. */
+void     diatom_audio_stretch(bool on);
+uint64_t diatom_audio_stretched_frames(void);
+uint64_t diatom_audio_stretched_count(void);
 
 /* Peak absolute sample, and how many of the samples written were non-zero.
  * The first thing to check when nothing is audible. */

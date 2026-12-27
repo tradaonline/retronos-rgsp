@@ -162,6 +162,9 @@ PLAT_DEFAULT void plat_hw_facts(hw_facts *f)
 	hwf_common(f);
 }
 
+/* A boot that reads as everything after it does */
+PLAT_DEFAULT void plat_boot_read_done(void) { }
+
 /* ---- the seam inside the platform layer (device.h) ---- */
 
 /* Nothing remembered about a jack or a switch */

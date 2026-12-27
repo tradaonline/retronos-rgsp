@@ -26,6 +26,7 @@
 #include <stdio.h>
 #include <time.h>
 
+#include "astretch.h"
 #include "diatom.h"
 #include "eqdsp.h"
 #include "pace.h"
@@ -101,6 +102,9 @@ static int      g_dst_rate;         /* the device's frames a second */
 #define HOLD_MARGIN_US 100000
 static bool     g_hold;
 static uint64_t g_held_us, g_held_pushes;
+static bool     g_stretch_on;
+static astretch_state g_stretch;
+static int16_t  g_stretch_buf[ASTRETCH_MAX_LAG * 2];
 static double   g_integral;
 static uint64_t g_dropped;      /* frames the port would not take */
 
@@ -312,13 +316,14 @@ static const int16_t *mix_channels(const int16_t *in, size_t n)
 	return g_mix_buf;
 }
 
-static void push(const int16_t *f, size_t n)
+static void push_chunk(const int16_t *f, size_t n)
 {
 	size_t i, took;
 
 	/* Every caller hands over at most a chunk - the resampler flushes at
-	 * OUT_CHUNK and priming at 512 - so one scratch buffer is enough. The
-	 * channels before quiet, so quiet fades whatever the ears are hearing. */
+	 * OUT_CHUNK, priming at 512, and time-stretch at ASTRETCH_MAX_LAG - so
+	 * one scratch buffer is enough. The channels before quiet, so quiet fades
+	 * whatever the ears are hearing. */
 	/* The equalizer first, on the stereo the game made, then the ears' mix */
 	f = equalize(f, n);
 	if ((g_channels != DIATOM_CHANNELS_STEREO || !mixed_as_asked()) && n <= OUT_CHUNK)
@@ -356,9 +361,31 @@ static void push(const int16_t *f, size_t n)
 	if (took < n) g_dropped += (uint64_t)(n - took);
 }
 
+static void push(const int16_t *f, size_t n, bool allow_stretch)
+{
+	if (allow_stretch && __atomic_load_n(&g_stretch_on, __ATOMIC_RELAXED)) {
+		if (!g_quiet && g_capacity > 0 &&
+		    diatom_port_audio_queued() < (size_t)(g_capacity / 4)) {
+			size_t extra = astretch_insert(&g_stretch, f, n,
+			                               g_stretch_buf, ASTRETCH_MAX_LAG);
+			if (extra > 0)
+				push_chunk(g_stretch_buf, extra);
+		}
+		astretch_observe(&g_stretch, f, n);
+	}
+	push_chunk(f, n);
+}
+
 void diatom_audio_hold(bool on) { g_hold = on; }
 uint64_t diatom_audio_held_us(void) { return g_held_us; }
 uint64_t diatom_audio_held_pushes(void) { return g_held_pushes; }
+
+void diatom_audio_stretch(bool on)
+{
+	__atomic_store_n(&g_stretch_on, on, __ATOMIC_RELAXED);
+}
+uint64_t diatom_audio_stretched_frames(void) { return g_stretch.extra_frames; }
+uint64_t diatom_audio_stretched_count(void)  { return g_stretch.stretches; }
 
 /* The same measurement on the INPUT side, before any resampling, so a silent
  * output can be attributed to the core or to us without guessing. */
@@ -421,6 +448,8 @@ static void configure(double src_rate, int dst_rate, int capacity_frames)
 		eq_gain_jump(&g_eq, g_boost_took);
 	}
 
+	astretch_init(&g_stretch, dst_rate > 0 ? dst_rate : 48000);
+
 	if (src_rate <= 0.0 || dst_rate <= 0) {
 		g_base_ratio = g_ratio = 1.0;
 		build_kernel();
@@ -481,7 +510,7 @@ static void prime(void)
 	memset(silence, 0, sizeof silence);
 	while (remaining > 0) {
 		int n = remaining > 512 ? 512 : remaining;
-		push(silence, (size_t)n);
+		push(silence, (size_t)n, false);
 		remaining -= n;
 	}
 }
@@ -658,7 +687,7 @@ static size_t push_input(const int16_t *in, size_t frames)
 		g_pos += g_ratio;
 
 		if (produced == OUT_CHUNK) {
-			push(out, produced);
+			push(out, produced, true);
 			total += produced;
 			produced = 0;
 		}
@@ -674,7 +703,7 @@ static size_t push_input(const int16_t *in, size_t frames)
 		g_pos  -= (double)keep;
 	}
 
-	if (produced) { push(out, produced); total += produced; }
+	if (produced) { push(out, produced, true); total += produced; }
 	return total;
 }
 

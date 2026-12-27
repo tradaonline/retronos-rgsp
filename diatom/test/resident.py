@@ -64,7 +64,7 @@ def check(name, ok, got):
     print(("  ok   " if ok else "  FAIL ") + name + ("" if ok else f"\n         got  {got}"))
     if not ok: fails.append(name)
 
-def session(tag, runs, watch=None, seen=None, **env):
+def session(tag, runs, watch=None, seen=None, comms=None, **env):
     """One Diatom process: each (core, rom) in turn, RUN then STOP. Returns
     whether each run got RUNNING, and Diatom's stderr as lines. With `watch`,
     appends to `seen` whether that file was there while each game ran and
@@ -113,6 +113,8 @@ def session(tag, runs, watch=None, seen=None, **env):
         got = drain(30.0, "RUNNING")
         ran.append(any(l.startswith("RUNNING") for l in got))
         if watch: seen.append(os.path.exists(watch))
+        if comms is not None:
+            with open(f"/proc/{p.pid}/comm") as f: comms.append(f.read().strip())
         send("STOP")
         drain(30.0, "EXIT")
         if watch: seen.append(os.path.exists(watch))
@@ -170,6 +172,19 @@ check("each reads the game from its staged file",
       lines(log, "stubcore: file"))
 check("the staged file is there while each game runs, and gone once it stops",
       seen == [True, False, True, False], seen)
+
+# A core that names the thread that calls retro_init, as PPSSPP's names it
+# "Main": Diatom's first thread keeps its own name, which the start scripts
+# and the launcher know a resident Diatom by (2026-12-10, three Diatoms on a
+# TG5050 after PSP games)
+if os.path.exists("/proc/self/comm"):
+    comms = []
+    ran, log = session("thread", [(cores[0], None)], comms=comms, STUBCORE_THREAD_NAME="Main")
+    check("a core that renames Diatom's thread at retro_init leaves it named diatom",
+          ran == [True] and comms == ["diatom"], (ran, comms))
+    check("and Diatom says it named it again",
+          any("named this thread Main; named diatom again" in l for l in log),
+          [l for l in log if "named" in l])
 
 shutil.rmtree(TMP, ignore_errors=True)
 try: os.remove(STAGED)

@@ -218,6 +218,21 @@ static void show_scaled(void)
 
 bool plat_screen_kept(void) { return false; }
 
+/* rgsp-ui-start takes the card's read-ahead off until the first frame and puts
+ * it back then; a game resumed at the start is read sequentially before that,
+ * so restore Linux's 128 KiB default here before resume_start() runs. */
+void plat_boot_read_done(void)
+{
+#ifdef __linux__
+	static const char ra[] = "/sys/block/mmcblk0/queue/read_ahead_kb";
+	int fd = open(ra, O_WRONLY | O_CLOEXEC);
+
+	if (fd < 0 || write(fd, "128\n", 4) != 4)
+		fprintf(stderr, "boot: %s: %s\n", ra, strerror(errno));
+	if (fd >= 0) close(fd);
+#endif
+}
+
 void plat_present(void)
 {
 	static bool shown;

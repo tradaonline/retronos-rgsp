@@ -125,6 +125,9 @@
 #include <string.h>
 #include <math.h>
 #include <time.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 
 #include "libretro.h"
 
@@ -273,6 +276,12 @@ void retro_init(void)
 	unsigned v = 0;
 
 	frame = 0;
+#ifdef __linux__
+	/* STUBCORE_THREAD_NAME=NAME names the calling thread NAME, as PPSSPP's
+	 * retro_init names it "Main" (resident.py) */
+	if (getenv("STUBCORE_THREAD_NAME"))
+		prctl(PR_SET_NAME, getenv("STUBCORE_THREAD_NAME"), 0, 0, 0);
+#endif
 	/* From retro_init and from nowhere else, as pcsx_rearmed does it: a
 	 * resident core never says this again, which is the case worth testing. */
 	if (env && env(RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION, &v) && v >= 1)

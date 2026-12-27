@@ -104,7 +104,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 WORK=${1:-/tmp/zyperos-ppsspp}
 PIN=fa50bb1976065c4f8b1b47af227d367fe9771555   # hrydgard/ppsspp v1.20.4
 EPOCH=1778934711                               # v1.20.4's commit time
-SHA=8ae353e0c3f005077259b44d388a450834992edfe83f972fb1ac4b4e537cd089
+SHA=b5bcf4597db245c32b6a2b7e57970c3ef69374e20025afe269b668eee2bab138
 DATA_SHA=28710ec72df453e824376c055b49d33197bb91bf4245c7c2fda6b59b287f4b30
 # What the libretro core builds from (OpenXR's SDK and miniupnp for their
 # headers alone: Common/VR and Core/Util/PortManager.h include them on every
@@ -141,6 +141,8 @@ git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-frontend-frameskip.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-boot-unload.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-gl3-frontend-procs.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-gl3-fallback.patch"
+git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-gl-program-cache.patch"
+git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-auto-cpu-clock.patch"
 
 docker run --rm --platform linux/arm64 -v "$SRC:/src" -e SOURCE_DATE_EPOCH="$EPOCH" \
 	zyperos-cmake-cores bash -c '
