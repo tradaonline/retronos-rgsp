@@ -237,6 +237,9 @@ int main(int argc, char **argv)
 		timeout = 0;
 		ioctl(fd, WDIOC_GETTIMEOUT, &timeout);
 	}
+	/* Keep at least 3 pets per hardware window (e.g. Allwinner sunxi_wdt maxes at 16 s). */
+	if (timeout > 0 && g_pet_s > (unsigned)(timeout / 3))
+		g_pet_s = timeout >= 3 ? (unsigned)(timeout / 3) : 1;
 	say("%s armed%s: %d s, petted every %u s", g_device, waited ? ", taken over" : "", timeout, g_pet_s);
 	if (test && !strncmp(test, "stall", 5)) {
 		say("zytest=stall: never petted from here: the chip resets in %d s (a test)", timeout);

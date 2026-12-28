@@ -115,6 +115,7 @@ static const cq_def CQ[CQ_COUNT] = {
 	[CQ_COREOPTS_RESET] = { "coreopts-reset", S_SYSMENU_CORE_SETTINGS_RESET, S_SYSMENU_CORE_SETTINGS_RESET_Q,
 	                        S_SYSMENU_CORE_SETTINGS_RESET_AFTER, CANCEL, S_SYSMENU_CORE_SETTINGS_RESET_YES,
 	                        CQ_LOSES },
+	[CQ_SLOT_DELETE] = { "slot-delete", S_SLOTS_DELETE, S_SLOTS_DELETE_ASK, NONE, CANCEL, DEL, CQ_LOSES },
 };
 
 const cq_def *cq_of(cq_id q)

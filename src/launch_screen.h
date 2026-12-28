@@ -36,6 +36,9 @@ void pm_install_screen(app *a, const system_cfg *s, bool repair, const char *fai
                        bool crashed);
 void pm_after_run(app *a);
 void launch(app *a);
+/* Explicit save slot for the next launch (0 = default auto resume,
+ * 1..GM_SLOTS = load that numbered slot's state while still exiting to auto). */
+extern int g_launch_slot;
 /* The launch's core was named for it (px2-open's open, ctl_open_now): a
  * game's own core (core_game_get) does not stand in for it */
 extern bool g_launch_core_named;

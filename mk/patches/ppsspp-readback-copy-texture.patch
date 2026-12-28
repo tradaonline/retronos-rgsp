@@ -1,0 +1,53 @@
+From: nuubOS Project <noreply@nuubos.invalid>
+Subject: [PATCH] libretro: expose the "Copy to texture" GPU readback mode
+
+PPSSPP has three Skip GPU Readback modes (no skip, skip, copy to texture),
+but the libretro core only maps its option to the first two: any value
+other than "disabled" becomes SKIP. A game that reads a rendered
+framebuffer back for effects loses previous-frame data with SKIP, while
+NO_SKIP pays for a blocking GPU-to-CPU readback on every transfer.
+COPY_TO_TEXTURE keeps the copy on the GPU (CreateRAMFramebuffer plus
+BlitFramebuffer) and is much faster.
+
+Expose it as a third "texture" value of ppsspp_skip_gpu_readbacks. The
+existing "disabled"/"enabled" values and the upstream default are kept.
+
+diff --git a/libretro/libretro.cpp b/libretro/libretro.cpp
+--- a/libretro/libretro.cpp
++++ b/libretro/libretro.cpp
+@@ -850,6 +850,8 @@ static void check_variables(CoreParameter &coreParam)
+    {
+       if (!strcmp(var.value, "disabled"))
+          g_Config.iSkipGPUReadbackMode = (int)SkipGPUReadbackMode::NO_SKIP;
++      else if (!strcmp(var.value, "texture"))
++         g_Config.iSkipGPUReadbackMode = (int)SkipGPUReadbackMode::COPY_TO_TEXTURE;
+       else
+          g_Config.iSkipGPUReadbackMode = (int)SkipGPUReadbackMode::SKIP;
+    }
+diff --git a/libretro/libretro_core_options.h b/libretro/libretro_core_options.h
+--- a/libretro/libretro_core_options.h
++++ b/libretro/libretro_core_options.h
+@@ -25,6 +25,14 @@
+    { NULL, NULL },       \
+ }
+ 
++#define SKIP_GPU_READBACK_OPTIONS   \
++{                                   \
++   { "disabled", NULL },            \
++   { "enabled",  NULL },            \
++   { "texture",  NULL },            \
++   { NULL, NULL },                  \
++}
++
+ #define MAC_ADDRESS_OPTIONS \
+ {                           \
+    { "0", NULL },           \
+@@ -566,7 +574,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+       "Some games require GPU readbacks, so be careful.",
+       NULL,
+       "hacks",
+-      BOOL_OPTIONS,
++      SKIP_GPU_READBACK_OPTIONS,
+       "disabled"
+    },
+    {

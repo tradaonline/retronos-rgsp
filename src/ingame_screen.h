@@ -73,6 +73,7 @@ extern int shot_achtab;
 extern bool g_menu_unasked;
 void slot_when(char *out, size_t n, const struct tm *tm);
 void slot_draw(app *a, const slot_view *sv, int sel);
+void shelf_slot_picker(app *a);
 void gm_gather(app *a, gm_ui *out);
 void gm_mem_reset(void);
 const char *gm_tab_name_i(int i);

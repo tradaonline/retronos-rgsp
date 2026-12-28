@@ -352,3 +352,15 @@ de = Starten
 ja = 開始
 it = Avvia
 vi = Bắt đầu
+
+[keyhint.delete]
+note = A button hint's word, beside X in the shelf's save picker: X deletes the selected save state. Short, a hint's capitals (Title Case in English).
+en = Delete
+zh-Hans = 删除
+es = Eliminar
+pt-BR = Excluir
+fr = Supprimer
+de = Löschen
+ja = 削除
+it = Elimina
+vi = Xóa

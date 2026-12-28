@@ -260,6 +260,14 @@ logo or any brand's art, under ZyperOS's own license.
   (https://curl.se/ca/cacert.pem), under the Mozilla Public License 2.0.
   ZyperOS checks HTTPS servers against it; `res/ssl/README.md` gives the date
   it was fetched.
+- `plastron/buildroot/package/gl-nuubos-shim/` (`libgl_nuubos_shim.so`,
+  `libGL.so.1`, `libGLX.so.0`, `libOpenGL.so.0`) - **Desktop GL -> GLES thin
+  shim** from [nuubOS](https://github.com/nuubos/nuubOS) (`beacon` branch,
+  PR #57 by buffgwen), under the **GNU General Public License v3.0 or later**
+  (`plastron/buildroot/package/gl-nuubos-shim/src/LICENSE`), plus PPSSPP
+  libretro patches (`ppsspp-readback-copy-texture.patch`,
+  `ppsspp-frameskip-tolerance.patch`, and the dynamic CPU clock governor
+  improvements in `ppsspp-auto-cpu-clock.patch`) adapted from nuubOS.
 
 ---
 

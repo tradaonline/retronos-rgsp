@@ -70,6 +70,7 @@ typedef enum {
 	CQ_PHONE_NET,            /* a phone's tethering on a port that is a host by default */
 	CQ_ROMM_FORGET,          /* RomM's Forget Pairing */
 	CQ_COREOPTS_RESET,       /* Core Settings > Reset Core Settings */
+	CQ_SLOT_DELETE,          /* X on a save state in the shelf's save picker */
 	CQ_COUNT
 } cq_id;
 

@@ -1,18 +1,29 @@
 #!/bin/bash
-# gl4es for ZyperOS on plastron: LIBGL_FB=0, SDL makes the window, on both
-# handhelds. On the Pixel 2 (Mesa Panfrost), in GBM mode (4) gl4es probes the
-# GPU with a pbuffer config on the GBM display, which Mesa does not have, so it
-# offered no extensions and MonoGame refused to start (no
-# framebuffer_object). On the Brick there is no GBM and no DRM display: SDL's
-# pvrfb makes the one window there is, the panel, on Imagination's EGL, and
-# gl4es draws into it through the port's own libEGL wrapper, as on the Pixel 2.
+# Desktop GL -> GLES translation for PortMaster ports on ZyperOS.
+# When the system image ships libgl_nuubos_shim.so (GPL-3.0-or-later, ported
+# from nuubOS), preload it so MonoGame/FNA and Desktop GL ports run directly
+# on the GPU's OpenGL ES 3.x driver without bundled gl4es black screens or
+# missing glGetTexImage readbacks. Set RETRONOS_USE_GL4ES=1 in a port script
+# to opt back into bundled gl4es.
 export LIBGL_ES=2
 export LIBGL_GL=21
 export LIBGL_FB=0
-if [ -d "$PWD/gl4es.$DEVICE_ARCH" ]; then
-  export LD_LIBRARY_PATH="$PWD/gl4es.$DEVICE_ARCH:$LD_LIBRARY_PATH"
-elif [ -d "$PWD/gl4es" ]; then
-  export LD_LIBRARY_PATH="$PWD/gl4es:$LD_LIBRARY_PATH"
+if [ -f /usr/lib/libgl_nuubos_shim.so ] && [ "${RETRONOS_USE_GL4ES:-0}" != "1" ]; then
+  case ":${LD_PRELOAD:-}:" in
+    *:/usr/lib/libgl_nuubos_shim.so:*) ;;
+    *) export LD_PRELOAD="/usr/lib/libgl_nuubos_shim.so${LD_PRELOAD:+:$LD_PRELOAD}" ;;
+  esac
+  # Ports that render natively on GLES when desktop GL identity is disabled
+  # (documented in nuubOS docs/dev/gl-shim.md).
+  case "${0##*/}:${runtime:-}" in
+    *[Dd]oukutsu*:*|*:pyxel_*) export NUUBOS_SHIM_DESKTOP_GL=0 ;;
+  esac
+else
+  if [ -d "$PWD/gl4es.$DEVICE_ARCH" ]; then
+    export LD_LIBRARY_PATH="$PWD/gl4es.$DEVICE_ARCH:$LD_LIBRARY_PATH"
+  elif [ -d "$PWD/gl4es" ]; then
+    export LD_LIBRARY_PATH="$PWD/gl4es:$LD_LIBRARY_PATH"
+  fi
 fi
 if [ -d "$PWD/libs.$DEVICE_ARCH" ]; then
   export LD_LIBRARY_PATH="$PWD/libs.$DEVICE_ARCH:$LD_LIBRARY_PATH"

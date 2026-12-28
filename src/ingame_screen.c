@@ -23,6 +23,9 @@
 #include "ctl_channel.h"
 #include "ctltab.h"
 #include "game_menu.h"
+#include "keyhints_draw.h"
+#include "portload.h"
+#include "shelf_draw.h"
 #ifdef ZYPEROS_DESK
 #include "device/desk.h"
 #endif
@@ -410,6 +413,242 @@ static int slot_strip(app *a, SDL_Texture *bg, int saving)
 	for (i = 0; i <= GM_SLOTS; i++)
 		if (sv.thumb[i]) SDL_DestroyTexture(sv.thumb[i]);
 	return done == 1 ? chosen : 0;
+}
+
+/* Hold A on a game on the shelf: pick an existing save state (Auto, Slots 1-6)
+ * or Start Fresh, with thumbnail previews, timestamps, and X to delete a slot. */
+void shelf_slot_picker(app *a)
+{
+	const ds_theme *dk = theme_at(DS_DARK);
+	sysview *v = &a->view[a->sys_cursor];
+	if (v->list.count <= 0 || v->cursor < 0 || v->cursor >= v->list.count) return;
+	game_entry *g = &v->list.items[v->cursor];
+	int o = shelf_owner(a, a->sys_cursor, v->cursor);
+	struct {
+		int          slot;       /* SLOT_AUTO, 1..GM_SLOTS, or -1 for Start Fresh */
+		bool         is_fresh;
+		SDL_Texture *thumb;
+		bool         own_thumb;
+		float        aspect;
+		char         when[64];
+	} items[GM_SLOTS + 2];
+	int count = 0, sel = 0, i;
+	int chosen_slot = 0;
+	bool launch_chosen = false, launch_fresh = false;
+	char pth[LIB_PATH * 2];
+
+	memset(items, 0, sizeof items);
+	for (i = 0; i <= GM_SLOTS; i++) {
+		int slot = gm_slot_at(i);
+		struct stat st;
+
+		slot_state_path(a, o, g, slot, pth, sizeof pth);
+		if (stat(pth, &st) != 0 || st.st_size <= 0) continue;
+		items[count].slot = slot;
+		items[count].is_fresh = false;
+		items[count].aspect = 4.0f / 3.0f;
+		{
+			struct tm *tm = localtime(&st.st_mtime);
+			if (tm) slot_when(items[count].when, sizeof items[count].when, tm);
+		}
+		slot_preview_path(a, o, g, slot, pth, sizeof pth);
+		{
+			SDL_Surface *sf = IMG_Load(pth);
+			if (sf) {
+				items[count].thumb = SDL_CreateTextureFromSurface(a->r, sf);
+				items[count].own_thumb = true;
+				if (sf->w > 0 && sf->h > 0)
+					items[count].aspect = (float)sf->w / (float)sf->h;
+				SDL_FreeSurface(sf);
+			}
+		}
+		count++;
+	}
+	/* Always offer Start Fresh as the final choice, with the game's cover art. */
+	{
+		int cw = 0, ch = 0;
+		float cb = 1.0f;
+		bool own = false;
+
+		items[count].slot = -1;
+		items[count].is_fresh = true;
+		items[count].aspect = 4.0f / 3.0f;
+		snprintf(items[count].when, sizeof items[count].when, "%s", T(S_SLOTS_FRESH_NOTE));
+		items[count].thumb = loading_cover(a, v->cursor, &cw, &ch, &cb, &own);
+		items[count].own_thumb = own;
+		if (cw > 0 && ch > 0) items[count].aspect = (float)cw / (float)ch;
+		count++;
+	}
+
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+
+	while (!want_quit && a->running) {
+		int dir;
+
+		plat_input_poll(&a->in);
+		mp4_poll();
+		aout_apply(false);
+		ui_sounds_follow();
+		if (a->in.quit_requested) { a->running = false; break; }
+		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
+		levels_keys(&a->in, BOOST_HIDE);
+
+		dir = in_repeat_axis(&a->in, IN_LEFT, IN_RIGHT);
+		if (dir && count > 1) {
+			int next = (sel + dir + count) % count;
+			step_sound(a, dir > 0 ? IN_RIGHT : IN_LEFT, sel, next);
+			sel = next;
+		}
+		if (menu_leaving(a)) {
+			uisound_play(DS_SOUND_BACK);
+			break;
+		}
+		if (a->in.pressed[IN_X] && !items[sel].is_fresh) {
+			char slotname[64], q[320];
+
+			if (items[sel].slot == SLOT_AUTO)
+				snprintf(slotname, sizeof slotname, "%s", T(S_SLOTS_AUTO));
+			else
+				snprintf(slotname, sizeof slotname, T(S_SLOTS_SLOT), items[sel].slot);
+			cq_text(CQ_SLOT_DELETE, q, sizeof q, slotname, g->title);
+			if (confirm_ask(a, CQ_SLOT_DELETE, q) && a->running) {
+				slot_state_path(a, o, g, items[sel].slot, pth, sizeof pth);
+				unlink(pth);
+				slot_preview_path(a, o, g, items[sel].slot, pth, sizeof pth);
+				unlink(pth);
+				if (items[sel].own_thumb && items[sel].thumb)
+					SDL_DestroyTexture(items[sel].thumb);
+				for (i = sel; i + 1 < count; i++) items[i] = items[i + 1];
+				count--;
+				if (sel >= count) sel = count - 1;
+				g_game_page.valid = false;
+				uisound_play(DS_SOUND_BACK);
+			}
+			plat_input_flush();
+			memset(&a->in, 0, sizeof a->in);
+			continue;
+		}
+		if (a->in.pressed[IN_ACCEPT]) {
+			uisound_play(DS_SOUND_ACCEPT);
+			launch_chosen = true;
+			launch_fresh = items[sel].is_fresh;
+			chosen_slot = items[sel].slot;
+			break;
+		}
+
+		tick_tint(a);
+		tick_theme(a);
+		draw_shelf(a);
+		ui_scrim(a->r, 1);
+		draw_topbar(a->r, DS_DARK, ui_col(dk->text, 255), frames_wanted());
+
+		{
+			const SDL_Rect area = { (ZYPEROS_SCREEN_W - 700) / 2, 118, 700, 412 };
+			const int bw = UI_PANEL_BORDER;
+			SDL_Rect img = area, frame;
+			char slotname[64];
+			int line_menu = ui_font_line(UI_F_MENU), line_meta = ui_font_line(UI_F_META);
+			float asp = items[sel].aspect > 0.1f ? items[sel].aspect : (4.0f / 3.0f);
+
+			ui_text(a->r, ui_font(UI_F_LABEL), T(S_SLOTS_PICK),
+			        ZYPEROS_SCREEN_W / 2, ui_line_y(UI_F_LABEL, 39), 0,
+			        ui_col(dk->text_soft, 255));
+
+			if ((float)area.w / asp <= (float)area.h) {
+				img.w = area.w;
+				img.h = (int)(area.w / asp + 0.5f);
+			} else {
+				img.h = area.h;
+				img.w = (int)(area.h * asp + 0.5f);
+			}
+			img.x = area.x + (area.w - img.w) / 2;
+			img.y = area.y + (area.h - img.h) / 2;
+			frame = (SDL_Rect){ img.x - bw, img.y - bw, img.w + bw * 2, img.h + bw * 2 };
+
+			ui_lift_in(a->r, &frame, a->tint, UI_LIFT_FOCUS_SMALL, DS_DARK);
+			SDL_SetRenderDrawBlendMode(a->r, SDL_BLENDMODE_BLEND);
+			ui_round_rect(a->r, &frame, bw, ui_col(dk->edge, 255));
+			if (items[sel].thumb) {
+				SDL_SetTextureColorMod(items[sel].thumb, 255, 255, 255);
+				SDL_RenderCopy(a->r, items[sel].thumb, NULL, &img);
+			} else {
+				SDL_SetRenderDrawColor(a->r, dk->ground.r, dk->ground.g, dk->ground.b, 238);
+				SDL_RenderFillRect(a->r, &img);
+				ui_text(a->r, ui_font(UI_F_MENU),
+				        items[sel].is_fresh ? T(S_SLOTS_FRESH) : T(S_SLOTS_EMPTY),
+				        img.x + img.w / 2,
+				        ui_cap_y(ui_font(UI_F_MENU), img.y + img.h / 2), 0,
+				        ui_col(dk->text_dim, 255));
+			}
+
+			if (items[sel].is_fresh)
+				snprintf(slotname, sizeof slotname, "%s", T(S_SLOTS_FRESH));
+			else if (items[sel].slot == SLOT_AUTO)
+				snprintf(slotname, sizeof slotname, "%s", T(S_SLOTS_AUTO));
+			else
+				snprintf(slotname, sizeof slotname, T(S_SLOTS_SLOT), items[sel].slot);
+			ui_text(a->r, ui_font(UI_F_MENU), slotname, ZYPEROS_SCREEN_W / 2,
+			        ui_line_y(UI_F_MENU, img.y + img.h + 26), 0, ui_col(dk->text, 255));
+			ui_text(a->r, ui_font(UI_F_META), items[sel].when, ZYPEROS_SCREEN_W / 2,
+			        ui_line_y(UI_F_META, img.y + img.h + 32 + line_menu), 0,
+			        ui_col(dk->text_dim, 255));
+
+			if (count > 1) {
+				int dw = 36;
+				int x0 = (ZYPEROS_SCREEN_W - count * dw) / 2 + dw / 2;
+				unsigned m = ui_sys_mark_in(a->tint, DS_DARK);
+				ds_rgb here = { (Uint8)(m >> 16), (Uint8)(m >> 8), (Uint8)m };
+				int y = img.y + img.h + 50 + line_menu + line_meta;
+
+				for (i = 0; i < count; i++) {
+					int r2 = 12;
+					SDL_Rect d = { x0 + i * dw - r2, y - r2, r2 * 2, r2 * 2 };
+					SDL_Color c = i == sel ? ui_col(here, 255) : ui_col(dk->text_dim, 150);
+					ui_round_rect(a->r, &d, r2 / 2, c);
+				}
+			}
+
+			{
+				key_hint hints[4];
+				int nh = 0;
+
+				if (count > 1)
+					hints[nh++] = (key_hint){ KEYHINT_LEFT_RIGHT, T(S_KEYHINT_MOVE) };
+				hints[nh++] = (key_hint){ "A", T(S_KEYHINT_START) };
+				if (!items[sel].is_fresh)
+					hints[nh++] = (key_hint){ "X", T(S_KEYHINT_DELETE) };
+				hints[nh++] = (key_hint){ "B", T(S_KEYHINT_CLOSE) };
+				keyhints_draw(a->r, hints, nh, 48, ZYPEROS_SCREEN_W - 48,
+				              ZYPEROS_SCREEN_H - 36, KEYHINTS_CENTER, false, 255);
+			}
+		}
+
+		plat_draw_osd(a->r);
+		plat_present();
+		ui_frame_rest(8);
+	}
+
+	for (i = 0; i < count; i++)
+		if (items[i].own_thumb && items[i].thumb)
+			SDL_DestroyTexture(items[i].thumb);
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+
+	if (launch_chosen && a->running && !want_quit) {
+		if (launch_fresh) {
+			g_ctl_fresh = true;
+			launch(a);
+			g_ctl_fresh = false;
+		} else if (chosen_slot == SLOT_AUTO) {
+			g_launch_slot = 0;
+			launch(a);
+		} else {
+			g_launch_slot = chosen_slot;
+			launch(a);
+			g_launch_slot = 0;
+		}
+	}
 }
 
 /* Change the mode, keep it, tell the running game, and take back the rect so

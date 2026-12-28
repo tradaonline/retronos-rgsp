@@ -25,6 +25,66 @@ ja = ロード元
 it = Carica da
 vi = Tải từ
 
+[slots.pick]
+note = The strip's heading when holding A on a game on the shelf to choose a save state or start fresh
+en = Choose Save
+zh-Hans = 选择存档
+es = Elegir guardado
+pt-BR = Escolher save
+fr = Choisir une sauvegarde
+de = Spielstand wählen
+ja = セーブを選択
+it = Scegli salvataggio
+vi = Chọn bản lưu
+
+[slots.fresh]
+note = The card in the shelf's save picker that starts the game from the beginning without loading a save state
+en = Start Fresh
+zh-Hans = 从头开始
+es = Empezar de nuevo
+pt-BR = Começar do zero
+fr = Recommencer
+de = Neu starten
+ja = 最初から始める
+it = Inizia da capo
+vi = Chơi từ đầu
+
+[slots.fresh_note]
+note = Subtitle under Start Fresh in the shelf's save picker
+en = Start from the beginning
+zh-Hans = 不读取即时存档
+es = Empezar desde el principio
+pt-BR = Iniciar do começo
+fr = Démarrer depuis le début
+de = Von vorne beginnen
+ja = セーブステートを使わず起動
+it = Avvia dall'inizio
+vi = Bắt đầu lại từ đầu
+
+[slots.delete]
+note = Confirm panel heading when deleting a save state from the shelf's save picker
+en = Delete Save State
+zh-Hans = 删除即时存档
+es = Eliminar guardado
+pt-BR = Excluir save
+fr = Supprimer la sauvegarde
+de = Spielstand löschen
+ja = セーブステートを削除
+it = Elimina salvataggio
+vi = Xóa bản lưu
+
+[slots.delete_ask]
+note = Confirm panel question when deleting a save state: %1$s is the slot name (Auto / Slot 1), %2$s is the game's title
+en = Delete %s for %s?
+zh-Hans = 要删除《%2$s》的%1$s吗？
+es = ¿Eliminar %s de %s?
+pt-BR = Excluir %s de %s?
+fr = Supprimer %s pour %s ?
+de = %s für %s löschen?
+ja = 「%2$s」の%1$sを削除しますか？
+it = Eliminare %s per %s?
+vi = Xóa %s của %s?
+
 [slots.empty]
 note = In the frame of a slot with no state saved in it
 en = Empty

@@ -1040,6 +1040,7 @@ static void launch_on(app *a);
  * stands aside for the launch, as px2-open's core= does (ctl_open_now), and
  * is back after. Not over a core px2-open named (g_launch_core_named). */
 bool g_launch_core_named;
+int  g_launch_slot;
 
 void launch(app *a)
 {
@@ -1076,7 +1077,7 @@ static void launch_on(app *a)
 	int o = shelf_owner(a, a->sys_cursor, v->cursor);
 	const system_cfg *s = &a->sys.systems[o];
 	char core[CFG_STR * 2], elf[CFG_STR * 2], rom[LIB_PATH * 2];
-	char st[LIB_PATH * 2], pv[LIB_PATH * 2], apv[LIB_PATH * 2], cf[LIB_PATH * 2];
+	char st[LIB_PATH * 2], resume_st[LIB_PATH * 2], pv[LIB_PATH * 2], apv[LIB_PATH * 2], cf[LIB_PATH * 2];
 	char save[CFG_STR * 2], bios[CFG_STR * 2];
 	char active[LIB_PATH * 2] = "";
 	char set[LIB_PATH * 2];
@@ -1348,24 +1349,34 @@ static void launch_on(app *a)
 	 * preview live beside each other, the launch hands both over, and a game
 	 * always comes up where it was left. */
 	state_path(a, o, &v->list.items[v->cursor], st, sizeof st);
-	/* Not a resume a DS game would come back from in another language than
-	 * the one Game Language says now (src/dsresume.h) */
-	ds_fresh = ds_resume_fresh(s, romfile, st, ds_lang, sizeof ds_lang);
-	/* Nor one the shelf's other core left (src/corestate.h) */
-	core_fresh = !ds_fresh && core_resume_fresh(s, romfile, st);
-	/* Nor one made with another BIOS than DSperate has here (src/dsbios.h):
-	 * the game from its own save */
-	bios_fresh = !ds_fresh && !core_fresh && ds_bios_fresh(s, romfile, st);
-	/* Nor one made with another battery save than the card has now
-	 * (src/resumesave.h): one put in after it, the game from that save */
-	if (!ds_fresh && !core_fresh && !bios_fresh && !romm_fresh) {
-		char srm[sizeof save + 512];
+	if (g_launch_slot > 0 && g_launch_slot <= GM_SLOTS) {
+		slot_state_path(a, o, &v->list.items[v->cursor], g_launch_slot,
+		                resume_st, sizeof resume_st);
+	} else {
+		snprintf(resume_st, sizeof resume_st, "%s", st);
+	}
+	/* When the player explicitly chose a numbered slot from the shelf picker,
+	 * load that slot directly; otherwise run the auto-state freshness checks. */
+	if (g_launch_slot <= 0) {
+		/* Not a resume a DS game would come back from in another language than
+		 * the one Game Language says now (src/dsresume.h) */
+		ds_fresh = ds_resume_fresh(s, romfile, st, ds_lang, sizeof ds_lang);
+		/* Nor one the shelf's other core left (src/corestate.h) */
+		core_fresh = !ds_fresh && core_resume_fresh(s, romfile, st);
+		/* Nor one made with another BIOS than DSperate has here (src/dsbios.h):
+		 * the game from its own save */
+		bios_fresh = !ds_fresh && !core_fresh && ds_bios_fresh(s, romfile, st);
+		/* Nor one made with another battery save than the card has now
+		 * (src/resumesave.h): one put in after it, the game from that save */
+		if (!ds_fresh && !core_fresh && !bios_fresh && !romm_fresh) {
+			char srm[sizeof save + 512];
 
-		save_fresh = diatom_save_file(srm, sizeof srm, save, rom, ".srm") &&
-		             rsv_save_changed(st, srm);
-		if (save_fresh)
-			fprintf(stderr, "resumesave: %s: its battery save is not the one its auto state "
-			        "was made with: starting it from the save\n", romfile);
+			save_fresh = diatom_save_file(srm, sizeof srm, save, rom, ".srm") &&
+			             rsv_save_changed(st, srm);
+			if (save_fresh)
+				fprintf(stderr, "resumesave: %s: its battery save is not the one its auto state "
+				        "was made with: starting it from the save\n", romfile);
+		}
 	}
 	ds_had = ds_lang[0] && stat(st, &ds_before) == 0;
 	quick_bind(a, o, &v->list.items[v->cursor]);
@@ -1514,7 +1525,7 @@ static void launch_on(app *a)
 		aout_before_launch();
 		if (plat_resident_send(&(plat_game_run){
 		        .tag = s->tag, .core = core, .rom = rom,
-		        .resume = ds_fresh || core_fresh || bios_fresh || save_fresh || g_ctl_fresh || romm_fresh ? "" : st,
+		        .resume = ds_fresh || core_fresh || bios_fresh || save_fresh || g_ctl_fresh || romm_fresh ? "" : resume_st,
 		        .exit_state = st, .preview = pv, .card = cf,
 		        .console = console, .cheevos = active[0] ? active : NULL })) {
 			int r;
@@ -1826,7 +1837,7 @@ static void launch_on(app *a)
 				aout_channels_for(g_channels, aout_dest_of(&cs, ""), plat_speaker_mono()));
 		}
 		if (!ds_fresh && !core_fresh && !bios_fresh && !save_fresh && !g_ctl_fresh && !romm_fresh) {
-			argv[n++] = (char *)"--load-state";  argv[n++] = st;
+			argv[n++] = (char *)"--load-state";  argv[n++] = resume_st;
 		}
 		argv[n++] = (char *)"--state-on-exit";   argv[n++] = st;
 		/* A DS game's screens, as RUN and SETSCREENS give them to the

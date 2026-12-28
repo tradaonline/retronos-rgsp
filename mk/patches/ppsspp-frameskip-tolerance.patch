@@ -1,0 +1,22 @@
+From: nuubOS Project <noreply@nuubos.invalid>
+Subject: [PATCH] Auto frame skip tolerates a short delay
+
+A picture was skipped at the first microsecond of delay, and the wait after it
+gave the gained time back: a 30 fps game whose frames take ~35 ms lost every
+second frame, showing 15 to 20 pictures a second instead of a steady ~28-30.
+
+diff --git a/Core/HLE/sceDisplay.cpp b/Core/HLE/sceDisplay.cpp
+--- a/Core/HLE/sceDisplay.cpp
++++ b/Core/HLE/sceDisplay.cpp
+@@ -433,7 +433,10 @@ static void DoFrameTiming(bool throttle, bool *skipFrame, float scaledTimestep,
+ 	if (autoFrameSkip) {
+ 		// autoframeskip
+ 		// Argh, we are falling behind! Let's skip a frame and see if we catch up.
+-		if (curFrameTime > nextFrameTime && doFrameSkip) {
++		// Not for the first millisecond: a 30 fps game whose pictures take 35 ms would lose every
++		// second one, when one of twenty is enough. The audio buffer covers the tolerance.
++		const double skipTolerance = 0.030;
++		if (curFrameTime > nextFrameTime + skipTolerance && doFrameSkip) {
+ 			*skipFrame = true;
+ 		}
+ 	} else {

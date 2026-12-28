@@ -1,305 +1,110 @@
-Retronos: adaptively lower emulated PSP CPU clock when a 333 MHz game falls behind.
+Retronos: dynamic emulated PSP CPU clock cap (adapted from nuubOS).
 
-Games requesting 333 MHz generally target 60 fps. When each frame exceeds a
-vblank on a handheld, frameskipping cannot recover full speed because the
-emulated CPU still runs the same work. When a 333 MHz game runs >33 fps and
-repeatedly falls behind, step the emulated clock down (222 -> 190 -> 166 MHz)
-so it settles at a steady full-speed 30 fps; step back up if fps drops below
-25 or when emulation CPU load drops in lighter scenes. Controlled by core
-option ppsspp_auto_lower_cpu_clock (enabled by default; skipped for games
-with RequireDefaultCPUClock or an explicit ppsspp_locked_cpu_speed).
+When the host cannot emulate 60 vblanks a second, lowering a cap on the
+emulated PSP CPU clock (game clock -> 266 -> 222 -> 166 -> 111 MHz) lets a
+game that then needs two vblanks per frame draw 30 fps at full game speed
+instead of running in slow motion. Every 1 s of wall time, the libretro
+governor checks vblanks/s and the emulation thread's CPU busy ratio:
+- Below 57 vblanks/s: step down (two steps below 50) with a 2 s hold.
+- At >= 59 vblanks/s: step back up when busy * (next / now) < 0.88 (4 s hold).
+scePower runs CoreTiming at min(RealcpuFreq, cap) while the game keeps seeing
+its own requested clock. Controlled by ppsspp_auto_lower_cpu_clock (enabled by
+default; skipped for games with RequireDefaultCPUClock or an explicit
+ppsspp_locked_cpu_speed, which also gains 111MHz and 166MHz choices).
+Governor state resets cleanly on retro_unload_game and retro_reset for
+resident Diatom sessions.
 
-diff --git a/Core/Config.h b/Core/Config.h
-index 87f9f4d4d1..8b013f0dd6 100644
---- a/Core/Config.h
-+++ b/Core/Config.h
-@@ -228,6 +228,7 @@ struct Config : public ConfigBlock {
- 	bool bSeparateSASThread;
- 	int iIOTimingMethod;
- 	int iLockedCPUSpeed;
-+	bool bAutoLowerCpuClock = false;
- 	bool bAutoSaveSymbolMap;
- 	bool bCompressSymbols;
- 	bool bCacheFullIsoInRam;
-diff --git a/Core/HLE/sceDisplay.cpp b/Core/HLE/sceDisplay.cpp
-index 9cc9bc7af6..a2b959bd07 100644
---- a/Core/HLE/sceDisplay.cpp
-+++ b/Core/HLE/sceDisplay.cpp
-@@ -48,6 +48,7 @@
- #include "Core/HLE/sceDisplay.h"
- #include "Core/HLE/sceKernel.h"
- #include "Core/HLE/sceNet.h"
-+#include "Core/HLE/scePower.h"
- #include "Core/HLE/sceKernelThread.h"
- #include "Core/HLE/sceKernelInterrupt.h"
- #include "Core/HW/Display.h"
-@@ -400,11 +401,15 @@ static void DoFrameDropLogging(float scaledTimestep) {
- 	}
- }
- 
-+// Whether the most recent frame ran more than one vblank behind schedule.
-+static bool g_frameBehindVblank = false;
-+
- // All the throttling and frameskipping logic is here.
- // This is called just before we drop out of the main loop, in order to allow the submit and present to happen.
- static void DoFrameTiming(bool throttle, bool *skipFrame, float scaledTimestep, bool endOfFrame) {
- 	PROFILE_THIS_SCOPE("timing");
- 	*skipFrame = false;
-+	g_frameBehindVblank = false;
- 
- 	const bool autoFrameSkip = UseAutoFrameSkip();
- 
-@@ -424,6 +429,7 @@ static void DoFrameTiming(bool throttle, bool *skipFrame, float scaledTimestep,
- 		nextFrameTime = std::max(lastFrameTime + scaledTimestep, time_now_d() - maxFallBehindFrames * scaledTimestep);
- 	}
- 	curFrameTime = time_now_d();
-+	g_frameBehindVblank = (curFrameTime - nextFrameTime) > timePerVblank;
- 
- 	if (g_Config.bLogFrameDrops) {
- 		DoFrameDropLogging(scaledTimestep);
-@@ -694,6 +700,13 @@ void __DisplayFlip(int cyclesLate) {
- 		skipFrame = false;
- 	}
- 
-+	if (throttle && fpsLimit == framerate) {
-+		const bool frontendSkipped = (gstate_c.skipDrawReason & SKIPDRAW_SKIPFRAME) != 0;
-+		__PowerNoteFlip(numVBlanksSinceFlip, fbDirty, skipFrame || g_frameBehindVblank || frontendSkipped);
-+	} else {
-+		__PowerNoteFlipReset();
-+	}
-+
- 	if (skipFrame) {
- 		// Tell the emulated GPU to skip the next frame.
- 		gstate_c.skipDrawReason |= SKIPDRAW_SKIPFRAME;
 diff --git a/Core/HLE/scePower.cpp b/Core/HLE/scePower.cpp
-index 3d42b0335c..89914e3ce7 100644
+index 3d42b03..f046311 100644
 --- a/Core/HLE/scePower.cpp
 +++ b/Core/HLE/scePower.cpp
-@@ -14,6 +14,7 @@
- 
- // Official git repository and contact information can be found at
- // https://github.com/hrydgard/ppsspp and http://www.ppsspp.org/.
-+#include <ctime>
- #include <map>
- #include <vector>
- 
-@@ -65,11 +66,151 @@ static std::vector<VolatileWaitingThread> volatileWaitingThreads;
+@@ -65,8 +65,20 @@ static std::vector<VolatileWaitingThread> volatileWaitingThreads;
  // Should this belong here, or in CoreTiming?
  static int RealpllFreq = 222000000;
  static int RealbusFreq = 111000000;
 +static int RealcpuFreq = 222000000;
  static int pllFreq = 222000000;
  static int busFreq = 111000000;
-+static int autoClockMhz = 0;
- 
- int GetLockedCPUSpeedMhz() {
--	return PSP_CoreParameter().compat.flags().RequireDefaultCPUClock ? 0 : g_Config.iLockedCPUSpeed;
-+	if (PSP_CoreParameter().compat.flags().RequireDefaultCPUClock)
-+		return 0;
-+	if (g_Config.iLockedCPUSpeed > 0)
-+		return g_Config.iLockedCPUSpeed;
-+	if (g_Config.bAutoLowerCpuClock && RealcpuFreq > 222000000)
-+		return autoClockMhz;
-+	return 0;
-+}
++static int autoCapMhz = 0;
 +
 +int PowerCpuMhzToHz(int desired, int pllHz);
-+int PowerPllMhzToHz(int mhz);
-+int PowerBusMhzToHz(int mhz);
 +
-+static void ApplyEffectivePowerClocks() {
-+	const int locked = GetLockedCPUSpeedMhz();
-+	if (locked > 0) {
-+		pllFreq = PowerPllMhzToHz(locked);
-+		busFreq = PowerBusMhzToHz(pllFreq / 2000000);
-+		CoreTiming::SetClockFrequencyHz(PowerCpuMhzToHz(locked, pllFreq));
-+	} else {
-+		pllFreq = RealpllFreq;
-+		busFreq = RealbusFreq;
-+		CoreTiming::SetClockFrequencyHz(RealcpuFreq);
++static int CappedCpuFreq() {
++	if (autoCapMhz > 0 && !PSP_CoreParameter().compat.flags().RequireDefaultCPUClock) {
++		int capHz = PowerCpuMhzToHz(autoCapMhz, RealpllFreq);
++		return capHz < RealcpuFreq ? capHz : RealcpuFreq;
 +	}
++	return RealcpuFreq;
 +}
-+
-+namespace {
-+
-+constexpr int kWindowVblanks = 30;  // ~0.5 s at 60 Hz
-+int winVblanks = 0;
-+int winFlips = 0;
-+int winLates = 0;
-+double winCpuStart = 0.0;
-+int slowWindows = 0;
-+int lowFpsWindows = 0;
-+int lightWindows = 0;
-+int windowsSinceStep = 0;
-+int holdoffWindows = 0;
-+int settledMhz = 0;
-+int minFloorMhz = 0;
-+
-+double ReadThreadCpuSec() {
-+#if defined(CLOCK_THREAD_CPUTIME_ID)
-+	struct timespec ts;
-+	if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts) == 0)
-+		return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
-+#endif
-+	return 0.0;
-+}
-+
-+void SwitchAutoClock(int mhz) {
-+	if (autoClockMhz == mhz)
-+		return;
-+	autoClockMhz = mhz;
-+	slowWindows = 0;
-+	lowFpsWindows = 0;
-+	lightWindows = 0;
-+	windowsSinceStep = 0;
-+	ApplyEffectivePowerClocks();
-+	INFO_LOG(Log::sceMisc, "Auto CPU clock: %d MHz (0 = game default)", mhz);
-+}
-+
-+void ResetAutoClockState() {
-+	autoClockMhz = 0;
-+	slowWindows = 0;
-+	lowFpsWindows = 0;
-+	lightWindows = 0;
-+	windowsSinceStep = 0;
-+	holdoffWindows = 0;
-+	settledMhz = 0;
-+	minFloorMhz = 0;
-+	__PowerNoteFlipReset();
-+}
-+
-+}  // namespace
-+
-+void __PowerNoteFlipReset() {
-+	winVblanks = 0;
-+	winFlips = 0;
-+	winLates = 0;
-+	winCpuStart = ReadThreadCpuSec();
-+}
-+
-+void __PowerNoteFlip(int vblanks, bool newFrame, bool late) {
-+	if (!g_Config.bAutoLowerCpuClock || g_Config.iLockedCPUSpeed > 0 ||
-+	    RealcpuFreq <= 222000000 ||
-+	    PSP_CoreParameter().compat.flags().RequireDefaultCPUClock) {
-+		if (autoClockMhz != 0)
-+			SwitchAutoClock(0);
-+		return;
-+	}
-+
-+	winVblanks += vblanks;
-+	if (newFrame)
-+		winFlips++;
-+	if (late)
-+		winLates++;
-+	if (winVblanks < kWindowVblanks)
-+		return;
-+
-+	const double fps = 60.0 * (double)winFlips / (double)winVblanks;
-+	const double lateFrac = winFlips > 0 ? (double)winLates / (double)winFlips : 0.0;
-+	const double cpuBusy = (ReadThreadCpuSec() - winCpuStart) / ((double)winVblanks / 60.0);
-+	__PowerNoteFlipReset();
-+	windowsSinceStep++;
-+
-+	// Step down only for games targeting >30 fps that repeatedly fall behind.
-+	const int nextDown = (autoClockMhz == 0) ? (settledMhz ? settledMhz : 222)
-+		: (autoClockMhz == 222 ? 190 : 166);
-+	const double lateThresh = autoClockMhz ? 0.10 : 0.20;
-+	slowWindows = (fps > 33.0 && lateFrac >= lateThresh) ? slowWindows + 1 : 0;
-+	if (slowWindows >= (autoClockMhz ? 2 : 3) && nextDown != autoClockMhz &&
-+	    nextDown >= minFloorMhz && windowsSinceStep >= holdoffWindows) {
-+		SwitchAutoClock(nextDown);
-+		holdoffWindows = 0;
-+		return;
-+	}
-+
-+	if (autoClockMhz == 0)
-+		return;
-+
-+	// If lowering pushed the game below 25 fps, step back up and raise floor.
-+	lowFpsWindows = (fps < 25.0) ? lowFpsWindows + 1 : 0;
-+	if (lowFpsWindows >= 3) {
-+		const int stepUp = (autoClockMhz == 166) ? 190 : (autoClockMhz == 190 ? 222 : 0);
-+		if (stepUp > 0 || windowsSinceStep < 12)
-+			minFloorMhz = stepUp > 0 ? stepUp : 333;
-+		settledMhz = stepUp;
-+		SwitchAutoClock(stepUp);
-+		return;
-+	}
-+
-+	// Light scene with ample CPU headroom: restore game's full requested clock.
-+	lightWindows = (fps < 50.0 && cpuBusy > 0.0 && cpuBusy < 0.42) ? lightWindows + 1 : 0;
-+	if (lightWindows >= 6) {
-+		settledMhz = autoClockMhz;
-+		SwitchAutoClock(0);
-+		holdoffWindows = 4;
-+	}
- }
  
- // The CPU mhz can only be a multiple of the PLL divided by 511.
-@@ -128,16 +269,11 @@ void __PowerInit() {
+ int GetLockedCPUSpeedMhz() {
+ 	return PSP_CoreParameter().compat.flags().RequireDefaultCPUClock ? 0 : g_Config.iLockedCPUSpeed;
+@@ -128,16 +140,19 @@ void __PowerInit() {
  
  	volatileWaitingThreads.clear();
  
--	if (GetLockedCPUSpeedMhz() > 0) {
--		pllFreq = PowerPllMhzToHz(GetLockedCPUSpeedMhz());
--		busFreq = PowerBusMhzToHz(pllFreq / 2000000);
--		CoreTiming::SetClockFrequencyHz(PowerCpuMhzToHz(GetLockedCPUSpeedMhz(), pllFreq));
--	} else {
++	autoCapMhz = 0;
++	RealpllFreq = PowerPllMhzToHz(222);
++	RealbusFreq = PowerBusMhzToHz(111);
++	RealcpuFreq = PowerCpuMhzToHz(222, RealpllFreq);
+ 	if (GetLockedCPUSpeedMhz() > 0) {
+ 		pllFreq = PowerPllMhzToHz(GetLockedCPUSpeedMhz());
+ 		busFreq = PowerBusMhzToHz(pllFreq / 2000000);
+ 		CoreTiming::SetClockFrequencyHz(PowerCpuMhzToHz(GetLockedCPUSpeedMhz(), pllFreq));
+ 	} else {
 -		pllFreq = PowerPllMhzToHz(222);
 -		busFreq = PowerBusMhzToHz(111);
--	}
- 	RealpllFreq = PowerPllMhzToHz(222);
- 	RealbusFreq = PowerBusMhzToHz(111);
-+	RealcpuFreq = PowerCpuMhzToHz(222, RealpllFreq);
-+	ResetAutoClockState();
-+	ApplyEffectivePowerClocks();
++		pllFreq = RealpllFreq;
++		busFreq = RealbusFreq;
++		CoreTiming::SetClockFrequencyHz(CappedCpuFreq());
+ 	}
+-	RealpllFreq = PowerPllMhzToHz(222);
+-	RealbusFreq = PowerBusMhzToHz(111);
  }
  
  void __PowerDoState(PointerWrap &p) {
-@@ -157,14 +293,9 @@ void __PowerDoState(PointerWrap &p) {
+@@ -157,6 +172,8 @@ void __PowerDoState(PointerWrap &p) {
  		RealpllFreq = PowerPllMhzToHz(222);
  		RealbusFreq = PowerBusMhzToHz(111);
  	}
--	if (GetLockedCPUSpeedMhz() > 0) {
--		pllFreq = PowerPllMhzToHz(GetLockedCPUSpeedMhz());
--		busFreq = PowerBusMhzToHz(pllFreq / 2000000);
--		CoreTiming::SetClockFrequencyHz(PowerCpuMhzToHz(GetLockedCPUSpeedMhz(), pllFreq));
--	} else {
--		pllFreq = RealpllFreq;
--		busFreq = RealbusFreq;
--	}
++	autoCapMhz = 0;
 +	RealcpuFreq = PowerCpuMhzToHz(RealpllFreq / 1000000, RealpllFreq);
-+	ResetAutoClockState();
-+	ApplyEffectivePowerClocks();
+ 	if (GetLockedCPUSpeedMhz() > 0) {
+ 		pllFreq = PowerPllMhzToHz(GetLockedCPUSpeedMhz());
+ 		busFreq = PowerBusMhzToHz(pllFreq / 2000000);
+@@ -164,6 +181,7 @@ void __PowerDoState(PointerWrap &p) {
+ 	} else {
+ 		pllFreq = RealpllFreq;
+ 		busFreq = RealbusFreq;
++		CoreTiming::SetClockFrequencyHz(CappedCpuFreq());
+ 	}
  	DoArray(p, powerCbSlots, ARRAY_SIZE(powerCbSlots));
  	Do(p, volatileMemLocked);
- 	Do(p, volatileWaitingThreads);
-@@ -455,11 +586,8 @@ static u32 scePowerSetClockFrequency(u32 pllfreq, u32 cpufreq, u32 busfreq) {
+@@ -455,10 +473,11 @@ static u32 scePowerSetClockFrequency(u32 pllfreq, u32 cpufreq, u32 busfreq) {
  
  		RealpllFreq = PowerPllMhzToHz(pllfreq);
  		RealbusFreq = PowerBusMhzToHz(RealpllFreq / 2000000);
--		if (GetLockedCPUSpeedMhz() <= 0) {
--			pllFreq = RealpllFreq;
--			busFreq = RealbusFreq;
--			CoreTiming::SetClockFrequencyHz(PowerCpuMhzToHz(cpufreq, pllFreq));
--		}
 +		RealcpuFreq = PowerCpuMhzToHz(cpufreq, RealpllFreq);
-+		ApplyEffectivePowerClocks();
+ 		if (GetLockedCPUSpeedMhz() <= 0) {
+ 			pllFreq = RealpllFreq;
+ 			busFreq = RealbusFreq;
+-			CoreTiming::SetClockFrequencyHz(PowerCpuMhzToHz(cpufreq, pllFreq));
++			CoreTiming::SetClockFrequencyHz(CappedCpuFreq());
+ 		}
  
  		// The delay depends on the source and destination frequency, most are 150ms.
- 		int newPll = RealpllFreq / 1000000;
-@@ -471,8 +599,8 @@ static u32 scePowerSetClockFrequency(u32 pllfreq, u32 cpufreq, u32 busfreq) {
+@@ -471,8 +490,9 @@ static u32 scePowerSetClockFrequency(u32 pllfreq, u32 cpufreq, u32 busfreq) {
  
  		return hleDelayResult(hleNoLog(0), "scepower set clockFrequency", usec);
  	}
--	if (GetLockedCPUSpeedMhz() <= 0)
--		CoreTiming::SetClockFrequencyHz(PowerCpuMhzToHz(cpufreq, pllFreq));
 +	RealcpuFreq = PowerCpuMhzToHz(cpufreq, RealpllFreq);
-+	ApplyEffectivePowerClocks();
+ 	if (GetLockedCPUSpeedMhz() <= 0)
+-		CoreTiming::SetClockFrequencyHz(PowerCpuMhzToHz(cpufreq, pllFreq));
++		CoreTiming::SetClockFrequencyHz(CappedCpuFreq());
  	return hleNoLog(0);
  }
  
-@@ -480,10 +608,11 @@ static u32 scePowerSetCpuClockFrequency(u32 cpufreq) {
+@@ -480,10 +500,11 @@ static u32 scePowerSetCpuClockFrequency(u32 cpufreq) {
  	if (cpufreq == 0 || cpufreq > 333) {
  		return hleLogWarning(Log::sceMisc, SCE_KERNEL_ERROR_INVALID_VALUE, "invalid frequency");
  	}
@@ -308,12 +113,28 @@ index 3d42b0335c..89914e3ce7 100644
  		return hleLogDebug(Log::sceMisc, 0, "locked by user config at %i", GetLockedCPUSpeedMhz());
  	}
 -	CoreTiming::SetClockFrequencyHz(PowerCpuMhzToHz(cpufreq, pllFreq));
-+	ApplyEffectivePowerClocks();
++	CoreTiming::SetClockFrequencyHz(CappedCpuFreq());
  	return hleLogDebug(Log::sceMisc, 0);
  }
  
+@@ -637,3 +658,15 @@ void Register_scePower() {
+ void Register_sceSuspendForUser() {
+ 	RegisterHLEModule("sceSuspendForUser", ARRAY_SIZE(sceSuspendForUser), sceSuspendForUser);
+ }
++
++void __PowerSetCpuClockCap(int mhz) {
++	if (mhz == autoCapMhz)
++		return;
++	autoCapMhz = mhz;
++	if (GetLockedCPUSpeedMhz() <= 0)
++		CoreTiming::SetClockFrequencyHz(CappedCpuFreq());
++}
++
++int __PowerGetGameCpuMhz() {
++	return (RealcpuFreq + 500000) / 1000000;
++}
 diff --git a/Core/HLE/scePower.h b/Core/HLE/scePower.h
-index 2b38415813..937321704b 100644
+index 2b38415..5587e4b 100644
 --- a/Core/HLE/scePower.h
 +++ b/Core/HLE/scePower.h
 @@ -30,3 +30,7 @@ int KernelVolatileMemUnlock(int type);
@@ -321,29 +142,163 @@ index 2b38415813..937321704b 100644
  // Returns 0 for default.
  int GetLockedCPUSpeedMhz();
 +
-+// Track frame pacing to adaptively lower 333 MHz games that cannot hold 60 fps.
-+void __PowerNoteFlip(int vblanks, bool newFrame, bool late);
-+void __PowerNoteFlipReset();
++// Dynamic emulated CPU clock cap (0 = none).
++void __PowerSetCpuClockCap(int mhz);
++int __PowerGetGameCpuMhz();
 diff --git a/libretro/libretro.cpp b/libretro/libretro.cpp
-index c3f22a2fec..e41cd68643 100644
+index e94395a..de304a1 100644
 --- a/libretro/libretro.cpp
 +++ b/libretro/libretro.cpp
-@@ -638,6 +638,10 @@ static void check_variables(CoreParameter &coreParam)
+@@ -529,6 +529,8 @@ static void check_dynamic_variables(CoreParameter &coreParam) {
+    }
+ }
+ 
++static bool auto_lower_cpu_clock = true;
++
+ static void check_variables(CoreParameter &coreParam)
+ {
+    check_dynamic_variables(coreParam);
+@@ -638,6 +640,10 @@ static void check_variables(CoreParameter &coreParam)
     if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
        g_Config.iLockedCPUSpeed = atoi(var.value);
  
 +   var.key = "ppsspp_auto_lower_cpu_clock";
 +   if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
-+      g_Config.bAutoLowerCpuClock = strcmp(var.value, "disabled") != 0;
++      auto_lower_cpu_clock = strcmp(var.value, "disabled") != 0;
 +
     var.key = "ppsspp_cache_iso";
     if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
     {
+@@ -1416,6 +1422,7 @@ namespace Libretro
+    std::atomic<EmuThreadState> emuThreadState(EmuThreadState::DISABLED);
+ 
+    static std::thread emuThread;
++   pthread_t EmuThreadHandle() { return emuThread.joinable() ? emuThread.native_handle() : 0; }
+    static void EmuFrame()
+    {
+       ctx->SetRenderTarget();
+@@ -1682,8 +1689,11 @@ bool retro_load_game(const struct retro_game_info *game)
+    return true;
+ }
+ 
++static void auto_cpu_clock_reset(void);
++
+ void retro_unload_game(void)
+ {
++	auto_cpu_clock_reset();
+ 	if (Libretro::useEmuThread)
+ 		Libretro::EmuThreadStop();
+ 
+@@ -1698,6 +1708,7 @@ void retro_unload_game(void)
+ 
+ void retro_reset(void)
+ {
++   auto_cpu_clock_reset();
+    Libretro::DropPendingBoot();
+    PSP_Shutdown(true);
+ 
+@@ -1806,8 +1817,87 @@ static void retro_input(void)
+    __CtrlSetAnalogXY(CTRL_STICK_RIGHT, x_right, y_right);
+ }
+ 
++#include "Core/HW/Display.h"
++#include "Core/HLE/scePower.h"
++#include <pthread.h>
++#include <time.h>
++
++static int g_autoClockLevel = 0;
++static int g_autoClockHold = 0;
++static double g_autoClockLastWall = 0.0;
++static double g_autoClockLastCpu = 0.0;
++
++static void auto_cpu_clock_reset(void)
++{
++   g_autoClockLevel = 0;
++   g_autoClockHold = 0;
++   g_autoClockLastWall = 0.0;
++   g_autoClockLastCpu = 0.0;
++   __PowerSetCpuClockCap(0);
++}
++
++static void auto_cpu_clock_governor(void)
++{
++   static const int caps[] = { 0, 266, 222, 166, 111 };
++   float vps, fps, actual;
++   double wall, cpu = 0.0, busy = 0.0;
++   struct timespec t;
++
++   if (g_pendingBoot)
++      return;
++   clock_gettime(CLOCK_MONOTONIC, &t);
++   wall = (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
++   if (wall - g_autoClockLastWall < 1.0)
++      return;
++   if (!auto_lower_cpu_clock || g_Config.iLockedCPUSpeed > 0 ||
++       PSP_CoreParameter().compat.flags().RequireDefaultCPUClock)
++   {
++      if (g_autoClockLevel)
++         __PowerSetCpuClockCap(g_autoClockLevel = 0);
++      g_autoClockLastWall = 0.0;
++      return;
++   }
++   __DisplayGetFPS(&vps, &fps, &actual);
++   if (Libretro::useEmuThread)
++   {
++      pthread_t emu = Libretro::EmuThreadHandle();
++      clockid_t id;
++      if (emu && pthread_getcpuclockid(emu, &id) == 0 && clock_gettime(id, &t) == 0)
++         cpu = (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
++   }
++   else if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t) == 0)
++   {
++      cpu = (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
++   }
++   if (g_autoClockLastWall > 0.0 && wall > g_autoClockLastWall)
++      busy = (cpu - g_autoClockLastCpu) / (wall - g_autoClockLastWall);
++   g_autoClockLastWall = wall;
++   g_autoClockLastCpu = cpu;
++
++   if (g_autoClockHold > 0)
++      g_autoClockHold--;
++   else if (vps < 57.0f && g_autoClockLevel < 4)
++   {
++      g_autoClockLevel += (vps < 50.0f && g_autoClockLevel < 3) ? 2 : 1;
++      __PowerSetCpuClockCap(caps[g_autoClockLevel]);
++      g_autoClockHold = 1;
++   }
++   else if (g_autoClockLevel > 0 && vps >= 59.0f && busy > 0.0)
++   {
++      int game = __PowerGetGameCpuMhz();
++      int now  = caps[g_autoClockLevel] < game ? caps[g_autoClockLevel] : game;
++      int next = (g_autoClockLevel == 1 || caps[g_autoClockLevel - 1] > game) ? game : caps[g_autoClockLevel - 1];
++      if (now > 0 && busy * next / now < 0.88)
++      {
++         __PowerSetCpuClockCap(caps[--g_autoClockLevel]);
++         g_autoClockHold = 3;
++      }
++   }
++}
++
+ void retro_run(void)
+ {
++   auto_cpu_clock_governor();
+    if (g_pendingBoot) {
+       BootState state = PSP_InitUpdate(&g_bootErrorString);
+       switch (state) {
 diff --git a/libretro/libretro_core_options.h b/libretro/libretro_core_options.h
-index b68f4bc769..c6dfc636ed 100644
+index daefc9d..266e77c 100644
 --- a/libretro/libretro_core_options.h
 +++ b/libretro/libretro_core_options.h
-@@ -213,6 +213,16 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+@@ -199,6 +199,8 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+       "system",
+       {
+          { "disabled", NULL },
++         { "111MHz",   NULL },
++         { "166MHz",   NULL },
+          { "222MHz",   NULL },
+          { "266MHz",   NULL },
+          { "333MHz",   NULL },
+@@ -221,6 +223,16 @@ struct retro_core_option_v2_definition option_defs_us[] = {
        },
        "disabled"
     },
@@ -351,7 +306,7 @@ index b68f4bc769..c6dfc636ed 100644
 +      "ppsspp_auto_lower_cpu_clock",
 +      "Lower CPU Clock When Too Slow",
 +      NULL,
-+      "When a 333 MHz game targets 60 fps and repeatedly falls behind, adaptively lower the emulated PSP clock (222/190/166 MHz) so it settles at a smooth 30 fps at full speed, restoring 333 MHz in lighter scenes.",
++      "When the device cannot emulate 60 vblanks/s, adaptively cap the emulated PSP CPU clock (266/222/166/111 MHz) so heavy games settle at smooth full speed instead of slow motion, stepping back up when CPU headroom returns.",
 +      NULL,
 +      "system",
 +      BOOL_OPTIONS,

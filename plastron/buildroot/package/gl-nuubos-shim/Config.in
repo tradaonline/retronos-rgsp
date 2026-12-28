@@ -1,0 +1,10 @@
+config BR2_PACKAGE_GL_NUUBOS_SHIM
+	bool "nuubOS Desktop GL -> GLES thin shim"
+	depends on !BR2_STATIC_LIBS
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	help
+	  libgl_nuubos_shim.so translates Desktop OpenGL and GLX calls to
+	  OpenGL ES 3.x for PortMaster games (MonoGame/FNA and other desktop GL
+	  ports). Also installs code-less libGL.so.1, libGLX.so.0, and
+	  libOpenGL.so.0 wrappers bound to libgl_nuubos_shim.so, libGLESv2,
+	  and libEGL.

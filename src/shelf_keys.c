@@ -2,10 +2,13 @@
 #include "shelf_keys.h"
 
 #include "app.h"
+#include "controls.h"
 #include "ctl_channel.h"
 #include "favorites.h"
+#include "ingame_screen.h"
 #include "launch_screen.h"
 #include "panel.h"
+#include "pico8.h"
 #include "shelf_draw.h"
 #include "shelfbuild.h"
 #include "shots_screen.h"
@@ -401,11 +404,31 @@ int shelf_move(app *a, sysview *v)
 	return dir;
 }
 
+/* Hold A on a state-capable game card for SHELF_HOLD_A_MS to open the save
+ * slot picker (Auto, Slots 1-6, Start Fresh); a tap released sooner launches
+ * directly as before. */
+#define SHELF_HOLD_A_MS 450
+static bool   g_shelf_a_arm;
+static int    g_shelf_a_sys;
+static int    g_shelf_a_cur;
+static Uint32 g_shelf_a_at;
+
+static bool shelf_can_pick_slots(const app *a, int sys, const game_entry *g)
+{
+	int owner = shelf_owner(a, sys, a->view[sys].cursor);
+	const system_cfg *s = &a->sys.systems[owner];
+
+	if (g->folder || is_port(s) || is_mp4(s) || !ctl_has_states(s->tag)) return false;
+	if (!strcmp(s->tag, P8_TAG) && splore_file(g->file)) return false;
+	if (pm_is_entry(a, owner, g)) return false;
+	return true;
+}
+
 void update_games(app *a)
 {
 	sysview *v = &a->view[a->sys_cursor];
 	int n = v->list.count;
-	if (n <= 0) { a->screen = SCREEN_SYSTEMS; return; }
+	if (n <= 0) { g_shelf_a_arm = false; a->screen = SCREEN_SYSTEMS; return; }
 	/* MP4 HAS ONE DOOR. Its card used to open its shelf HERE, in the main
 	 * loop, as if it were a console: a second MP4 beside the one SELECT
 	 * opens, so SELECT on it opened that one on top, and the two looked
@@ -471,13 +494,14 @@ void update_games(app *a)
 	games_select(&v->row, v->cursor, n, dir, plat_now_ms());
 	/* ...and its A, B, X, Y and START where they are its own: A opens a
 	 * shot on the whole screen, B closes it, X deletes it */
-	if (shots && shots_keys(a, v)) return;
+	if (shots && shots_keys(a, v)) { g_shelf_a_arm = false; return; }
 	/* START turns the shelf's View on, Covers to Grid to List and round, as
 	 * MENU's View row does (2026-11-13: START on a system's shelf switches
 	 * it to List and back; the grid between them,
 	 * 2026-11-15). Not with MENU or SELECT held: MENU + START is the way
 	 * out (tools/zyhome.c), SELECT + START MP4's lock. */
 	if (a->in.pressed[IN_START] && !a->in.down[IN_MENU] && !a->in.down[IN_SELECT]) {
+		g_shelf_a_arm = false;
 		uisound_play(DS_SOUND_MOVE);
 		view_turn(a, a->sys_cursor, 1);
 		return;
@@ -485,11 +509,13 @@ void update_games(app *a)
 	/* B in a folder goes up one (src/shelfdir.h), onto the folder it left;
 	 * at the top, to the systems */
 	if (a->in.pressed[IN_BACK] && v->dir[0]) {
+		g_shelf_a_arm = false;
 		uisound_play(DS_SOUND_BACK);
 		shelf_up(a, v);
 		return;
 	}
 	if (a->in.pressed[IN_BACK]) {
+		g_shelf_a_arm = false;
 		uisound_play(DS_SOUND_BACK);
 		a->screen = SCREEN_SYSTEMS;
 		evict_far(v, TEX_KEEP_FAR);
@@ -498,27 +524,58 @@ void update_games(app *a)
 	/* A folder has no details and nothing to start over: a press nobody can
 	 * act on still gets its sound (DESIGN.md 1) */
 	if ((a->in.pressed[IN_X] || a->in.pressed[IN_Y]) && v->list.items[v->cursor].folder) {
+		g_shelf_a_arm = false;
 		uisound_play(DS_SOUND_DENY);
 		return;
 	}
 	/* A on a folder opens it */
 	if (a->in.pressed[IN_ACCEPT] && v->list.items[v->cursor].folder) {
+		g_shelf_a_arm = false;
 		uisound_play(DS_SOUND_ACCEPT);
 		shelf_into(a, v);
 		return;
 	}
 	/* X opens the game's details, where Y marks it a favorite. */
-	if (a->in.pressed[IN_X] && n > 0) { uisound_play(DS_SOUND_ACCEPT); game_info_screen(a); return; }
+	if (a->in.pressed[IN_X] && n > 0) { g_shelf_a_arm = false; uisound_play(DS_SOUND_ACCEPT); game_info_screen(a); return; }
 	/* Y starts the game under the cursor fresh, without its resume point
 	 * (2026-11-08): A continues it, Y starts over. A game with nothing to
 	 * resume has nothing to start over from, so Y does nothing there.
 	 * Favorites moved to the details page (X, then Y). */
 	if (a->in.pressed[IN_Y] && n > 0) {
+		g_shelf_a_arm = false;
 		if (!(g_game_page.valid && g_game_page.resume)) { uisound_play(DS_SOUND_DENY); return; }
 		g_ctl_fresh = true;
 		launch(a);
 		g_ctl_fresh = false;
 		return;
 	}
-	if (a->in.pressed[IN_ACCEPT]) { launch(a); return; }
+	if (g_shelf_a_arm && (dir != 0 || a->sys_cursor != g_shelf_a_sys || v->cursor != g_shelf_a_cur))
+		g_shelf_a_arm = false;
+	if (a->in.pressed[IN_ACCEPT]) {
+		if (!shots && shelf_can_pick_slots(a, a->sys_cursor, &v->list.items[v->cursor])) {
+			g_shelf_a_arm = true;
+			g_shelf_a_sys = a->sys_cursor;
+			g_shelf_a_cur = v->cursor;
+			g_shelf_a_at = plat_now_ms();
+			redraw_at(g_shelf_a_at + SHELF_HOLD_A_MS);
+			return;
+		}
+		launch(a);
+		return;
+	}
+	if (g_shelf_a_arm) {
+		Uint32 now = plat_now_ms();
+		if (!a->in.down[IN_ACCEPT]) {
+			g_shelf_a_arm = false;
+			launch(a);
+			return;
+		}
+		if (now - g_shelf_a_at >= SHELF_HOLD_A_MS) {
+			g_shelf_a_arm = false;
+			uisound_play(DS_SOUND_ACCEPT);
+			shelf_slot_picker(a);
+			return;
+		}
+		redraw_at(g_shelf_a_at + SHELF_HOLD_A_MS);
+	}
 }
