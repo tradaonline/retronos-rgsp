@@ -42,7 +42,7 @@ Mở từ **MENU > Downloads > RomM Library** và **Save Sync**. Cần server Ro
 
 Kế thừa đầy đủ nền tảng từ ZyperOS và bổ sung hỗ trợ phần cứng riêng cho Anbernic RG SP:
 
-- **Giao diện & 46 hệ máy:** Chọn kiểu Home (Spotlight, Gallery, Grid), Favorites, Recents, Collections, tìm kiếm/chọn game ngẫu nhiên; đọc trực tiếp ROM nén (`.zip`, `.7z`, LZMA) cho 46 hệ từ cổ điển đến PlayStation, PSP, Dreamcast, Arcade, PICO-8, OpenBOR, Ports.
+- **Giao diện & 47 hệ máy:** Chọn kiểu Home (Spotlight, Gallery, Grid), Favorites, Recents, Collections, tìm kiếm/chọn game ngẫu nhiên; đọc trực tiếp ROM nén (`.zip`, `.7z`, LZMA) cho 47 hệ từ cổ điển đến PlayStation, PSP, Dreamcast, Nintendo 3DS *(tùy chọn qua Pocket Native)*, Arcade, PICO-8, OpenBOR, Ports.
 - **9 ngôn ngữ & hiển thị:** Hỗ trợ Tiếng Việt ngay từ màn hình đầu tiên (**MENU > Language**), theme Sáng/Tối, Night Mode, cùng bộ shader GPU (**Sharp-Shimmerless**, **CRT**, **Scanlines**, **LCD Grid**).
 - **Bluetooth (Loa/Tai nghe & Tay cầm):** Hỗ trợ cả **loa/tai nghe Bluetooth** (A2DP qua BlueZ 5 + `bluez-alsa`) lẫn **tay cầm Bluetooth** (Classic HID & BLE, hỗ trợ chế độ **Switch** và **Xbox** với đủ **2 cần analog** và cò analog), dùng **song song** không tự ngắt nhau. Trong **MENU > Bluetooth** có thêm 2 tùy chọn nhanh:
   - **Controller**: chuyển tay cầm thành **Player 1** (điều khiển chính trên Menu và game) hoặc **Player 2** (chơi 2 người cùng nút trên máy).
@@ -89,6 +89,39 @@ make -C plastron rgsp-ota HOST=retronosflip.local   # hoặc HOST=<IP của máy
 Bản build dev chỉ cho đăng nhập SSH bằng key: key trong `plastron/local/authorized_keys` (không đưa lên git) và các file `*.pub` trong thư mục `Developer/` trên thẻ. Bản cập nhật qua Wi-Fi (`rgsp-ota`) kiểm tra SHA-256 ở cả hai đầu, initramfs kiểm tra lại trước khi ghi `p5` và đọc lại sau khi ghi (kết quả lưu trong `.dev/root-update.log`); đồng thời nếu có thay đổi `rgsp-boot.img` (`p4`) thì file cũng được stage an toàn vào `.dev/boot-update.img` và ghi khi hệ điều hành mới khởi động (`.dev/boot-update.log`).
 
 Chi tiết phân vùng, credits và giấy phép: xem [README.md](README.md).
+
+## Chơi game Nintendo 3DS với Pocket Native (Tùy chọn)
+
+Retronos không đóng gói sẵn ứng dụng giả lập hay khóa giải mã 3DS, nhưng đã tích hợp sẵn **icon máy Nintendo 3DS** trên màn hình Home cho **[Pocket Native](https://github.com/whovian64/pocket-native)** (trình biên dịch tĩnh chuyển mã game 3DS sang ARM64 chạy native, hỗ trợ Mali-G31 + `/dev/fb0` trên H700). Khi bạn cài Pocket Native lên thẻ nhớ, hệ máy **Nintendo 3DS** sẽ tự hiện ở Home, bấm **A** mở thẳng ứng dụng, hiển thị số game đã build và tự ẩn mục `Pocket Native` trùng trong kệ **Ports**.
+
+### 1. Cài đặt Pocket Native lên thẻ nhớ
+
+1. Tải bản `pocket-native-handheld-*-aarch64.zip` mới nhất tại **[whovian64/pocket-native Releases](https://github.com/whovian64/pocket-native/releases)**.
+2. Giải nén file `Pocket Native.sh` và thư mục `Pocket Native/` vào đúng thư mục `Roms/Ports/` trên phân vùng `RETRONOS` (qua Web File Transfer, USB Flash Drive hoặc đầu đọc thẻ):
+   ```text
+   RETRONOS/
+   └── Roms/
+       ├── Ports/
+       │   ├── Pocket Native.sh
+       │   └── Pocket Native/
+       │       └── engine/...
+       └── 3ds/
+           ├── <ten-game>.3ds / .cia / .cci
+           └── aes_keys.txt          (chỉ cần nếu dùng ROM mã hóa)
+   ```
+3. Khởi động lại máy (hoặc **Quét lại thư viện**): icon **Nintendo 3DS** sẽ tự động xuất hiện trên màn hình chính.
+
+### 2. Cài và build ROM 3DS
+
+1. Chép các file ROM `.3ds`, `.cia` hoặc `.cci` (kèm file Update/DLC `.cia` nếu có) vào thư mục `Roms/3ds/`.
+   - **ROM đã giải mã (Decrypted):** dùng được ngay, không cần file khóa.
+   - **ROM còn mã hóa (Encrypted — gồm đa số bản Update/DLC `.cia`):** chép file khóa `aes_keys.txt` của bạn vào `Roms/3ds/aes_keys.txt`.
+2. Từ màn hình chính, chọn icon **Nintendo 3DS** để mở thẳng Pocket Native.
+3. Lần đầu mở, vào **Settings → ROM folder** và trỏ tới `/mnt/SDCARD/Roms/3ds`.
+4. Chọn **Add games**, bấm **A** chọn game (hoặc **X** chọn tất cả) rồi bấm **START** để máy tự biên dịch trực tiếp ngay trên RG SP (chỉ mất vài giây/game và tốn ~50–80 MB RAM).
+5. **Gợi ý hiển thị đẹp trên RG SP (720×480):** vào **Settings → Display** (hoặc bấm `L3 + R2` trong game), đặt **Layout** là **Top only** (khi cần xem màn dưới bấm **L2** để đảo nhanh) hoặc **Overlay**.
+
+> **Lưu ý riêng trên RG SP (H700):** Luôn để máy RG SP tự build game từ file ROM (bằng **Add games** hoặc **Build again**), **không chép** thư mục `Pocket Native/games/<titleid>/title.so` đã build sẵn từ máy khác (như TrimUI Smart Pro S) sang. Driver Mali-G31 trên kernel 4.9 của H700 dùng vùng nhớ địa chỉ thấp cho tracking handle nên Pocket Native tự động biên dịch với `RECOMP_FAR=1` trên RG SP để tránh lỗi khởi tạo EGL `0x3001` (có tiếng nhưng đứng hình).
 
 ## Giấy phép và nhãn hiệu
 

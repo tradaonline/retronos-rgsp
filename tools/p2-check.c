@@ -299,7 +299,7 @@ static void same_systems(void)
 	 * their own */
 	static const char *const no[] = {
 		"GB", "GBC", "GBA", "GG", "LYNX", "NGP", "NGPC", "WS", "WSC", "VB", "PKMINI", "NDS",
-		"PSP", "GW", "N64", "DC", "NAOMI", "AW", "J2ME", "DOOM", "SCUMMVM", "PICO8", "OPENBOR",
+		"PSP", "3DS", "GW", "N64", "DC", "NAOMI", "AW", "J2ME", "DOOM", "SCUMMVM", "PICO8", "OPENBOR",
 		"PRT", NULL,
 	};
 	char line[512];

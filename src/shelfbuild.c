@@ -95,8 +95,9 @@ static void hide_empty_systems(app *a)
 	a->parked = 0;
 	for (i = 0; i < a->sys.count; i++) {
 		sysview *v = &a->view[i];
+		bool app_sys = is_app_system(&a->sys.systems[i]) && app_system_on_card(&a->sys.systems[i]);
 
-		if (v->list.count <= 0) continue;
+		if (v->list.count <= 0 && !app_sys) continue;
 		if (a->sys.systems[i].needs_gpu_frames && !plat_gpu_frames()) {
 			view_free(v);
 			gpu++;
@@ -1995,42 +1996,88 @@ static bool saved_take_es(saved_lib *saved, const system_cfg *sc, char *folder, 
 	return false;
 }
 
+/* Remove Ports entries that are promoted to a dedicated app: console card on
+ * the home screen (e.g. Roms/Ports/Pocket Native.sh when Nintendo 3DS is on
+ * the card), keeping the script intact on disk for the app's own updater. */
+static void ports_strip_app_systems(const char (*cores)[CFG_STR], int ncores,
+                                    const char *folder, game_list *l)
+{
+	char full[LIB_PATH * 2];
+	int w = 0;
+
+	if (!l || l->count <= 0) return;
+	for (int i = 0; i < l->count; i++) {
+		bool hide = false;
+
+		snprintf(full, sizeof full, "Roms/%s/%s", folder, l->items[i].file);
+		for (int c = 0; c < ncores; c++) {
+			if (strncmp(cores[c], APP_PREFIX, strlen(APP_PREFIX))) continue;
+			if (!strcasecmp(full, cores[c] + strlen(APP_PREFIX))) {
+				char disk[LIB_PATH * 2];
+
+				snprintf(disk, sizeof disk, "%s/%s", P_CARD, cores[c] + strlen(APP_PREFIX));
+				if (access(disk, R_OK) == 0) {
+					hide = true;
+					break;
+				}
+			}
+		}
+		if (hide) continue;
+		if (w != i) l->items[w] = l->items[i];
+		w++;
+	}
+	l->count = w;
+}
+
 int scan_all_from(app *a, saved_lib *saved, bool save)
 {
 	int from_saved = 0;
 	bool pm_installer = pm_installer_here();
 	bool splore = splore_here();
 	roms_dirs dirs = { 0 };
+	char all_cores[CFG_MAX_SYSTEMS][CFG_STR];
+	int ncores = a->sys.count < CFG_MAX_SYSTEMS ? a->sys.count : CFG_MAX_SYSTEMS;
+
+	for (int i = 0; i < ncores; i++)
+		snprintf(all_cores[i], sizeof all_cores[0], "%s", a->sys.systems[i].core);
 
 	SDL_AtomicIncRef(&g_lib_gen);
 	g_nshown = 0;
 	for (int i = 0; i < a->sys.count; i++) {
 		sysview *v = &a->view[i];
 		system_cfg *sc = &a->sys.systems[i];
-		bool kept = saved && savedlib_take(saved, sc->folder, sc->exts, &v->list);
+		bool app_sys = is_app_system(sc);
+		bool kept = !app_sys && saved && savedlib_take(saved, sc->folder, sc->exts, &v->list);
 		uint64_t digest;
 
 		bool pm = is_ports(sc) && pm_installer;
 		bool sp = splore && !strcmp(sc->tag, P8_TAG);
 
-		/* The saved library under one of its EmulationStation names: the
-		 * folder the last read of the card chose */
-		if (!kept && saved && sc->es[0] &&
-		    saved_take_es(saved, sc, sc->folder, sizeof sc->folder, &v->list)) {
-			kept = true;
-			lib_folder_set(sc->home, sc->folder);
+		if (app_sys) {
+			/* Direct-launch app system: presence on card is checked directly;
+			 * its ROM folder is managed by the app itself, not Diatom. */
+			digest = app_system_on_card(sc) ? 1u : 0u;
+		} else {
+			/* The saved library under one of its EmulationStation names: the
+			 * folder the last read of the card chose */
+			if (!kept && saved && sc->es[0] &&
+			    saved_take_es(saved, sc, sc->folder, sizeof sc->folder, &v->list)) {
+				kept = true;
+				lib_folder_set(sc->home, sc->folder);
+			}
+			if (!kept && sc->es[0]) {
+				if (!dirs.read) roms_dirs_read(&dirs);
+				shelf_folder_choose(sc->tag, sc->home, sc->es, sc->exts, &dirs,
+				                    sc->folder, sizeof sc->folder, &v->list);
+				lib_folder_set(sc->home, sc->folder);
+			} else if (!kept) {
+				lib_scan_listing(P_ROMS, sc->folder, sc->exts, &v->list);
+			}
+			if (pm) pm_listing_add(&v->list);
+			if (is_ports(sc)) ports_strip_app_systems(all_cores, ncores, sc->folder, &v->list);
+			if (sp) splore_listing_add(&v->list);
+			digest = lib_listing_digest(&v->list);
 		}
-		if (!kept && sc->es[0]) {
-			if (!dirs.read) roms_dirs_read(&dirs);
-			shelf_folder_choose(sc->tag, sc->home, sc->es, sc->exts, &dirs,
-			                    sc->folder, sizeof sc->folder, &v->list);
-			lib_folder_set(sc->home, sc->folder);
-		} else if (!kept) {
-			lib_scan_listing(P_ROMS, sc->folder, sc->exts, &v->list);
-		}
-		if (pm) pm_listing_add(&v->list);
-		if (sp) splore_listing_add(&v->list);
-		digest = lib_listing_digest(&v->list);
 		if (g_nshown < CFG_MAX_SYSTEMS) {
 			snprintf(g_shown[g_nshown].folder, sizeof g_shown[0].folder, "%s", sc->folder);
 			snprintf(g_shown[g_nshown].exts, sizeof g_shown[0].exts, "%s", sc->exts);
@@ -2045,8 +2092,10 @@ int scan_all_from(app *a, saved_lib *saved, bool save)
 			g_nshown++;
 		}
 		from_saved += kept;
-		lib_scan_finish(sc->folder, &v->list);
-		shelf_dirs_init(v);
+		if (!app_sys) {
+			lib_scan_finish(sc->folder, &v->list);
+			shelf_dirs_init(v);
+		}
 	}
 	roms_dirs_free(&dirs);
 	g_saved_extra = saved ? savedlib_untaken(saved) : 0;
@@ -2056,9 +2105,11 @@ int scan_all_from(app *a, saved_lib *saved, bool save)
 		char path[LIB_PATH];
 		int n = 0;
 
-		for (int i = 0; i < a->sys.count && n < CFG_MAX_SYSTEMS; i++, n++)
-			rows[n] = (savedlib_row){ a->sys.systems[i].folder, a->sys.systems[i].exts,
-			                          sys_games(&a->view[i]) };
+		for (int i = 0; i < a->sys.count && n < CFG_MAX_SYSTEMS; i++) {
+			if (is_app_system(&a->sys.systems[i])) continue;
+			rows[n++] = (savedlib_row){ a->sys.systems[i].folder, a->sys.systems[i].exts,
+			                            sys_games(&a->view[i]) };
+		}
 		saved_path(path, sizeof path);
 		if (g_save_lock) SDL_LockMutex(g_save_lock);
 		if (!savedlib_write(path, ZYPEROS_VERSION, rows, n))
@@ -2202,6 +2253,21 @@ void lib_check_run(lib_check *c)
 	for (int k = 0; k < c->n; k++) {
 		uint64_t d;
 
+		if (!strncmp(c->core[k], APP_PREFIX, strlen(APP_PREFIX))) {
+			char disk[LIB_PATH * 2];
+
+			snprintf(disk, sizeof disk, "%s/%s", P_CARD, c->core[k] + strlen(APP_PREFIX));
+			d = access(disk, R_OK) == 0 ? 1u : 0u;
+			if (d != c->shown[k]) {
+				size_t at = strlen(c->changed);
+
+				if (at + strlen(c->fresh[k].folder) + 3 < sizeof c->changed)
+					snprintf(c->changed + at, sizeof c->changed - at, "%s%s", at ? ", " : "",
+					         c->fresh[k].folder);
+				c->behind = true;
+			}
+			continue;
+		}
 		if (c->es[k][0]) {
 			char was[LIB_NAME];
 
@@ -2219,6 +2285,8 @@ void lib_check_run(lib_check *c)
 			lib_scan_listing(P_ROMS, c->fresh[k].folder, c->fresh[k].exts, &c->fresh[k].list);
 		}
 		if (c->pm[k]) pm_listing_add(&c->fresh[k].list);
+		if (!strcmp(c->core[k], PORT_CORE))
+			ports_strip_app_systems(c->core, c->n, c->fresh[k].folder, &c->fresh[k].list);
 		if (c->splore[k]) splore_listing_add(&c->fresh[k].list);
 		d = lib_listing_digest(&c->fresh[k].list);
 		if (!c->in_file[k] || d != c->saved[k]) c->rewrite = true;
@@ -2233,14 +2301,17 @@ void lib_check_run(lib_check *c)
 	}
 	if (c->rewrite) {
 		savedlib_row rows[CFG_MAX_SYSTEMS];
+		int rn = 0;
 
-		for (int k = 0; k < c->n; k++)
-			rows[k] = (savedlib_row){ c->fresh[k].folder, c->fresh[k].exts, &c->fresh[k].list };
+		for (int k = 0; k < c->n; k++) {
+			if (!strncmp(c->core[k], APP_PREFIX, strlen(APP_PREFIX))) continue;
+			rows[rn++] = (savedlib_row){ c->fresh[k].folder, c->fresh[k].exts, &c->fresh[k].list };
+		}
 		saved_path(path, sizeof path);
 		SDL_LockMutex(g_save_lock);
 		/* Not over a rescan's: the card may have changed since this read it */
 		if (SDL_AtomicGet(&g_lib_gen) == c->gen &&
-		    !savedlib_write(path, ZYPEROS_VERSION, rows, c->n))
+		    !savedlib_write(path, ZYPEROS_VERSION, rows, rn))
 			fprintf(stderr, "saved library: could not write %s\n", path);
 		SDL_UnlockMutex(g_save_lock);
 	}

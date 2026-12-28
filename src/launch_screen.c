@@ -136,10 +136,50 @@ static void respawn_resident(app *a)
  * gives the fourth to the tag, which no menu has: the old launch.sh is never
  * beside this launcher, which ships with it. */
 #define PORT_REQUEST "/tmp/zyperos_port"
+bool is_app_system(const system_cfg *s)
+{
+	return s && !strncmp(s->core, APP_PREFIX, strlen(APP_PREFIX));
+}
+
+bool app_system_on_card(const system_cfg *s)
+{
+	char path[LIB_PATH * 2];
+
+	if (!is_app_system(s)) return false;
+	snprintf(path, sizeof path, "%s/%s", P_CARD, s->core + strlen(APP_PREFIX));
+	return access(path, R_OK) == 0;
+}
+
+int app_system_games(const system_cfg *s)
+{
+	char base[LIB_PATH * 2], dir[LIB_PATH * 2], check[LIB_PATH * 3];
+	const char *rel;
+	size_t len;
+	DIR *d;
+	struct dirent *e;
+	int count = 0;
+
+	if (!is_app_system(s)) return 0;
+	rel = s->core + strlen(APP_PREFIX);
+	snprintf(base, sizeof base, "%s/%s", P_CARD, rel);
+	len = strlen(base);
+	if (len > 3 && !strcasecmp(base + len - 3, ".sh")) base[len - 3] = '\0';
+	snprintf(dir, sizeof dir, "%s/games", base);
+	if (!(d = opendir(dir))) return 0;
+	while ((e = readdir(d))) {
+		if (e->d_name[0] == '.' || !strcasecmp(e->d_name, "download-play")) continue;
+		snprintf(check, sizeof check, "%s/%s/title.so", dir, e->d_name);
+		if (access(check, R_OK) == 0) count++;
+	}
+	closedir(d);
+	return count;
+}
+
 bool is_port(const system_cfg *s)
 {
 	return !strcmp(s->core, PORT_CORE) ||
-	       !strncmp(s->core, RUN_PREFIX, strlen(RUN_PREFIX));
+	       !strncmp(s->core, RUN_PREFIX, strlen(RUN_PREFIX)) ||
+	       is_app_system(s);
 }
 
 static bool pm_locked(void);
@@ -470,6 +510,62 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * library its script loads before SDL (src/p8fx.h), Off and no border
 	 * written too, so what is drawn is never an earlier start's */
 	if (!strcmp(core, P8_CORE)) p8fx_send(a, (int)(s - a->sys.systems));
+	a->running = false;
+}
+
+void launch_app_system(app *a, const system_cfg *s)
+{
+	char path[LIB_PATH * 2];
+	FILE *f;
+	bool ok;
+
+	if (!is_app_system(s)) return;
+	snprintf(path, sizeof path, "%s/%s", P_CARD, s->core + strlen(APP_PREFIX));
+	if (access(path, R_OK) != 0) {
+		if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
+		result_message(a, s->name, T(S_LAUNCH_COULDNT_START));
+		return;
+	}
+	f = fopen(plat_flag(PORT_REQUEST ".tmp"), "w");
+	ok = f && fprintf(f, "%s\t\t\t%s\n", path, DMODES[0].name) > 0;
+	if (f && fclose(f) != 0) ok = false;
+	if (!ok || rename(plat_flag(PORT_REQUEST ".tmp"), plat_flag(PORT_REQUEST)) != 0) {
+		fprintf(stderr, "port: couldn't write %s\n", PORT_REQUEST);
+		unlink(plat_flag(PORT_REQUEST ".tmp"));
+		if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
+		result_message(a, s->name, T(S_LAUNCH_COULDNT_START));
+		return;
+	}
+	if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_ACCEPT);
+	bgm_hold(BGM_HOLD_GAME, true);
+	fprintf(stderr, "app: %s\n", path);
+	ctl_port_write(ctl_dir(), (int)getppid(), (long)time(NULL), path);
+	remember_place(a);
+	unlink(plat_flag(PORT_RETURN));
+	book_keep(true);
+	unlink(plat_flag(MP4HAND_PATH));
+	resume_clear();
+	port_quiet_hand(false);
+	anim_launch(a);
+	port_loading_screen(a, s);
+	notice_render_mark(HEAT_HEAD, HEAT_BODY, NOTICE_MARK_HEAT, PORT_HEAT_LIGHT, DS_LIGHT);
+	notice_render_mark(HEAT_HEAD, HEAT_BODY, NOTICE_MARK_HEAT, PORT_HEAT_DARK, DS_DARK);
+	notice_render_mark(BATTSAVE_HEAD, BATTSAVE_BODY, NOTICE_MARK_BATTERY, PORT_BATT_LIGHT, DS_LIGHT);
+	notice_render_mark(BATTSAVE_HEAD, BATTSAVE_BODY, NOTICE_MARK_BATTERY, PORT_BATT_DARK, DS_DARK);
+	unlink(plat_flag(PORT_KEYS_FILE));
+	unlink(plat_flag(P8_PAD_FILE));
+	unlink(plat_flag(PORT_MENU_MEM));
+	{
+		char shots[CFG_STR * 4], folder[CFG_STR * 2];
+
+		snprintf(folder, sizeof folder, "Screenshots/%s", s->folder[0] ? s->folder : s->tag);
+		snprintf(shots, sizeof shots, "%s/%s/%s", P_CARD, folder, s->name);
+		port_shots_save(shots);
+		notice_render_ex(T(S_HOTKEYS_SHOT_SAVED), folder, NULL, NOTICE_SLOT, 0, 0, plat_flag(PORT_SHOT_LIGHT),
+		                 DS_LIGHT);
+		notice_render_ex(T(S_HOTKEYS_SHOT_SAVED), folder, NULL, NOTICE_SLOT, 0, 0, plat_flag(PORT_SHOT_DARK),
+		                 DS_DARK);
+	}
 	a->running = false;
 }
 

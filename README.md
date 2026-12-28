@@ -57,7 +57,7 @@ Open it from **MENU > Downloads > RomM Library** and **Save Sync**. It needs a R
 Inherited from the ZyperOS base (see [the guide](docs/guide.md) for general usage):
 
 - **Pixel-art home:** Spotlight, Gallery and Grid home styles with Favorites, Recents, Collections, Search Games and Random Game.
-- **Forty-six system shelves,** from Atari 2600 and SG-1000 to PlayStation, PSP, Dreamcast, Arcade, MAME, Doom, ScummVM, PICO-8 and OpenBOR. Which of them run well on the H700 is still being measured (see below).
+- **Forty-seven system shelves,** from Atari 2600 and SG-1000 to PlayStation, PSP, Dreamcast, Nintendo 3DS *(optional, via Pocket Native)*, Arcade, MAME, Doom, ScummVM, PICO-8 and OpenBOR. Which of them run well on the H700 is still being measured (see below).
 - **Zipped ROMs:** Stored, Deflate and LZMA archives are read directly.
 - **9 languages:** English, Chinese (Simplified), Spanish, Portuguese (Brazil), French, German, Japanese, Italian and Vietnamese, chosen on first start or in **MENU > Language**.
 - **Display:** Light and Dark themes with accent colors, Night Mode, and the Sharp-Shimmerless, CRT, Scanlines and LCD Grid shaders.
@@ -141,6 +141,41 @@ make -C plastron rgsp-ota HOST=retronosflip.local   # or HOST=<the RG SP's IP>
 ```
 
 `tools/rgsp-wifi-push.sh` checks the SquashFS header and size, uploads to `.dev/root-update.squashfs.part`, compares SHA-256 on both ends, writes `.dev/root-update.squashfs.sha256`, moves the file into place and reboots. When `rgsp-boot.img` is supplied and differs from `p4`, it is also staged and verified in `.dev/boot-update.img` (written safely on next boot by `rgsp-boot-update`, logged in `.dev/boot-update.log`). Nothing is written to a partition over the network. At the next boot the initramfs checks the rootfs file and its SHA-256 again, writes `p5`, reads `p5` back against the same SHA-256, and records the result in `.dev/root-update.log`. A file that fails the check is renamed `root-update.squashfs.bad` and `p5` is left as it was.
+
+---
+
+## Nintendo 3DS via Pocket Native (Optional)
+
+Retronos does not ship Nintendo 3DS emulator binaries or encryption keys, but includes native Home-screen integration for **[Pocket Native](https://github.com/whovian64/pocket-native)** (an open-source static recompiler that translates 3DS games into native ARM64 code, supporting Mali-G31 + `/dev/fb0` on H700). Once installed on your microSD card, a dedicated **Nintendo 3DS** console icon automatically appears on the Home screen, launches Pocket Native directly on `A`, displays your built game count, and hides the duplicate `Pocket Native` entry from `Ports`.
+
+### 1. Install Pocket Native
+
+1. Download the latest `pocket-native-handheld-*-aarch64.zip` from **[whovian64/pocket-native Releases](https://github.com/whovian64/pocket-native/releases)**.
+2. Extract both `Pocket Native.sh` and the `Pocket Native/` folder into `Roms/Ports/` on your `RETRONOS` partition (via Wi-Fi File Transfer, USB Flash Drive, or SD card reader):
+   ```text
+   RETRONOS/
+   └── Roms/
+       ├── Ports/
+       │   ├── Pocket Native.sh
+       │   └── Pocket Native/
+       │       └── engine/...
+       └── 3ds/
+           ├── <your-games>.3ds / .cia / .cci
+           └── aes_keys.txt          (optional, only for encrypted ROMs)
+   ```
+3. Reboot or run **Rescan** in Retronos. The **Nintendo 3DS** console icon will appear automatically on the Home screen.
+
+### 2. Add and Build 3DS ROMs
+
+1. Copy `.3ds`, `.cia`, or `.cci` game dumps (plus any update/DLC `.cia` files) into `Roms/3ds/`.
+   - **Decrypted ROMs** work right away with no key file needed.
+   - **Encrypted ROMs** (including encrypted `.cia` updates/DLC) require your console's `aes_keys.txt` placed at `Roms/3ds/aes_keys.txt`.
+2. Open **Nintendo 3DS** from the Home screen.
+3. On first launch, open **Settings → ROM folder** inside Pocket Native and set it to `/mnt/SDCARD/Roms/3ds`.
+4. Choose **Add games**, mark the games with `A` (or `X` for all), and press `START` to build them directly on the RG SP (direct `aarch64` recompilation takes only a few seconds per game and uses ~50–80 MB RAM).
+5. **Recommended single-screen settings (720×480):** open **Settings → Display** (or press `L3 + R2` in-game) and set **Layout** to **Top only** (press `L2` whenever you need to view the bottom screen) or **Overlay**.
+
+> **Important H700 note:** Always build games directly on the RG SP (via **Add games** or **Build again**) rather than copying pre-built `Pocket Native/games/<titleid>/title.so` files from another ARM64 handheld (such as the TrimUI Smart Pro S). On the H700's Linux 4.9 Mali-G31 driver, `mali_kbase` maps its tracking handle inside the low 8 GiB virtual address range, so Pocket Native automatically compiles with `RECOMP_FAR=1` on the RG SP to avoid EGL `0x3001` initialization failures.
 
 ---
 

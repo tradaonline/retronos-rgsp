@@ -385,6 +385,19 @@ static void draw_systems(app *a)
 		if (videos) snprintf(vd, sizeof vd, TN(S_SHELF_VIDEOS, videos), videos);
 		snprintf(line, sizeof line, "%s%s%s%s%s", al, al[0] && bk[0] ? sep : "", bk,
 		         (al[0] || bk[0]) && vd[0] ? sep : "", vd);
+	} else if (is_app_system(s)) {
+		int gc = app_system_games(s);
+
+		if (gc > 0) {
+			snprintf(line, sizeof line, TN(S_SHELF_GAMES, gc), gc);
+		} else {
+			const char *slash = strrchr(s->core + strlen(APP_PREFIX), '/');
+			const char *stem = slash ? slash + 1 : s->core + strlen(APP_PREFIX);
+			size_t len = strlen(stem);
+
+			if (len > 3 && !strcasecmp(stem + len - 3, ".sh")) len -= 3;
+			snprintf(line, sizeof line, "%.*s", (int)len, stem);
+		}
 	} else {
 		/* Collections' entries are its collections: its games are counted
 		 * apart, each once (src/collect.h) */
@@ -412,7 +425,7 @@ static void draw_systems(app *a)
 	uint32_t wait = home_draw(&a->home, a->r, a->home_layout, items,
 	                          a->sys.count, a->sys_cursor, line,
 	                          is_mp4(s) ? T(S_SHELF_OPEN_MP4)
-	                          : shots_shelf(a, a->sys_cursor) ? T(S_GAMES_OPEN) : T(S_SHELF_OPEN_GAMES), now,
+	                          : (is_app_system(s) || shots_shelf(a, a->sys_cursor)) ? T(S_GAMES_OPEN) : T(S_SHELF_OPEN_GAMES), now,
 	                          g_home_live || g_home_phase >= 0);
 	/* The sprite's next frame alone is a focus frame's, not a whole one */
 	if (g_home_live && wait != UINT32_MAX) {

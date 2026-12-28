@@ -497,10 +497,15 @@ void gm_quit(void);
 /* A pop-up over the running game, as the quick slot's (main.c's popup_now):
  * `head` and under it `body`, at the top for about a second and a half */
 void popup_say(const char *head, const char *body);
-/* A Ports shelf's core, and a standalone emulator's: "run:<script>"
- * (main.c's launch_port hands both to launch.sh) */
+/* A Ports shelf's core, a standalone emulator's ("run:<script>"), and a
+ * direct-launch app system's ("app:<script under card>") */
 #define PORT_CORE    "port"
 #define RUN_PREFIX   "run:"
+#define APP_PREFIX   "app:"
+bool is_app_system(const system_cfg *s);
+bool app_system_on_card(const system_cfg *s);
+int  app_system_games(const system_cfg *s);
+void launch_app_system(app *a, const system_cfg *s);
 /* A game Random Game, Search Games or px2-open picked, started once the
  * menu has gone (main.c's pick_launch) */
 typedef struct { int shelf, game; unsigned hold_ms; } game_pick;

@@ -293,5 +293,10 @@
     "key": "SG1000",
     "name": "SG-1000",
     "file": "source/SG1000.png"
+  },
+  {
+    "key": "3DS",
+    "name": "Nintendo 3DS",
+    "file": "source/3DS.png"
   }
 ]

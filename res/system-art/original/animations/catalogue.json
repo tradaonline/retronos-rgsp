@@ -331,6 +331,81 @@
       "still_sha256": "bc301b40b9ac9a7062c6f9c5a6724a4f77b07c8843725468f84c9e5dbb0be66d"
     },
     {
+      "key": "3DS",
+      "name": "Nintendo 3DS",
+      "description": "Cosmo Black Nintendo 3DS: 3D stereoscopic convergence startup across both LCD screens",
+      "cell": 256,
+      "cols": 4,
+      "rows": 2,
+      "unique": 8,
+      "duration_ms": 4300,
+      "kind": "system",
+      "static": false,
+      "expected_poses": 8,
+      "motion_bounds": [
+        72,
+        49,
+        112,
+        164
+      ],
+      "frames": [
+        {
+          "tile": 0,
+          "ms": 400
+        },
+        {
+          "tile": 1,
+          "ms": 180
+        },
+        {
+          "tile": 2,
+          "ms": 110
+        },
+        {
+          "tile": 3,
+          "ms": 110
+        },
+        {
+          "tile": 4,
+          "ms": 110
+        },
+        {
+          "tile": 5,
+          "ms": 1800
+        },
+        {
+          "tile": 6,
+          "ms": 450
+        },
+        {
+          "tile": 5,
+          "ms": 900
+        },
+        {
+          "tile": 7,
+          "ms": 240
+        }
+      ],
+      "still_time_ms": 910,
+      "decoded_atlas_bytes": 2097152,
+      "inputs": [
+        "source/3DS.png"
+      ],
+      "renderers": [
+        "placeholders/n3ds.py"
+      ],
+      "input_sha256": {
+        "source/3DS.png": "6ae983c2843c94193119f4c461a3e7de23e8df0708dcd25ca4183f86b79f9a6b"
+      },
+      "renderer_sha256": {
+        "placeholders/n3ds.py": "0ea648f43c0d0a07049f3cee183b5b30a1ce5aed13e0c30f34363a0fc2e91433"
+      },
+      "atlas": "3DS.png",
+      "still": "3DS-still.png",
+      "atlas_sha256": "c7ab5cae016717403680ff90c238891abf57472378461688b8df935036d344ef",
+      "still_sha256": "a77a672e1497ed1781e9c0bf594b47ed4cc367503c281edfc6d7ebbae1ad888e"
+    },
+    {
       "key": "A2600",
       "name": "Atari 2600",
       "description": "Cartridge lowers into the top slot",
@@ -2880,6 +2955,61 @@
       "still_sha256": "6f25c0275ec781341dfda12d28079c00af5af0a12d412204c5d15a99b38828cf"
     },
     {
+      "key": "MP4",
+      "name": "MP4",
+      "description": "Video and audio playback",
+      "cell": 256,
+      "cols": 2,
+      "rows": 1,
+      "unique": 2,
+      "duration_ms": 800,
+      "kind": "system",
+      "static": false,
+      "expected_poses": 2,
+      "motion_bounds": [
+        162,
+        77,
+        84,
+        119
+      ],
+      "frames": [
+        {
+          "tile": 0,
+          "ms": 400
+        },
+        {
+          "tile": 1,
+          "ms": 400
+        }
+      ],
+      "still_time_ms": 700,
+      "decoded_atlas_bytes": 524288,
+      "inputs": [
+        "source/MP4.png",
+        "source/AW-cartridge.png",
+        "source/NAOMI-rom-case.png"
+      ],
+      "renderers": [
+        "animation.js",
+        "export.js",
+        "groups/arcade.js"
+      ],
+      "input_sha256": {
+        "source/MP4.png": "dc13cd075b53d9da375419926ee0048ff33873e931000a9f7b78a01ba174156e",
+        "source/AW-cartridge.png": "7b9771b3ecd44ee673c2e0e3927ea1b47a729d3d659684278d31adb142fa1cfb",
+        "source/NAOMI-rom-case.png": "fb0dfab1ada21cbec907062a51265fc0e84fc2db68935d309cd3be26602c5df5"
+      },
+      "renderer_sha256": {
+        "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
+        "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
+        "groups/arcade.js": "076081db7bd6c034d2d2907fea73118e65505c71eed88fc1a501ec2396d2c184"
+      },
+      "atlas": "MP4.png",
+      "still": "MP4-still.png",
+      "atlas_sha256": "c9024eb9b48f7829c98d7fe45d0430b5129ca3aeb45e92d221c6a31bd29f8df5",
+      "still_sha256": "b48c764c44b08ead136bb4a4880fbc292224ba7d5f28afb298137df5c65124bf"
+    },
+    {
       "key": "MSX2",
       "name": "MSX2",
       "description": "Slot cover opens and cartridge loads",
@@ -3111,61 +3241,6 @@
       "still": "MSX2-still.png",
       "atlas_sha256": "4995c40d5aa50c75530721df669bfea5b921ab17a56816e5dcc532e54799c40c",
       "still_sha256": "7707c4d6d9ae950bd883468441bf313523a56cc037bd2efdb1b18ca04eaf34f3"
-    },
-    {
-      "key": "MP4",
-      "name": "MP4",
-      "description": "Video and audio playback",
-      "cell": 256,
-      "cols": 2,
-      "rows": 1,
-      "unique": 2,
-      "duration_ms": 800,
-      "kind": "system",
-      "static": false,
-      "expected_poses": 2,
-      "motion_bounds": [
-        162,
-        77,
-        84,
-        119
-      ],
-      "frames": [
-        {
-          "tile": 0,
-          "ms": 400
-        },
-        {
-          "tile": 1,
-          "ms": 400
-        }
-      ],
-      "still_time_ms": 700,
-      "decoded_atlas_bytes": 524288,
-      "inputs": [
-        "source/MP4.png",
-        "source/AW-cartridge.png",
-        "source/NAOMI-rom-case.png"
-      ],
-      "renderers": [
-        "animation.js",
-        "export.js",
-        "groups/arcade.js"
-      ],
-      "input_sha256": {
-        "source/MP4.png": "dc13cd075b53d9da375419926ee0048ff33873e931000a9f7b78a01ba174156e",
-        "source/AW-cartridge.png": "7b9771b3ecd44ee673c2e0e3927ea1b47a729d3d659684278d31adb142fa1cfb",
-        "source/NAOMI-rom-case.png": "fb0dfab1ada21cbec907062a51265fc0e84fc2db68935d309cd3be26602c5df5"
-      },
-      "renderer_sha256": {
-        "animation.js": "3e06f551570dc462d43df7b78e488f306594cd061e6511928a570c9ff21d9fab",
-        "export.js": "1c5236b99ca505905848187617130a5afbf75a0d3c6894fdda890954b6f38108",
-        "groups/arcade.js": "076081db7bd6c034d2d2907fea73118e65505c71eed88fc1a501ec2396d2c184"
-      },
-      "atlas": "MP4.png",
-      "still": "MP4-still.png",
-      "atlas_sha256": "c9024eb9b48f7829c98d7fe45d0430b5129ca3aeb45e92d221c6a31bd29f8df5",
-      "still_sha256": "b48c764c44b08ead136bb4a4880fbc292224ba7d5f28afb298137df5c65124bf"
     },
     {
       "key": "MUSIC",
@@ -7283,6 +7358,6 @@
       "still_sha256": "720489e430bf46129b472b4c817508a0dfd1ec120f4e623ab9df1e0a8771aa07"
     }
   ],
-  "total_png_bytes": 20873176,
+  "total_png_bytes": 21036617,
   "largest_decoded_atlas_bytes": 12582912
 }

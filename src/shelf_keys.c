@@ -191,6 +191,7 @@ void update_systems(app *a)
 		if (sb != IN_NONE) step_sound(a, sb, was, a->sys_cursor);
 		if (a->in.pressed[IN_ACCEPT]) {
 			if (is_mp4(&a->sys.systems[a->sys_cursor])) mp4_open(a, NULL, NULL);
+			else if (is_app_system(&a->sys.systems[a->sys_cursor])) launch_app_system(a, &a->sys.systems[a->sys_cursor]);
 			else { uisound_play(DS_SOUND_ACCEPT); enter_system(a); }
 		}
 		home_select(&a->home, a->sys_cursor, n, dir, plat_now_ms());
@@ -218,6 +219,7 @@ void update_systems(app *a)
 	/* MP4's card opens MP4, the one SELECT opens - see update_games. */
 	if (a->in.pressed[IN_ACCEPT]) {
 		if (is_mp4(&a->sys.systems[a->sys_cursor])) mp4_open(a, NULL, NULL);
+		else if (is_app_system(&a->sys.systems[a->sys_cursor])) launch_app_system(a, &a->sys.systems[a->sys_cursor]);
 		else { uisound_play(DS_SOUND_ACCEPT); enter_system(a); }
 	}
 	home_select(&a->home, a->sys_cursor, n, dir, plat_now_ms());

@@ -554,6 +554,26 @@ static unsigned load_band_fit(app *a, const load_layout *L, unsigned mark, float
 SDL_Texture *loading_cover(app *a, int i, int *tw, int *th, float *cb, bool *own)
 {
 	sysview *v = &a->view[a->sys_cursor];
+	if (v->list.count <= 0 || i < 0 || i >= v->list.count) {
+		const system_cfg *sc = &a->sys.systems[a->sys_cursor];
+		char art[LIB_PATH * 3], stem[CFG_STR];
+		SDL_Texture *cover = NULL;
+		char *dot;
+
+		*own = false;
+		snprintf(stem, sizeof stem, "%s", sc->card);
+		if ((dot = strrchr(stem, '.'))) *dot = '\0';
+		if (stem[0]) {
+			snprintf(art, sizeof art, "%s/system-icons/%s-still.png", P_ROOT, stem);
+			cover = load_image(a->r, art, tw, th, cb);
+		}
+		if (!cover) {
+			cover = ui_make_card(a->r, sc->name, sc->accent, tw, th);
+			*cb = 1.0f;
+		}
+		*own = cover != NULL;
+		return cover;
+	}
 	const char *title = v->list.items[i].title;
 	int o = shelf_owner(a, a->sys_cursor, i);
 	SDL_Texture *cover = game_get_tex(a, i, tw, th, cb);
@@ -623,7 +643,8 @@ float loading_worst(app *a, const SDL_Rect *q, SDL_Color c)
 bool port_loading_draw(app *a, const system_cfg *s, int i)
 {
 	sysview *v = &a->view[a->sys_cursor];
-	const char *title = v->list.items[i].title;
+	const char *title = (v->list.count > 0 && i >= 0 && i < v->list.count)
+	                  ? v->list.items[i].title : s->name;
 	int tw = 0, th = 0, role, k, steps = 0;
 	int moved = 0;
 	float cb = 1.0f, floor = 0.0f, top, out = 0.0f;

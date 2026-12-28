@@ -1,0 +1,75 @@
+{
+  "key": "3DS",
+  "name": "Nintendo 3DS",
+  "description": "Cosmo Black Nintendo 3DS: 3D stereoscopic convergence startup across both LCD screens",
+  "cell": 256,
+  "cols": 4,
+  "rows": 2,
+  "unique": 8,
+  "duration_ms": 4300,
+  "kind": "system",
+  "static": false,
+  "expected_poses": 8,
+  "motion_bounds": [
+    72,
+    49,
+    112,
+    164
+  ],
+  "frames": [
+    {
+      "tile": 0,
+      "ms": 400
+    },
+    {
+      "tile": 1,
+      "ms": 180
+    },
+    {
+      "tile": 2,
+      "ms": 110
+    },
+    {
+      "tile": 3,
+      "ms": 110
+    },
+    {
+      "tile": 4,
+      "ms": 110
+    },
+    {
+      "tile": 5,
+      "ms": 1800
+    },
+    {
+      "tile": 6,
+      "ms": 450
+    },
+    {
+      "tile": 5,
+      "ms": 900
+    },
+    {
+      "tile": 7,
+      "ms": 240
+    }
+  ],
+  "still_time_ms": 910,
+  "decoded_atlas_bytes": 2097152,
+  "inputs": [
+    "source/3DS.png"
+  ],
+  "renderers": [
+    "placeholders/n3ds.py"
+  ],
+  "input_sha256": {
+    "source/3DS.png": "6ae983c2843c94193119f4c461a3e7de23e8df0708dcd25ca4183f86b79f9a6b"
+  },
+  "renderer_sha256": {
+    "placeholders/n3ds.py": "0ea648f43c0d0a07049f3cee183b5b30a1ce5aed13e0c30f34363a0fc2e91433"
+  },
+  "atlas": "3DS.png",
+  "still": "3DS-still.png",
+  "atlas_sha256": "c7ab5cae016717403680ff90c238891abf57472378461688b8df935036d344ef",
+  "still_sha256": "a77a672e1497ed1781e9c0bf594b47ed4cc367503c281edfc6d7ebbae1ad888e"
+}

@@ -235,7 +235,7 @@ missing=
 # cores, comma separated (the Dreamcast: flycast2021 and Flycast 2.7's
 # script), and each libretro one of them must be here.
 for core in $(awk -F'|' '$1=="sys"{n=split($4, c, ","); for (i = 1; i <= n; i++) {
-                  gsub(/^[ \t]+|[ \t]+$/,"",c[i]); if (c[i] != "port" && c[i] !~ /^run:/) print c[i] } }' \
+                  gsub(/^[ \t]+|[ \t]+$/,"",c[i]); if (c[i] != "port" && c[i] !~ /^run:/ && c[i] !~ /^app:/) print c[i] } }' \
               "$ROOT/config/systems.cfg" | sort -u); do
 	[ -f "$P/cores/${core}_libretro.so" ] || missing="$missing $core"
 done

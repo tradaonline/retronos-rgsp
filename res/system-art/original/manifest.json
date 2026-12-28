@@ -2,7 +2,7 @@
   "schema": 1,
   "date": "2026-11-13",
   "status": "complete-review-set",
-  "system_count": 49,
+  "system_count": 52,
   "preview_cell": 256,
   "runtime_integrated": true,
   "method": "Built-in image generation; fixed hardware layers; reconstructed startup graphics; bounded PNG atlases",
@@ -87,7 +87,8 @@
     "STATES": "source/STATES.png",
     "BGM": "source/BGM.png",
     "MUSIC": "source/MUSIC.png",
-    "SG1000": "source/SG1000.png"
+    "SG1000": "source/SG1000.png",
+    "3DS": "source/3DS.png"
   },
   "animation_catalogue": "animations/catalogue.json",
   "prompt_records": [
@@ -124,6 +125,12 @@
       "selected": true,
       "sha256": "85aca379aaefe72846f225185a1ed67d8fe7161ce001088cd59aea5c19384205",
       "bytes": 614061
+    },
+    {
+      "file": "source/3DS.png",
+      "selected": true,
+      "sha256": "6ae983c2843c94193119f4c461a3e7de23e8df0708dcd25ca4183f86b79f9a6b",
+      "bytes": 707793
     },
     {
       "file": "source/A2600-cartridge.png",
@@ -589,14 +596,14 @@
     }
   ],
   "verification": {
-    "systems": 49,
+    "systems": 52,
     "fixed_pixels": true,
     "motion_bounds": true,
     "alpha_and_clipping": true,
     "loop_return": true,
     "source_and_renderer_hashes": true,
     "independent_perspective_review": "No remaining material findings.",
-    "designs": 60,
+    "designs": 63,
     "two_pose_symbols": 10,
     "utility_files": 9,
     "mechanical_loading_added": 19,
@@ -607,7 +614,7 @@
       40
     ]
   },
-  "design_count": 60,
+  "design_count": 63,
   "placeholders": {
     "SG1000": {
       "name": "SG-1000",

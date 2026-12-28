@@ -32,7 +32,8 @@ static bool core_name(const char *core)
 {
 	const char *c;
 
-	if (!core || !*core || *core == '.' || !strcmp(core, "port") || !strncmp(core, "run:", 4))
+	if (!core || !*core || *core == '.' || !strcmp(core, "port") ||
+	    !strncmp(core, "run:", 4) || !strncmp(core, "app:", 4))
 		return false;
 	for (c = core; *c; c++)
 		if (*c == ',' || *c == '/' || *c == '\\' || (unsigned char)*c <= ' ') return false;

@@ -36,6 +36,11 @@ static const sa_frame SA_FRAMES_3DO[] = {
     { 17, 94 }, { 18, 93 }, { 19, 94 },
 };
 
+static const sa_frame SA_FRAMES_3DS[] = {
+    { 5, 1800 }, { 6, 450 }, { 5, 900 }, { 7, 240 }, { 0, 400 }, { 1, 180 }, { 2, 110 }, { 3, 110 },
+    { 4, 110 },
+};
+
 static const sa_frame SA_FRAMES_A2600[] = {
     { 20, 94 }, { 21, 94 }, { 22, 93 }, { 23, 94 }, { 24, 94 }, { 25, 94 }, { 0, 1218 }, { 0, 844 },
     { 1, 94 }, { 2, 94 }, { 3, 93 }, { 4, 94 }, { 5, 94 }, { 6, 94 }, { 7, 93 }, { 8, 94 },
@@ -374,6 +379,7 @@ static const sa_frame SA_FRAMES_WSC[] = {
 static const sa_asset SA_ASSETS[] = {
     { "32X", "system-icons/32X.png", "system-icons/32X-still.png", 256, 4, 7, 27, 120, 7, 64, 50, 6000, SA_FRAMES_32X },
     { "3DO", "system-icons/3DO.png", "system-icons/3DO-still.png", 256, 3, 9, 27, 63, 116, 96, 31, 6000, SA_FRAMES_3DO },
+    { "3DS", "system-icons/3DS.png", "system-icons/3DS-still.png", 256, 2, 4, 9, 72, 49, 112, 164, 4300, SA_FRAMES_3DS },
     { "A2600", "system-icons/A2600.png", "system-icons/A2600-still.png", 256, 7, 4, 27, 118, 45, 37, 59, 6000, SA_FRAMES_A2600 },
     { "A5200", "system-icons/A5200.png", "system-icons/A5200-still.png", 256, 5, 6, 27, 119, 30, 51, 64, 6000, SA_FRAMES_A5200 },
     { "A7800", "system-icons/A7800.png", "system-icons/A7800-still.png", 256, 4, 7, 27, 112, 6, 57, 71, 6000, SA_FRAMES_A7800 },

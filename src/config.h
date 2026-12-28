@@ -16,7 +16,7 @@
  * would have fallen off the end. 32 leaves room for the next few.
  * The next few were thirteen: ROGUE OS's other systems on 2026-11-04 made 37
  * rows, 39 with Favorites and MP4. 48 again leaves room. */
-#define CFG_MAX_SYSTEMS 48
+#define CFG_MAX_SYSTEMS 56
 #define CFG_STR 256
 /* A shelf's disc bios names (the Saturn's and the ColecoVision's are three)
  * and the sizes a good copy of one may be */

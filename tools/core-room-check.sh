@@ -17,7 +17,7 @@ cd "$(dirname "$0")/.."
 room=$(awk '$1 == "#define" && $2 == "DIATOM_MAX_RESIDENT" { print $3 }' diatom/src/diatom.h)
 [ -n "$room" ] || { echo "  FAIL no DIATOM_MAX_RESIDENT in diatom/src/diatom.h"; exit 1; }
 cores=$(awk -F'|' '$1 == "sys" { n = split($4, c, ","); for (i = 1; i <= n; i++) {
-            gsub(/^[ \t]+|[ \t]+$/, "", c[i]); if (c[i] != "port" && c[i] !~ /^run:/) print c[i] } }' \
+            gsub(/^[ \t]+|[ \t]+$/, "", c[i]); if (c[i] != "port" && c[i] !~ /^run:/ && c[i] !~ /^app:/) print c[i] } }' \
         config/systems.cfg | sort -u | wc -l | tr -d ' ')
 if [ "$cores" -gt "$room" ]; then
 	echo "  FAIL systems.cfg names $cores libretro cores, and Diatom keeps $room open"
