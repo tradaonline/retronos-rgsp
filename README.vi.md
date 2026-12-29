@@ -15,6 +15,13 @@
 
 **Retronos** là bản fork mã nguồn mở của **[ZyperOS](https://github.com/tarikbc/ZyperOS)** do **Tarik Caramanico** tạo ra. Repo này là bản port cho **Anbernic RG SP**, dùng chung launcher với [Retronos cho TrimUI Smart Pro S](https://github.com/tradaonline/retronos). Retronos chạy hoàn toàn từ thẻ microSD và không đụng tới firmware gốc của máy. Đây không phải bản phát hành chính thức của ZyperOS.
 
+## Các dòng máy Retronos khác
+
+Bạn đang tìm Retronos cho dòng máy cầm tay khác? Tất cả các bản port đều dùng chung launcher, RomM tích hợp (đồng bộ save và điểm chơi tiếp giữa các máy), và giao diện 9 ngôn ngữ:
+
+- **TrimUI Smart Pro S (`TG5050`)** — [tradaonline/retronos](https://github.com/tradaonline/retronos): máy ngang màn 1280×720 (Allwinner A523/T527 + Mali-G57 Vulkan cho PSP), khởi động ~5–6 giây, điều khiển quạt PWM & menu nhanh `HOME`, cập nhật OTA qua Wi-Fi.
+- **Anbernic RG353V (`RK3566`)** — [tradaonline/retronos-rg353v](https://github.com/tradaonline/retronos-rg353v): máy dọc màn 640×480 cảm ứng, GPU Mali-G52 Panfrost, hỗ trợ 2 khe thẻ nhớ (`TF1`+`TF2`), Mini-HDMI và cập nhật A/B OTA qua Wi-Fi.
+
 ## RomM: thư viện game riêng của bạn, có sẵn trong máy
 
 Retronos có **[RomM](https://romm.app) client nằm ngay trong launcher**. RomM là thư viện game tự host. Với client này, bạn duyệt thư viện, tải game về thẻ và đồng bộ save, tất cả ngay trên máy.

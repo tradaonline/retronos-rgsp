@@ -27,6 +27,13 @@
 
 Retronos is not an official ZyperOS release, and the ZyperOS name and artwork are not used in it (see [License & Trademarks](#license--trademarks)).
 
+## Other Retronos Handhelds
+
+Looking for Retronos on another device? All Retronos ports share the same launcher, built-in RomM client (with cross-device save & resume-point sync), and 9-language UI:
+
+- **TrimUI Smart Pro S (`TG5050`)** — [tradaonline/retronos](https://github.com/tradaonline/retronos): 1280×720 widescreen handheld (Allwinner A523/T527 + Mali-G57 Vulkan for PSP), ~5–6s boot, active PWM fan & `HOME` quick controls, and Wi-Fi OTA updates.
+- **Anbernic RG353V (`RK3566`)** — [tradaonline/retronos-rg353v](https://github.com/tradaonline/retronos-rg353v): 640×480 vertical handheld with Mali-G52 Panfrost, dual microSD (`TF1`+`TF2`), touchscreen, Mini-HDMI out, and A/B Wi-Fi OTA updates.
+
 ## RomM: your own game library, built in
 
 Retronos has a **[RomM](https://romm.app) client inside the launcher**. RomM is a self-hosted library for your games. With the client you browse that library, download games to the card and keep saves in sync, all from the handheld.
