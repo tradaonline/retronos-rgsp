@@ -129,4 +129,24 @@ void hf_px_rect(const hf_model *m, const hf_rrect *r, int gx, int gy, int gw, in
 /* The model for a system's tag, or NULL: the frames drawn so far */
 const hf_model *hf_model_for(const char *tag);
 
+/* Matte dark bezel palette for filling unused margins around an exact
+ * game aperture (gx, gy, gw, gh) without shrinking the game picture. */
+typedef struct {
+	hf_rgb body;
+	hf_rgb edge;
+	hf_rgb accent1;
+	hf_rgb accent2;
+} hf_bezel_theme;
+
+/* Resolve the matte bezel palette for `tag` (with optional variant `color`
+ * for multi-color models such as GBC, and `cfg_accent` 0xRRGGBB fallback when
+ * <= 0xFFFFFFu). */
+void hf_bezel_theme_for(const char *tag, int color, unsigned cfg_accent, hf_bezel_theme *out);
+
+/* Render a glare-free matte bezel strictly outside [gx, gx+gw) x [gy, gy+gh)
+ * into a packed w x h BGRA buffer. Interior pixels are left opaque black;
+ * zero power LED dots are drawn. */
+void hf_render_matte(const hf_bezel_theme *th, int w, int h,
+                     int gx, int gy, int gw, int gh, uint8_t *bgra);
+
 #endif

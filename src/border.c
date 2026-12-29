@@ -53,16 +53,18 @@ border_offer border_offer_make(bool room, bool blur_here, bool own, bool frame, 
 {
 	border_offer o;
 
+	(void)whole;
 	o.blur = room && blur_here;
 	o.own = room && own;
-	o.handheld = frame;
-	o.whole = frame && whole;
+	o.handheld = room && frame;
+	o.whole = false;
 	return o;
 }
 
 bool border_row_shows(border_offer o, bool room)
 {
-	return room || o.handheld;
+	(void)o;
+	return room;
 }
 
 bool border_is_frame(border_kind k)
@@ -73,10 +75,10 @@ bool border_is_frame(border_kind k)
 border_kind border_in_mode(border_kind k, const char *mode)
 {
 	if (!border_is_frame(k)) return k;
-	if (!mode) return BORDER_OFF;
-	if (!strcmp(mode, "integer")) return k;
-	if (k == BORDER_HANDHELD && !strcmp(mode, "aspect")) return k;
-	return BORDER_OFF;
+	if (k == BORDER_WHOLE) return BORDER_OFF;
+	if (!mode || !strcmp(mode, "stretch") || !strcmp(mode, "fill") || !strcmp(mode, "overscale"))
+		return BORDER_OFF;
+	return BORDER_HANDHELD;
 }
 
 int border_offered(border_offer o, border_kind *out)
@@ -95,8 +97,8 @@ border_kind border_shown(border_kind kept, border_offer o)
 {
 	if (kept == BORDER_BLUR && !o.blur) return BORDER_OFF;
 	if (kept == BORDER_OWN && !o.own) return BORDER_OFF;
-	if ((kept == BORDER_HANDHELD || kept == BORDER_WHOLE) && !o.handheld) return BORDER_OFF;
-	if (kept == BORDER_WHOLE && !o.whole) return BORDER_OFF;
+	if (kept == BORDER_WHOLE && !o.whole) return o.handheld ? BORDER_HANDHELD : BORDER_OFF;
+	if (kept == BORDER_HANDHELD && !o.handheld) return BORDER_OFF;
 	return kept >= 0 && kept < BORDER_KINDS ? kept : BORDER_OFF;
 }
 

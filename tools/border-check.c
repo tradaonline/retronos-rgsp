@@ -41,7 +41,7 @@ int main(void)
 	   "Off, Blur, Handheld, Handheld Whole, Your Own, in that order");
 	ck(border_offered(blur_own, list) == 3 && list[2] == BORDER_OWN, "no Handheld frames where none is drawn");
 	ck(border_offered(cut_only, list) == 4 && list[2] == BORDER_HANDHELD && list[3] == BORDER_OWN &&
-	   border_shown(BORDER_WHOLE, cut_only) == BORDER_OFF, "Handheld without Whole where Whole has no placement");
+	   border_shown(BORDER_WHOLE, cut_only) == BORDER_HANDHELD, "Handheld without Whole; saved Whole migrates to Handheld");
 	ck(border_offered(own_only, list) == 2 && list[1] == BORDER_OWN, "no Blur where the device has none");
 	ck(border_offered(blur_only, list) == 2 && list[1] == BORDER_BLUR, "no Your Own without a picture");
 	ck(border_offered(none, list) == 1, "Off alone");
@@ -76,30 +76,41 @@ int main(void)
 	   "Sharp Pixels, Zoomed covers a known picture too");
 	ck(!border_room(NULL, 160, 144, 0, 640, 480) && !border_room("integer", 160, 144, 0, 0, 0), "no mode, no surface");
 
-	/* The frames in every display mode (my 1.1.0 test run: a card left
-	 * at Full Screen, the mode a system starts in, showed no Border row and
-	 * so no frame): Blur and Your Own only with room, the frames without */
+	/* Non-shrinking bezels: only offered when the current display mode leaves
+	 * unused margin (room == true), and Whole is never offered so the game is
+	 * never scaled down just to fit a bezel. Any saved Whole migrates to
+	 * Handheld when there is room. */
 	{
 		const border_offer full = border_offer_make(false, true, true, true, true);
 		const border_offer sharp = border_offer_make(true, true, true, true, true);
 		const border_offer plain = border_offer_make(false, true, true, false, false);
+		const border_offer room_plain = border_offer_make(true, true, true, false, false);
 
-		ck(!full.blur && !full.own && full.handheld && full.whole,
-		   "Full Screen on a Game Boy: the frames, not Blur or Your Own");
-		ck(border_offered(full, list) == 3 && list[1] == BORDER_HANDHELD && list[2] == BORDER_WHOLE,
-		   "its list: Off, Handheld, Handheld Whole");
-		ck(border_row_shows(full, false), "so the row shows at Full Screen where a frame is drawn");
-		ck(!border_row_shows(plain, false) && border_row_shows(plain, true),
-		   "and with no frame, only where the mode leaves room, as before");
-		ck(sharp.blur && sharp.own && sharp.handheld && border_offered(sharp, list) == 5,
-		   "at Sharp Pixels, everything");
-		ck(!border_offer_make(true, true, true, true, false).whole, "Whole only where it has a placement");
+		ck(!full.blur && !full.own && !full.handheld && !full.whole,
+		   "Full Screen on a Game Boy: no bezel or border when there is no room");
+		ck(border_offered(full, list) == 1 && list[0] == BORDER_OFF,
+		   "its list: Off alone");
+		ck(!border_row_shows(full, false), "so the row hides when there is no room");
+		ck(!border_row_shows(plain, false) && border_row_shows(room_plain, true),
+		   "and only shows where the mode leaves room");
+		ck(sharp.blur && sharp.own && sharp.handheld && !sharp.whole &&
+		   border_offered(sharp, list) == 4 && list[0] == BORDER_OFF && list[1] == BORDER_BLUR &&
+		   list[2] == BORDER_HANDHELD && list[3] == BORDER_OWN,
+		   "at Sharp Pixels with room, Off/Blur/Handheld/Your Own (no Whole)");
+		ck(border_shown(BORDER_WHOLE, sharp) == BORDER_HANDHELD &&
+		   border_shown(BORDER_WHOLE, full) == BORDER_OFF,
+		   "a saved Whole migrates to Handheld when there is room, else Off");
 		ck(border_in_mode(BORDER_HANDHELD, "stretch") == BORDER_OFF &&
+		   border_in_mode(BORDER_HANDHELD, "fill") == BORDER_OFF &&
+		   border_in_mode(BORDER_HANDHELD, "overscale") == BORDER_OFF &&
 		   border_in_mode(BORDER_HANDHELD, "aspect") == BORDER_HANDHELD &&
-		   border_in_mode(BORDER_WHOLE, "aspect") == BORDER_OFF &&
+		   border_in_mode(BORDER_HANDHELD, "square") == BORDER_HANDHELD &&
 		   border_in_mode(BORDER_HANDHELD, "integer") == BORDER_HANDHELD &&
-		   border_in_mode(BORDER_WHOLE, "integer") == BORDER_WHOLE,
-		   "a kept Handheld frame stays on in Sharp Pixels and Original Shape; Whole stays Sharp Pixels only");
+		   border_in_mode(BORDER_HANDHELD, "integer-vertical") == BORDER_HANDHELD &&
+		   border_in_mode(BORDER_HANDHELD, "native") == BORDER_HANDHELD &&
+		   border_in_mode(BORDER_WHOLE, "integer") == BORDER_OFF &&
+		   border_in_mode(BORDER_WHOLE, "aspect") == BORDER_OFF,
+		   "Handheld works in every room-leaving mode; Whole is disabled");
 		ck(border_in_mode(BORDER_BLUR, "stretch") == BORDER_BLUR && border_in_mode(BORDER_OWN, NULL) == BORDER_OWN,
 		   "the other kinds as they are");
 		ck(border_is_frame(BORDER_HANDHELD) && border_is_frame(BORDER_WHOLE) && !border_is_frame(BORDER_BLUR) &&

@@ -269,3 +269,118 @@ const hf_model *hf_model_for(const char *tag)
 		return &ARCADE_MODEL;
 	return NULL;
 }
+
+static hf_rgb scale_rgb(hf_rgb c, float k)
+{
+	int r = (int)(c.r * k + 0.5f);
+	int g = (int)(c.g * k + 0.5f);
+	int b = (int)(c.b * k + 0.5f);
+	hf_rgb o = {
+		(uint8_t)(r < 0 ? 0 : r > 255 ? 255 : r),
+		(uint8_t)(g < 0 ? 0 : g > 255 ? 255 : g),
+		(uint8_t)(b < 0 ? 0 : b > 255 ? 255 : b),
+	};
+	return o;
+}
+
+static hf_rgb mix_rgb(hf_rgb a, hf_rgb b, float t)
+{
+	int r = (int)(a.r + (b.r - a.r) * t + 0.5f);
+	int g = (int)(a.g + (b.g - a.g) * t + 0.5f);
+	int bl = (int)(a.b + (b.b - a.b) * t + 0.5f);
+	hf_rgb o = {
+		(uint8_t)(r < 0 ? 0 : r > 255 ? 255 : r),
+		(uint8_t)(g < 0 ? 0 : g > 255 ? 255 : g),
+		(uint8_t)(bl < 0 ? 0 : bl > 255 ? 255 : bl),
+	};
+	return o;
+}
+
+void hf_bezel_theme_for(const char *tag, int color, unsigned cfg_accent, hf_bezel_theme *out)
+{
+	static const struct {
+		const char *tag;
+		hf_rgb body, edge, a1, a2;
+	} T[] = {
+		/* Classic matte dark DMG slate with iconic magenta + navy-blue stripes */
+		{ "GB",     RGB(34, 35, 38), RGB(17, 18, 21), RGB(178, 62, 118), RGB(86, 78, 190) },
+		/* GBA deep indigo-slate with violet/lavender accents */
+		{ "GBA",    RGB(29, 27, 44), RGB(15, 14, 25), RGB(130, 108, 224), RGB(98, 144, 228) },
+		{ "GG",     RGB(28, 30, 36), RGB(15, 16, 20), RGB(218, 64, 68),  RGB(58, 142, 224) },
+		{ "NGP",    RGB(32, 33, 39), RGB(17, 18, 22), RGB(188, 192, 204), RGB(214, 72, 62) },
+		{ "NGPC",   RGB(24, 31, 48), RGB(12, 16, 28), RGB(232, 82, 62),  RGB(68, 188, 102) },
+		{ "WS",     RGB(33, 35, 40), RGB(18, 19, 23), RGB(152, 164, 182), RGB(108, 144, 196) },
+		{ "WSC",    RGB(24, 33, 49), RGB(12, 18, 29), RGB(240, 196, 68), RGB(76, 192, 226) },
+		{ "LYNX",   RGB(30, 31, 35), RGB(16, 17, 20), RGB(226, 128, 48), RGB(204, 88, 44) },
+		{ "PICO8",  RGB(22, 28, 48), RGB(12, 16, 29), RGB(255, 42, 102), RGB(48, 182, 255) },
+		{ "PKMINI", RGB(24, 34, 52), RGB(13, 19, 31), RGB(246, 206, 72), RGB(84, 208, 122) },
+		{ "NES",    RGB(32, 32, 37), RGB(17, 17, 21), RGB(210, 58, 54),  RGB(186, 188, 196) },
+		{ "SFC",    RGB(33, 31, 42), RGB(17, 16, 24), RGB(144, 114, 214), RGB(98, 134, 212) },
+		{ "MD",     RGB(26, 28, 34), RGB(14, 15, 19), RGB(216, 58, 54),  RGB(68, 142, 218) },
+		{ "SEGACD", RGB(26, 28, 34), RGB(14, 15, 19), RGB(62, 182, 196), RGB(68, 142, 218) },
+		{ "32X",    RGB(26, 27, 32), RGB(14, 15, 18), RGB(236, 62, 58),  RGB(218, 174, 58) },
+		{ "SMS",    RGB(27, 28, 34), RGB(14, 15, 20), RGB(212, 56, 54),  RGB(178, 184, 196) },
+		{ "PCE",    RGB(32, 32, 36), RGB(17, 17, 20), RGB(236, 124, 52), RGB(214, 78, 54) },
+		{ "PS1",    RGB(33, 35, 40), RGB(18, 19, 23), RGB(76, 188, 156), RGB(92, 142, 218) },
+		{ "N64",    RGB(27, 29, 36), RGB(15, 16, 21), RGB(224, 68, 58),  RGB(62, 182, 98) },
+		{ "SATURN", RGB(26, 28, 36), RGB(14, 16, 21), RGB(82, 138, 224), RGB(128, 164, 230) },
+		{ "DC",     RGB(32, 34, 40), RGB(17, 19, 23), RGB(242, 118, 48), RGB(92, 144, 218) },
+		{ "ARCADE", RGB(24, 26, 32), RGB(13, 14, 18), RGB(242, 194, 62), RGB(224, 76, 68) },
+		{ "MAME",   RGB(24, 26, 32), RGB(13, 14, 18), RGB(242, 194, 62), RGB(92, 164, 224) },
+		{ "NEOGEO", RGB(26, 26, 30), RGB(14, 14, 17), RGB(228, 182, 62), RGB(214, 68, 54) },
+		{ "NEOCD",  RGB(26, 26, 32), RGB(14, 14, 18), RGB(228, 182, 62), RGB(76, 174, 218) },
+		{ "NAOMI",  RGB(26, 28, 35), RGB(14, 15, 20), RGB(242, 142, 52), RGB(88, 164, 228) },
+		{ "AW",     RGB(26, 29, 36), RGB(14, 16, 21), RGB(72, 172, 226), RGB(238, 132, 58) },
+	};
+	/* Six Game Boy Color variants matching CGB.color_name[] */
+	static const struct {
+		hf_rgb body, edge, a1, a2;
+	} GBC_VAR[6] = {
+		{ RGB(38, 34, 24), RGB(20, 18, 12), RGB(240, 198, 66),  RGB(122, 194, 78) },  /* yellow */
+		{ RGB(40, 25, 30), RGB(21, 13, 16), RGB(224, 68, 92),   RGB(240, 158, 68) },  /* red / berry */
+		{ RGB(30, 27, 44), RGB(16, 14, 24), RGB(126, 106, 232), RGB(68, 184, 224) },  /* purple / grape */
+		{ RGB(26, 38, 24), RGB(14, 20, 13), RGB(126, 218, 66),  RGB(62, 188, 144) },  /* green / kiwi */
+		{ RGB(23, 35, 42), RGB(12, 19, 24), RGB(56, 184, 210),  RGB(126, 214, 132) }, /* teal */
+		{ RGB(33, 28, 42), RGB(17, 14, 23), RGB(186, 156, 224), RGB(114, 188, 228) }, /* clear_purple */
+	};
+	size_t i;
+
+	if (!out) return;
+	if (tag && !strcmp(tag, "GBC")) {
+		int c = (color >= 0 && color < 6) ? color : 0;
+		out->body = GBC_VAR[c].body;
+		out->edge = GBC_VAR[c].edge;
+		out->accent1 = GBC_VAR[c].a1;
+		out->accent2 = GBC_VAR[c].a2;
+		return;
+	}
+	for (i = 0; tag && i < sizeof T / sizeof T[0]; i++) {
+		if (!strcmp(tag, T[i].tag)) {
+			out->body = T[i].body;
+			out->edge = T[i].edge;
+			out->accent1 = T[i].a1;
+			out->accent2 = T[i].a2;
+			return;
+		}
+	}
+	/* Clean matte dark fallback derived from systems.cfg accent color */
+	if (cfg_accent <= 0xFFFFFFu) {
+		const hf_rgb ac = {
+			(uint8_t)((cfg_accent >> 16) & 255),
+			(uint8_t)((cfg_accent >> 8) & 255),
+			(uint8_t)(cfg_accent & 255)
+		};
+		const hf_rgb base = RGB(28, 30, 36);
+		const hf_rgb hi = RGB(230, 235, 245);
+		const hf_rgb cool = RGB(140, 170, 220);
+		out->body = mix_rgb(base, ac, 0.14f);
+		out->edge = scale_rgb(out->body, 0.54f);
+		out->accent1 = mix_rgb(ac, hi, 0.18f);
+		out->accent2 = mix_rgb(ac, cool, 0.28f);
+		return;
+	}
+	out->body = (hf_rgb)RGB(30, 32, 38);
+	out->edge = (hf_rgb)RGB(16, 17, 21);
+	out->accent1 = (hf_rgb)RGB(146, 162, 194);
+	out->accent2 = (hf_rgb)RGB(114, 146, 196);
+}

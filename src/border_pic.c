@@ -8,11 +8,15 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <unistd.h>
 
+#include "border_brand.h"
 #include "db.h"
-#include "i18n.h"
+#include "dmodefit.h"
 #include "dmodepreview.h"
 #include "handframe.h"
+#include "home.h"
+#include "i18n.h"
 #include "platform.h"
 
 /* The first PNG by name in `dir`, or false */
@@ -75,26 +79,49 @@ bool border_room_kept(const app *a, int sys)
 	return border_room(DMODES[a->view[sys].dmode].name, sw, sh, known ? aspect : 0.0, fw, fh);
 }
 
+/* Compute the exact game rectangle Diatom draws for system `sys` on a
+ * w x h surface. Returns true iff the current display mode leaves unused
+ * margin around the game picture. */
+static bool border_game_rect(const app *a, int sys, int w, int h,
+                             int *gx, int *gy, int *gw, int *gh)
+{
+	const system_cfg *s = &a->sys.systems[sys];
+	const char *mode = DMODES[a->view[sys].dmode].name;
+	int sw = 0, sh = 0;
+	bool known = false;
+	double aspect = dmode_shape_of(s->tag, &known);
+	dmode_rect r;
+
+	if (!dmode_source_of(s->tag, &sw, &sh)) {
+		const hf_model *m = hf_model_for(s->tag);
+		sw = m ? m->cols : 320;
+		sh = m ? m->lines : 240;
+		if (!known) {
+			aspect = (m && m->lcd_w > 0.0f && m->lcd_h > 0.0f)
+			       ? (double)m->lcd_w / (double)m->lcd_h
+			       : (double)sw / (double)sh;
+			known = true;
+		}
+	}
+	r = dmode_fit(mode, sw, sh, known ? aspect : 0.0, w, h);
+	if (r.w <= 0 || r.h <= 0) return false;
+	*gx = r.x;
+	*gy = r.y;
+	*gw = r.w;
+	*gh = r.h;
+	return r.x > 0 || r.y > 0 || r.x + r.w < w || r.y + r.h < h;
+}
+
 border_offer border_offer_room(const app *a, int sys, bool room)
 {
 	const system_cfg *s = &a->sys.systems[sys];
-	const hf_model *m = hf_model_for(s->tag);
-	const char *mode = DMODES[a->view[sys].dmode].name;
 	char own[CFG_STR * 3];
-	int w, h, sc, gx, gy, gw, gh;
-	bool aspect_ok, int_ok, frame, whole;
+	int w, h, gx, gy, gw, gh;
+	bool frame;
 
 	dmode_surface(&w, &h);
-	aspect_ok = m && hf_place_aspect(m, w, h, &gx, &gy, &gw, &gh);
-	int_ok = m && hf_place(m, HF_CUT, w, h, &sc, &gx, &gy, &gw, &gh);
-	if (mode && !strcmp(mode, "aspect"))
-		frame = aspect_ok;
-	else if (mode && !strcmp(mode, "integer"))
-		frame = int_ok;
-	else
-		frame = aspect_ok || int_ok;
-	whole = int_ok && hf_place(m, HF_WHOLE, w, h, &sc, &gx, &gy, &gw, &gh);
-	return border_offer_make(room, border_blur_here(), room && border_own_path(s, own, sizeof own), frame, whole);
+	frame = room && border_game_rect(a, sys, w, h, &gx, &gy, &gw, &gh);
+	return border_offer_make(room, border_blur_here(), room && border_own_path(s, own, sizeof own), frame, false);
 }
 
 border_offer border_offer_for(const app *a, int sys)
@@ -123,35 +150,11 @@ bool border_choose(app *a, int sys, int d, bool room)
 	const system_cfg *s = &a->sys.systems[sys];
 	const border_kind k = border_step(border_load_room(a, sys, room), d, border_offer_room(a, sys, room));
 	char key[CFG_STR + 16];
-	int i;
 
 	border_key(s->tag, key, sizeof key);
 	db_set_str(db_dev(), key, border_id(k));
-	if (!border_is_frame(k)) return false;
-	{
-		const char *mode = DMODES[a->view[sys].dmode].name;
-		const hf_model *m = hf_model_for(s->tag);
-		const char *want = "integer";
-		int w, h, sc, gx, gy, gw, gh;
-		bool aspect_ok, int_ok;
-
-		if (k == BORDER_WHOLE) {
-			if (mode && !strcmp(mode, "integer")) return false;
-		} else {
-			dmode_surface(&w, &h);
-			aspect_ok = m && hf_place_aspect(m, w, h, &gx, &gy, &gw, &gh);
-			int_ok = m && hf_place(m, HF_CUT, w, h, &sc, &gx, &gy, &gw, &gh);
-			if (mode && !strcmp(mode, "aspect") && aspect_ok) return false;
-			if (mode && !strcmp(mode, "integer") && int_ok) return false;
-			want = aspect_ok ? "aspect" : "integer";
-		}
-		for (i = 0; i < DMODE_COUNT; i++)
-			if (!strcmp(DMODES[i].name, want)) {
-				a->view[sys].dmode = i;
-				break;
-			}
-	}
-	return true;
+	/* Never change the display mode or shrink the game picture for a bezel. */
+	return false;
 }
 
 SDL_Surface *border_own_surface(const char *png, int w, int h)
@@ -263,7 +266,9 @@ void border_color_step(const app *a, int sys, int d)
 
 border_kind border_color_kind(const app *a, int sys)
 {
-	return border_offer_for(a, sys).whole ? BORDER_WHOLE : border_load(a, sys);
+	(void)a;
+	(void)sys;
+	return BORDER_HANDHELD;
 }
 
 int border_color_load(const app *a, int sys)
@@ -282,25 +287,36 @@ int border_color_load(const app *a, int sys)
 SDL_Surface *border_frame_surface(const app *a, int sys, border_kind kind, int color,
                                   int *gx, int *gy, int *gw, int *gh)
 {
-	const hf_model *m = hf_model_for(a->sys.systems[sys].tag);
-	const char *mode = DMODES[a->view[sys].dmode].name;
+	const system_cfg *s_cfg = &a->sys.systems[sys];
+	const char *art_key = home_art_key(s_cfg->tag);
+	hf_bezel_theme th;
 	SDL_Surface *s;
-	int w, h, scale;
-	bool placed;
+	char icon_path[CFG_STR * 3], font_bold[CFG_STR * 3], font_reg[CFG_STR * 3];
+	int w, h;
 
-	if (!m || (kind != BORDER_HANDHELD && kind != BORDER_WHOLE)) return NULL;
+	if (kind != BORDER_HANDHELD && kind != BORDER_WHOLE) return NULL;
 	dmode_surface(&w, &h);
-	if (kind == BORDER_HANDHELD && mode && !strcmp(mode, "aspect"))
-		placed = hf_place_aspect(m, w, h, gx, gy, gw, gh);
-	else
-		placed = hf_place(m, kind == BORDER_WHOLE ? HF_WHOLE : HF_CUT, w, h, &scale, gx, gy, gw, gh);
-	if (!placed) return NULL;
+	if (!border_game_rect(a, sys, w, h, gx, gy, gw, gh)) return NULL;
 	s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
 	if (!s) return NULL;
 	/* ARGB8888 on a little-endian CPU is B, G, R, A in memory: hf's BGRA,
 	 * rows packed (pitch w * 4 for 32-bit surfaces SDL makes) */
 	if (s->pitch != w * 4) { SDL_FreeSurface(s); return NULL; }
-	hf_render(m, color, w, h, *gx, *gy, *gw, *gh, (uint8_t *)s->pixels);
+	hf_bezel_theme_for(s_cfg->tag, color, s_cfg->accent, &th);
+	hf_render_matte(&th, w, h, *gx, *gy, *gw, *gh, (uint8_t *)s->pixels);
+
+	icon_path[0] = '\0';
+	if (art_key && art_key[0])
+		snprintf(icon_path, sizeof icon_path, "%s/system-icons/%s-still.png", P_ROOT, art_key);
+	snprintf(font_bold, sizeof font_bold, "%s/title.ttf", P_ROOT);
+	if (access(font_bold, R_OK) != 0)
+		snprintf(font_bold, sizeof font_bold, "%s", P_FONT ? P_FONT : "");
+	snprintf(font_reg, sizeof font_reg, "%s/menu.ttf", P_ROOT);
+	if (access(font_reg, R_OK) != 0)
+		snprintf(font_reg, sizeof font_reg, "%s", P_FONT ? P_FONT : "");
+
+	border_brand_surface(s, s_cfg->tag, s_cfg->name, icon_path, font_bold, font_reg,
+	                     th.accent1, th.accent2, *gx, *gy, *gw, *gh);
 	return s;
 }
 
@@ -362,9 +378,10 @@ void border_send(app *a, int sys)
 			bool ok = border_write_dtov(pic, BORDER_FILE);
 
 			SDL_FreeSurface(pic);
-			/* The window with it: the game at the frame's own scale */
+			/* Send path only — never pass rect= so Diatom keeps the game at full
+			 * native dmode_fit() size without shrinking. */
 			if (ok) {
-				plat_resident_line("SETBORDER\tpath=%s\trect=%dx%d+%d+%d", BORDER_FILE, gw, gh, gx, gy);
+				plat_resident_line("SETBORDER\tpath=%s", BORDER_FILE);
 				return;
 			}
 		}
