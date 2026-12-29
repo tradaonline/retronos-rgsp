@@ -219,7 +219,9 @@ int main(void)
 		for (i = 0; c && i < 6; i++) ck(!strcmp(c->color_name[i], NAMES[i]), "each by its plain word, in order");
 		ck(hf_model_for("GB")->ncolors == 1 && hf_model_for("GBA")->ncolors == 1, "the others in one");
 	}
-	ck(!hf_model_for("GG") && !hf_model_for(NULL), "no frame drawn yet for the other handhelds");
+	ck(hf_model_for("GG") && hf_model_for("NES") && hf_model_for("SFC") && hf_model_for("PS1") &&
+	   hf_model_for("PICO8") && !hf_model_for("UNKNOWN") && !hf_model_for(NULL),
+	   "procedural frames for consoles/handhelds, NULL for unknown");
 	light_rule();
 	if (fails) {
 		printf("handframe: %d of %d checks failed\n", fails, checks);

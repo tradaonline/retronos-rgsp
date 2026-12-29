@@ -72,7 +72,11 @@ bool border_is_frame(border_kind k)
 
 border_kind border_in_mode(border_kind k, const char *mode)
 {
-	return border_is_frame(k) && (!mode || strcmp(mode, "integer") != 0) ? BORDER_OFF : k;
+	if (!border_is_frame(k)) return k;
+	if (!mode) return BORDER_OFF;
+	if (!strcmp(mode, "integer")) return k;
+	if (k == BORDER_HANDHELD && !strcmp(mode, "aspect")) return k;
+	return BORDER_OFF;
 }
 
 int border_offered(border_offer o, border_kind *out)

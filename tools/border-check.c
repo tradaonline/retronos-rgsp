@@ -95,10 +95,11 @@ int main(void)
 		   "at Sharp Pixels, everything");
 		ck(!border_offer_make(true, true, true, true, false).whole, "Whole only where it has a placement");
 		ck(border_in_mode(BORDER_HANDHELD, "stretch") == BORDER_OFF &&
+		   border_in_mode(BORDER_HANDHELD, "aspect") == BORDER_HANDHELD &&
 		   border_in_mode(BORDER_WHOLE, "aspect") == BORDER_OFF &&
 		   border_in_mode(BORDER_HANDHELD, "integer") == BORDER_HANDHELD &&
 		   border_in_mode(BORDER_WHOLE, "integer") == BORDER_WHOLE,
-		   "a kept frame reads Off at any mode but Sharp Pixels, and comes back with it");
+		   "a kept Handheld frame stays on in Sharp Pixels and Original Shape; Whole stays Sharp Pixels only");
 		ck(border_in_mode(BORDER_BLUR, "stretch") == BORDER_BLUR && border_in_mode(BORDER_OWN, NULL) == BORDER_OWN,
 		   "the other kinds as they are");
 		ck(border_is_frame(BORDER_HANDHELD) && border_is_frame(BORDER_WHOLE) && !border_is_frame(BORDER_BLUR) &&

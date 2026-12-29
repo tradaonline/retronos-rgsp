@@ -49,6 +49,30 @@ bool hf_place(const hf_model *m, hf_kind kind, int w, int h, int *scale, int *gx
 	return true;
 }
 
+bool hf_place_aspect(const hf_model *m, int w, int h, int *gx, int *gy, int *gw, int *gh)
+{
+	double aspect;
+
+	if (!m || m->cols <= 0 || m->lines <= 0 || w <= 0 || h <= 0) return false;
+	aspect = (m->lcd_w > 0.0f && m->lcd_h > 0.0f)
+	       ? (double)m->lcd_w / (double)m->lcd_h
+	       : (double)m->cols / (double)m->lines;
+	if ((double)w / (double)h > aspect) {
+		*gh = h;
+		*gw = (int)lround((double)h * aspect);
+		if (*gw > w) *gw = w;
+	} else {
+		*gw = w;
+		*gh = (int)lround((double)w / aspect);
+		if (*gh > h) *gh = h;
+	}
+	if (*gw <= 0 || *gh <= 0) return false;
+	if (*gw >= w && *gh >= h) return false;
+	*gx = (w - *gw) / 2;
+	*gy = (h - *gh) / 2;
+	return true;
+}
+
 void hf_px_rect(const hf_model *m, const hf_rrect *r, int gx, int gy, int gw, int gh,
                 int *x0, int *y0, int *x1, int *y1)
 {

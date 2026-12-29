@@ -79,13 +79,21 @@ border_offer border_offer_room(const app *a, int sys, bool room)
 {
 	const system_cfg *s = &a->sys.systems[sys];
 	const hf_model *m = hf_model_for(s->tag);
+	const char *mode = DMODES[a->view[sys].dmode].name;
 	char own[CFG_STR * 3];
 	int w, h, sc, gx, gy, gw, gh;
-	bool frame, whole;
+	bool aspect_ok, int_ok, frame, whole;
 
 	dmode_surface(&w, &h);
-	frame = m && hf_place(m, HF_CUT, w, h, &sc, &gx, &gy, &gw, &gh);
-	whole = frame && hf_place(m, HF_WHOLE, w, h, &sc, &gx, &gy, &gw, &gh);
+	aspect_ok = m && hf_place_aspect(m, w, h, &gx, &gy, &gw, &gh);
+	int_ok = m && hf_place(m, HF_CUT, w, h, &sc, &gx, &gy, &gw, &gh);
+	if (mode && !strcmp(mode, "aspect"))
+		frame = aspect_ok;
+	else if (mode && !strcmp(mode, "integer"))
+		frame = int_ok;
+	else
+		frame = aspect_ok || int_ok;
+	whole = int_ok && hf_place(m, HF_WHOLE, w, h, &sc, &gx, &gy, &gw, &gh);
 	return border_offer_make(room, border_blur_here(), room && border_own_path(s, own, sizeof own), frame, whole);
 }
 
@@ -119,9 +127,30 @@ bool border_choose(app *a, int sys, int d, bool room)
 
 	border_key(s->tag, key, sizeof key);
 	db_set_str(db_dev(), key, border_id(k));
-	if (!border_is_frame(k) || !strcmp(DMODES[a->view[sys].dmode].name, "integer")) return false;
-	for (i = 0; i < DMODE_COUNT; i++)
-		if (!strcmp(DMODES[i].name, "integer")) a->view[sys].dmode = i;
+	if (!border_is_frame(k)) return false;
+	{
+		const char *mode = DMODES[a->view[sys].dmode].name;
+		const hf_model *m = hf_model_for(s->tag);
+		const char *want = "integer";
+		int w, h, sc, gx, gy, gw, gh;
+		bool aspect_ok, int_ok;
+
+		if (k == BORDER_WHOLE) {
+			if (mode && !strcmp(mode, "integer")) return false;
+		} else {
+			dmode_surface(&w, &h);
+			aspect_ok = m && hf_place_aspect(m, w, h, &gx, &gy, &gw, &gh);
+			int_ok = m && hf_place(m, HF_CUT, w, h, &sc, &gx, &gy, &gw, &gh);
+			if (mode && !strcmp(mode, "aspect") && aspect_ok) return false;
+			if (mode && !strcmp(mode, "integer") && int_ok) return false;
+			want = aspect_ok ? "aspect" : "integer";
+		}
+		for (i = 0; i < DMODE_COUNT; i++)
+			if (!strcmp(DMODES[i].name, want)) {
+				a->view[sys].dmode = i;
+				break;
+			}
+	}
 	return true;
 }
 
@@ -254,12 +283,18 @@ SDL_Surface *border_frame_surface(const app *a, int sys, border_kind kind, int c
                                   int *gx, int *gy, int *gw, int *gh)
 {
 	const hf_model *m = hf_model_for(a->sys.systems[sys].tag);
+	const char *mode = DMODES[a->view[sys].dmode].name;
 	SDL_Surface *s;
 	int w, h, scale;
+	bool placed;
 
 	if (!m || (kind != BORDER_HANDHELD && kind != BORDER_WHOLE)) return NULL;
 	dmode_surface(&w, &h);
-	if (!hf_place(m, kind == BORDER_WHOLE ? HF_WHOLE : HF_CUT, w, h, &scale, gx, gy, gw, gh)) return NULL;
+	if (kind == BORDER_HANDHELD && mode && !strcmp(mode, "aspect"))
+		placed = hf_place_aspect(m, w, h, gx, gy, gw, gh);
+	else
+		placed = hf_place(m, kind == BORDER_WHOLE ? HF_WHOLE : HF_CUT, w, h, &scale, gx, gy, gw, gh);
+	if (!placed) return NULL;
 	s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
 	if (!s) return NULL;
 	/* ARGB8888 on a little-endian CPU is B, G, R, A in memory: hf's BGRA,
@@ -279,7 +314,8 @@ SDL_Surface *border_frame_cached(const app *a, int sys, border_kind kind, int co
 
 	if (color < 0) color = border_color_load(a, sys);
 
-	snprintf(key, n, "frame:%s:%s:%d", a->sys.systems[sys].tag, border_id(kind), color);
+	snprintf(key, n, "frame:%s:%s:%s:%d", a->sys.systems[sys].tag, border_id(kind),
+	         DMODES[a->view[sys].dmode].name, color);
 	if (kept && !strcmp(of, key)) {
 		*at = kept_at;
 		return kept;

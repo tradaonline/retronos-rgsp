@@ -158,6 +158,85 @@ static const hf_model AGB = {
 	.light = DISC(76.5f, -2.5f, 2.0f),
 };
 
+/* ---- Procedural matte/dark handheld & console bezels ----------------------
+ * Clean, glare-free housing drawn in C with zero copyrighted logos or text.
+ * Home consoles and arcade systems use lcd_w=80 x lcd_h=60 (4:3) with a wide
+ * outer chassis (-28..108 mm) so they fill 16:9 (1280x720) and 3:2 (720x480)
+ * pillarboxes cleanly with a recessed CRT aperture, subtle signature accent
+ * stripes, and a tiny power LED. */
+
+#define CONSOLE_BEZEL(TAG, BODY_C, DARK_C, LENS_C, ACC1, ACC2, LED_C) \
+	{ \
+		.tag = (TAG), .cols = 320, .lines = 240, .lcd_w = 80.0f, .lcd_h = 60.0f, \
+		.ncolors = 1, .color_name = { "classic" }, \
+		.body = { BODY_C }, .body_dark = { DARK_C }, \
+		.nparts = 11, \
+		.part = { \
+			/* Outer chassis + inner face */ \
+			{ RR(-28.0f, -12.0f, 108.0f, 72.0f, 0, 0, 0, 0), HF_BODY_DARK, RGB(0, 0, 0) }, \
+			{ RR(-26.5f, -10.5f, 106.5f, 70.5f, 2.0f, 2.0f, 2.0f, 2.0f), HF_BODY, RGB(0, 0, 0) }, \
+			/* Subtle horizontal vents / trim on both sides */ \
+			{ RR(-12.5f, 18.0f, -5.0f, 19.0f, 0.4f, 0.4f, 0.4f, 0.4f), HF_BODY_DARK, RGB(0, 0, 0) }, \
+			{ RR(-12.5f, 22.0f, -5.0f, 23.0f, 0.4f, 0.4f, 0.4f, 0.4f), HF_BODY_DARK, RGB(0, 0, 0) }, \
+			{ RR(85.0f, 18.0f, 92.5f, 19.0f, 0.4f, 0.4f, 0.4f, 0.4f), HF_BODY_DARK, RGB(0, 0, 0) }, \
+			{ RR(85.0f, 22.0f, 92.5f, 23.0f, 0.4f, 0.4f, 0.4f, 0.4f), HF_BODY_DARK, RGB(0, 0, 0) }, \
+			/* Signature vertical accent stripes beside CRT aperture */ \
+			{ RR(-4.4f, -1.5f, -3.5f, 61.5f, 0.3f, 0.3f, 0.3f, 0.3f), HF_OWN, ACC1 }, \
+			{ RR(83.5f, -1.5f, 84.4f, 61.5f, 0.3f, 0.3f, 0.3f, 0.3f), HF_OWN, ACC2 }, \
+			/* Recessed CRT bezel lens */ \
+			{ RR(-3.0f, -3.0f, 83.0f, 63.0f, 2.0f, 2.0f, 2.0f, 2.0f), HF_OWN, LENS_C }, \
+			/* Subtle power LED (left pillar) */ \
+			{ DISC(-8.6f, 48.0f, 2.1f), HF_OWN, RGB(20, 20, 24) }, \
+			{ DISC(-8.6f, 48.0f, 1.3f), HF_OWN, LED_C }, \
+		}, \
+		.lens = RR(-3.0f, -3.0f, 83.0f, 63.0f, 2.0f, 2.0f, 2.0f, 2.0f), \
+		.light = DISC(-8.6f, 48.0f, 2.1f), \
+	}
+
+#define HANDHELD_BEZEL(TAG, COLS, LINES, LW, LH, BODY_C, DARK_C, LENS_C, ACC1, ACC2, LED_C) \
+	{ \
+		.tag = (TAG), .cols = (COLS), .lines = (LINES), .lcd_w = (LW), .lcd_h = (LH), \
+		.ncolors = 1, .color_name = { "classic" }, \
+		.body = { BODY_C }, .body_dark = { DARK_C }, \
+		.nparts = 8, \
+		.part = { \
+			{ RR(-(LW) * 0.55f, -(LH) * 0.25f, (LW) * 1.55f, (LH) * 1.25f, 4.0f, 4.0f, 4.0f, 4.0f), HF_BODY_DARK, RGB(0, 0, 0) }, \
+			{ RR(-(LW) * 0.52f, -(LH) * 0.22f, (LW) * 1.52f, (LH) * 1.22f, 3.0f, 3.0f, 3.0f, 3.0f), HF_BODY, RGB(0, 0, 0) }, \
+			/* Lens */ \
+			{ RR(-6.5f, -5.0f, (LW) + 6.5f, (LH) + 5.0f, 2.8f, 2.8f, 2.8f, 2.8f), HF_OWN, LENS_C }, \
+			/* Accent lines above & below screen inside lens */ \
+			{ RR(-4.5f, -3.2f, (LW) * 0.42f, -2.5f, 0.2f, 0.2f, 0.2f, 0.2f), HF_OWN, ACC1 }, \
+			{ RR((LW) * 0.58f, -3.2f, (LW) + 4.5f, -2.5f, 0.2f, 0.2f, 0.2f, 0.2f), HF_OWN, ACC2 }, \
+			/* Inner aperture frame */ \
+			{ RR(-0.6f, -0.6f, (LW) + 0.6f, (LH) + 0.6f, 0, 0, 0, 0), HF_OWN, RGB(12, 12, 16) }, \
+			/* Power LED in left lens margin */ \
+			{ DISC(-3.8f, (LH) * 0.34f, 1.8f), HF_OWN, RGB(24, 24, 28) }, \
+			{ DISC(-3.8f, (LH) * 0.34f, 1.2f), HF_OWN, LED_C }, \
+		}, \
+		.lens = RR(-6.5f, -5.0f, (LW) + 6.5f, (LH) + 5.0f, 2.8f, 2.8f, 2.8f, 2.8f), \
+		.light = DISC(-3.8f, (LH) * 0.34f, 1.8f), \
+	}
+
+static const hf_model GG_MODEL     = HANDHELD_BEZEL("GG",     160, 144, 48.0f, 43.2f, RGB(42, 44, 50),  RGB(28, 30, 35),  RGB(22, 24, 30), RGB(215, 52, 58),  RGB(44, 130, 210), RGB(224, 48, 42));
+static const hf_model NGP_MODEL    = HANDHELD_BEZEL("NGP",    160, 152, 42.0f, 39.9f, RGB(58, 60, 68),  RGB(40, 42, 48),  RGB(24, 26, 32), RGB(196, 198, 206),RGB(196, 198, 206),RGB(230, 60, 48));
+static const hf_model NGPC_MODEL   = HANDHELD_BEZEL("NGPC",   160, 152, 42.0f, 39.9f, RGB(34, 48, 86),  RGB(22, 32, 60),  RGB(20, 24, 32), RGB(230, 74, 54),  RGB(60, 178, 92),  RGB(230, 60, 48));
+static const hf_model WS_MODEL     = HANDHELD_BEZEL("WS",     224, 144, 54.0f, 34.7f, RGB(70, 74, 80),  RGB(48, 52, 58),  RGB(28, 30, 34), RGB(164, 170, 178),RGB(164, 170, 178),RGB(224, 62, 48));
+static const hf_model WSC_MODEL    = HANDHELD_BEZEL("WSC",    224, 144, 54.0f, 34.7f, RGB(34, 58, 98),  RGB(22, 40, 70),  RGB(20, 26, 38), RGB(240, 196, 62), RGB(80, 190, 224), RGB(224, 62, 48));
+static const hf_model LYNX_MODEL   = HANDHELD_BEZEL("LYNX",   160, 102, 56.0f, 35.7f, RGB(46, 48, 52),  RGB(30, 32, 36),  RGB(22, 24, 28), RGB(214, 114, 36), RGB(214, 114, 36), RGB(226, 170, 42));
+static const hf_model PICO8_MODEL  = HANDHELD_BEZEL("PICO8",  128, 128, 40.0f, 40.0f, RGB(29, 43, 83),  RGB(18, 28, 56),  RGB(22, 22, 32), RGB(255, 0, 77),   RGB(41, 173, 255), RGB(0, 228, 54));
+static const hf_model PKMINI_MODEL = HANDHELD_BEZEL("PKMINI",  96,  64, 36.0f, 24.0f, RGB(38, 66, 110), RGB(24, 44, 78),  RGB(20, 28, 42), RGB(246, 206, 66), RGB(246, 206, 66), RGB(84, 212, 110));
+
+static const hf_model NES_MODEL    = CONSOLE_BEZEL("NES",    RGB(46, 46, 52),  RGB(28, 28, 34),  RGB(18, 18, 22), RGB(196, 44, 44),  RGB(196, 44, 44),  RGB(226, 42, 38));
+static const hf_model SFC_MODEL    = CONSOLE_BEZEL("SFC",    RGB(52, 50, 62),  RGB(34, 32, 42),  RGB(20, 20, 26), RGB(126, 98, 198), RGB(126, 98, 198), RGB(224, 52, 48));
+static const hf_model MD_MODEL     = CONSOLE_BEZEL("MD",     RGB(32, 34, 38),  RGB(20, 22, 26),  RGB(16, 16, 20), RGB(204, 48, 44),  RGB(60, 128, 204), RGB(224, 48, 42));
+static const hf_model SMS_MODEL    = CONSOLE_BEZEL("SMS",    RGB(34, 36, 42),  RGB(22, 24, 28),  RGB(16, 18, 22), RGB(204, 44, 44),  RGB(204, 44, 44),  RGB(224, 48, 42));
+static const hf_model PCE_MODEL    = CONSOLE_BEZEL("PCE",    RGB(46, 46, 50),  RGB(30, 30, 34),  RGB(18, 18, 22), RGB(230, 114, 44), RGB(230, 114, 44), RGB(230, 124, 44));
+static const hf_model PS1_MODEL    = CONSOLE_BEZEL("PS1",    RGB(50, 52, 58),  RGB(34, 36, 40),  RGB(20, 22, 26), RGB(76, 178, 146), RGB(86, 134, 206), RGB(72, 210, 108));
+static const hf_model N64_MODEL    = CONSOLE_BEZEL("N64",    RGB(38, 40, 46),  RGB(24, 26, 32),  RGB(18, 18, 24), RGB(224, 54, 48),  RGB(52, 168, 84),  RGB(226, 48, 42));
+static const hf_model SATURN_MODEL = CONSOLE_BEZEL("SATURN", RGB(34, 36, 44),  RGB(22, 24, 30),  RGB(16, 18, 24), RGB(72, 124, 212), RGB(72, 124, 212), RGB(84, 204, 110));
+static const hf_model DC_MODEL     = CONSOLE_BEZEL("DC",     RGB(48, 50, 56),  RGB(32, 34, 40),  RGB(20, 22, 26), RGB(236, 114, 42), RGB(236, 114, 42), RGB(236, 122, 42));
+static const hf_model ARCADE_MODEL = CONSOLE_BEZEL("ARCADE", RGB(28, 30, 36),  RGB(18, 20, 24),  RGB(14, 14, 18), RGB(240, 190, 54), RGB(224, 68, 62),  RGB(240, 196, 62));
+
 const hf_model *hf_model_for(const char *tag)
 {
 	static hf_model dmg;
@@ -168,5 +247,25 @@ const hf_model *hf_model_for(const char *tag)
 	if (!strcmp(tag, "GB")) return &dmg;
 	if (!strcmp(tag, "GBC")) return &CGB;
 	if (!strcmp(tag, "GBA")) return &AGB;
+	if (!strcmp(tag, "GG")) return &GG_MODEL;
+	if (!strcmp(tag, "NGP")) return &NGP_MODEL;
+	if (!strcmp(tag, "NGPC")) return &NGPC_MODEL;
+	if (!strcmp(tag, "WS")) return &WS_MODEL;
+	if (!strcmp(tag, "WSC")) return &WSC_MODEL;
+	if (!strcmp(tag, "LYNX")) return &LYNX_MODEL;
+	if (!strcmp(tag, "PICO8")) return &PICO8_MODEL;
+	if (!strcmp(tag, "PKMINI")) return &PKMINI_MODEL;
+	if (!strcmp(tag, "NES")) return &NES_MODEL;
+	if (!strcmp(tag, "SFC")) return &SFC_MODEL;
+	if (!strcmp(tag, "MD") || !strcmp(tag, "SEGACD") || !strcmp(tag, "32X")) return &MD_MODEL;
+	if (!strcmp(tag, "SMS")) return &SMS_MODEL;
+	if (!strcmp(tag, "PCE")) return &PCE_MODEL;
+	if (!strcmp(tag, "PS1")) return &PS1_MODEL;
+	if (!strcmp(tag, "N64")) return &N64_MODEL;
+	if (!strcmp(tag, "SATURN")) return &SATURN_MODEL;
+	if (!strcmp(tag, "DC")) return &DC_MODEL;
+	if (!strcmp(tag, "ARCADE") || !strcmp(tag, "MAME") || !strcmp(tag, "NEOGEO") ||
+	    !strcmp(tag, "NEOCD") || !strcmp(tag, "NAOMI") || !strcmp(tag, "AW"))
+		return &ARCADE_MODEL;
 	return NULL;
 }

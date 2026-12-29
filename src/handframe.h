@@ -98,6 +98,11 @@ typedef enum { HF_CUT, HF_WHOLE } hf_kind;
  * Advance on the Pixel 2's 640x480: 2x is its full size). */
 bool hf_place(const hf_model *m, hf_kind kind, int w, int h, int *scale, int *gx, int *gy, int *gw, int *gh);
 
+/* Centered aspect-preserving placement inside w x h using the model's display
+ * aspect ratio (lcd_w / lcd_h, or cols / lines). Returns false when the game
+ * fills the whole surface with no room left for a frame. */
+bool hf_place_aspect(const hf_model *m, int w, int h, int *gx, int *gy, int *gw, int *gh);
+
 /* How far across, in pixels, the light is drawn from its place on the face
  * at this placement: 0 where it is whole on the panel with HF_LIGHT_ROOM_MM
  * round it, or where it is not in the lens (the Advance's, on the body past
