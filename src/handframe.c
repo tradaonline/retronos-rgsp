@@ -263,24 +263,15 @@ void hf_render_matte(const hf_bezel_theme *th, int w, int h,
                      int gx, int gy, int gw, int gh, uint8_t *bgra)
 {
 	const int gx1 = gx + gw, gy1 = gy + gh;
-	const int left_m = gx > 0 ? gx : 0;
-	const int right_m = w - gx1 > 0 ? w - gx1 : 0;
-	const int top_m = gy > 0 ? gy : 0;
-	const int bot_m = h - gy1 > 0 ? h - gy1 : 0;
 	const float hw = w > 0 ? (float)w * 0.5f : 1.0f;
 	const float hh = h > 0 ? (float)h * 0.5f : 1.0f;
-	const hf_rgb lip = { 6, 7, 10 };
-	const hf_rgb cham = {
-		clamp_u8((int)th->body.r + 18),
-		clamp_u8((int)th->body.g + 18),
-		clamp_u8((int)th->body.b + 20)
-	};
+	const hf_rgb lip = { 4, 4, 6 };
 	int x, y;
 
 	if (!th || !bgra || w <= 0 || h <= 0) return;
 	for (y = 0; y < h; y++) {
 		const float dy = ((float)y + 0.5f - hh) / hh;
-		const int brush = (y & 1) ? -1 : 1;
+		const int brush = (y & 1) ? 0 : 1;
 		uint8_t *row = bgra + (size_t)y * (size_t)w * 4;
 
 		for (x = 0; x < w; x++) {
@@ -295,56 +286,31 @@ void hf_render_matte(const hf_bezel_theme *th, int w, int h,
 				continue;
 			}
 
-			/* Smooth radial + edge vignette with subtle horizontal brushed grain */
+			/* Calm, glare-free matte dark charcoal surface with gentle vignette
+			 * and very faint micro-grain so the bezel stays secondary to the game. */
 			{
 				const float dx = ((float)x + 0.5f - hw) / hw;
-				float t = sqrtf(dx * dx * 0.65f + dy * dy * 0.85f) * 0.78f;
+				float t = sqrtf(dx * dx * 0.55f + dy * dy * 0.75f) * 0.72f;
 
 				if (t > 1.0f) t = 1.0f;
 				c = blend_rgb(th->body, th->edge, t);
-				c.r = clamp_u8((int)c.r + brush);
-				c.g = clamp_u8((int)c.g + brush);
-				c.b = clamp_u8((int)c.b + brush);
+				if (brush) {
+					c.r = clamp_u8((int)c.r + 1);
+					c.g = clamp_u8((int)c.g + 1);
+					c.b = clamp_u8((int)c.b + 1);
+				}
 			}
 
-			/* Distance outside the game aperture */
+			/* Smooth 7px recessed inner drop shadow fading into the matte bezel
+			 * so the LCD appears recessed behind glass. */
 			{
 				const int ox = x < gx ? (gx - 1 - x) : (x >= gx1 ? (x - gx1) : -1);
 				const int oy = y < gy ? (gy - 1 - y) : (y >= gy1 ? (y - gy1) : -1);
 				const int dist = ox > oy ? ox : oy;
 
-				/* Soft ambient inner frame shadow near outer screen edges */
-				if (x < 3 || x >= w - 3 || y < 3 || y >= h - 3)
-					c = blend_rgb(c, lip, 0.35f);
-
-				/* 2px recessed black lip, 1px subtle specular chamfer */
-				if (dist == 0 || dist == 1) {
-					c = lip;
-				} else if (dist == 2) {
-					c = cham;
-				} else if (dist == 3) {
-					c = blend_rgb(c, lip, 0.30f);
-				}
-
-				/* 2px crisp signature accent pinstripe spaced 4px outside the chamfer
-				 * (vertical on margins >= 12px; horizontal only on tall margins >= 34px
-				 * so tight 24-27px letterbox bars keep full breathing room for text). */
-				if (ox >= 7 && ox <= 8 && oy < 7) {
-					const float fade_top = y < 10 ? (float)(y + 1) / 10.0f : 1.0f;
-					const float fade_bot = (h - 1 - y) < 10 ? (float)(h - y) / 10.0f : 1.0f;
-					const float fade = fade_top < fade_bot ? fade_top : fade_bot;
-					if (x < gx && left_m >= 12)
-						c = blend_rgb(c, th->accent1, 0.85f * fade);
-					else if (x >= gx1 && right_m >= 12)
-						c = blend_rgb(c, th->accent2, 0.85f * fade);
-				} else if (oy >= 7 && oy <= 8 && ox < 7) {
-					const float fade_l = x < 10 ? (float)(x + 1) / 10.0f : 1.0f;
-					const float fade_r = (w - 1 - x) < 10 ? (float)(w - x) / 10.0f : 1.0f;
-					const float fade = fade_l < fade_r ? fade_l : fade_r;
-					if (y < gy && top_m >= 34)
-						c = blend_rgb(c, th->accent1, 0.85f * fade);
-					else if (y >= gy1 && bot_m >= 34)
-						c = blend_rgb(c, th->accent2, 0.85f * fade);
+				if (dist >= 0 && dist < 8) {
+					float f = 1.0f - (float)dist / 8.0f;
+					c = blend_rgb(c, lip, f * f * 0.85f);
 				}
 			}
 

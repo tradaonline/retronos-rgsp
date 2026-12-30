@@ -136,6 +136,8 @@ typedef struct {
 	hf_rgb edge;
 	hf_rgb accent1;
 	hf_rgb accent2;
+	hf_rgb led;
+	bool   battery_label; /* true -> "BATTERY", false -> "POWER" */
 } hf_bezel_theme;
 
 /* Resolve the matte bezel palette for `tag` (with optional variant `color`

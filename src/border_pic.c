@@ -15,7 +15,6 @@
 #include "dmodefit.h"
 #include "dmodepreview.h"
 #include "handframe.h"
-#include "home.h"
 #include "i18n.h"
 #include "platform.h"
 
@@ -80,10 +79,12 @@ bool border_room_kept(const app *a, int sys)
 }
 
 /* Compute the exact game rectangle Diatom draws for system `sys` on a
- * w x h surface. Returns true iff the current display mode leaves unused
- * margin around the game picture. */
+ * w x h surface. When a horizontal-only letterbox leaves >= 24px total
+ * vertical slack (e.g. GBA 640x427 on RG353V 640x480), dock flush to the
+ * top so all slack forms one clean bottom chin (*docked_top = true).
+ * Returns true iff unused margin exists around the game picture. */
 static bool border_game_rect(const app *a, int sys, int w, int h,
-                             int *gx, int *gy, int *gw, int *gh)
+                             int *gx, int *gy, int *gw, int *gh, bool *docked_top)
 {
 	const system_cfg *s = &a->sys.systems[sys];
 	const char *mode = DMODES[a->view[sys].dmode].name;
@@ -92,6 +93,7 @@ static bool border_game_rect(const app *a, int sys, int w, int h,
 	double aspect = dmode_shape_of(s->tag, &known);
 	dmode_rect r;
 
+	if (docked_top) *docked_top = false;
 	if (!dmode_source_of(s->tag, &sw, &sh)) {
 		const hf_model *m = hf_model_for(s->tag);
 		sw = m ? m->cols : 320;
@@ -105,6 +107,14 @@ static bool border_game_rect(const app *a, int sys, int w, int h,
 	}
 	r = dmode_fit(mode, sw, sh, known ? aspect : 0.0, w, h);
 	if (r.w <= 0 || r.h <= 0) return false;
+	if (r.x == 0 && r.w == w && r.y > 0 && r.h < h && (h - r.h) >= 24) {
+		*gx = 0;
+		*gy = 0;
+		*gw = r.w;
+		*gh = r.h;
+		if (docked_top) *docked_top = true;
+		return true;
+	}
 	*gx = r.x;
 	*gy = r.y;
 	*gw = r.w;
@@ -120,7 +130,7 @@ border_offer border_offer_room(const app *a, int sys, bool room)
 	bool frame;
 
 	dmode_surface(&w, &h);
-	frame = room && border_game_rect(a, sys, w, h, &gx, &gy, &gw, &gh);
+	frame = room && border_game_rect(a, sys, w, h, &gx, &gy, &gw, &gh, NULL);
 	return border_offer_make(room, border_blur_here(), room && border_own_path(s, own, sizeof own), frame, false);
 }
 
@@ -288,15 +298,14 @@ SDL_Surface *border_frame_surface(const app *a, int sys, border_kind kind, int c
                                   int *gx, int *gy, int *gw, int *gh)
 {
 	const system_cfg *s_cfg = &a->sys.systems[sys];
-	const char *art_key = home_art_key(s_cfg->tag);
 	hf_bezel_theme th;
 	SDL_Surface *s;
-	char icon_path[CFG_STR * 3], font_bold[CFG_STR * 3], font_reg[CFG_STR * 3];
+	char font_bold[CFG_STR * 3], font_reg[CFG_STR * 3];
 	int w, h;
 
 	if (kind != BORDER_HANDHELD && kind != BORDER_WHOLE) return NULL;
 	dmode_surface(&w, &h);
-	if (!border_game_rect(a, sys, w, h, gx, gy, gw, gh)) return NULL;
+	if (!border_game_rect(a, sys, w, h, gx, gy, gw, gh, NULL)) return NULL;
 	s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
 	if (!s) return NULL;
 	/* ARGB8888 on a little-endian CPU is B, G, R, A in memory: hf's BGRA,
@@ -305,9 +314,6 @@ SDL_Surface *border_frame_surface(const app *a, int sys, border_kind kind, int c
 	hf_bezel_theme_for(s_cfg->tag, color, s_cfg->accent, &th);
 	hf_render_matte(&th, w, h, *gx, *gy, *gw, *gh, (uint8_t *)s->pixels);
 
-	icon_path[0] = '\0';
-	if (art_key && art_key[0])
-		snprintf(icon_path, sizeof icon_path, "%s/system-icons/%s-still.png", P_ROOT, art_key);
 	snprintf(font_bold, sizeof font_bold, "%s/title.ttf", P_ROOT);
 	if (access(font_bold, R_OK) != 0)
 		snprintf(font_bold, sizeof font_bold, "%s", P_FONT ? P_FONT : "");
@@ -315,8 +321,9 @@ SDL_Surface *border_frame_surface(const app *a, int sys, border_kind kind, int c
 	if (access(font_reg, R_OK) != 0)
 		snprintf(font_reg, sizeof font_reg, "%s", P_FONT ? P_FONT : "");
 
-	border_brand_surface(s, s_cfg->tag, s_cfg->name, icon_path, font_bold, font_reg,
-	                     th.accent1, th.accent2, *gx, *gy, *gw, *gh);
+	border_brand_surface(s, s_cfg->tag, s_cfg->name, font_bold, font_reg,
+	                     th.accent1, th.accent2, th.led, th.battery_label,
+	                     *gx, *gy, *gw, *gh);
 	return s;
 }
 
@@ -378,10 +385,18 @@ void border_send(app *a, int sys)
 			bool ok = border_write_dtov(pic, BORDER_FILE);
 
 			SDL_FreeSurface(pic);
-			/* Send path only — never pass rect= so Diatom keeps the game at full
-			 * native dmode_fit() size without shrinking. */
+			/* When docked flush to top (horizontal-only letterbox such as GBA
+			 * 640x427 on RG353V 640x480), send the exact full-size top-docked
+			 * rect so all slack forms one clean bottom chin. Otherwise omit
+			 * rect= so Diatom keeps its centered dmode_fit() rect untouched. */
 			if (ok) {
-				plat_resident_line("SETBORDER\tpath=%s", BORDER_FILE);
+				int w, h, rx, ry, rw, rh;
+				bool docked = false;
+				dmode_surface(&w, &h);
+				if (border_game_rect(a, sys, w, h, &rx, &ry, &rw, &rh, &docked) && docked)
+					plat_resident_line("SETBORDER\tpath=%s\trect=%dx%d+%d+%d", BORDER_FILE, rw, rh, rx, ry);
+				else
+					plat_resident_line("SETBORDER\tpath=%s", BORDER_FILE);
 				return;
 			}
 		}

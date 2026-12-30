@@ -300,48 +300,49 @@ void hf_bezel_theme_for(const char *tag, int color, unsigned cfg_accent, hf_beze
 {
 	static const struct {
 		const char *tag;
-		hf_rgb body, edge, a1, a2;
+		hf_rgb body, edge, a1, a2, led;
+		bool battery;
 	} T[] = {
-		/* Classic matte dark DMG slate with iconic magenta + navy-blue stripes */
-		{ "GB",     RGB(34, 35, 38), RGB(17, 18, 21), RGB(178, 62, 118), RGB(86, 78, 190) },
-		/* GBA deep indigo-slate with violet/lavender accents */
-		{ "GBA",    RGB(29, 27, 44), RGB(15, 14, 25), RGB(130, 108, 224), RGB(98, 144, 228) },
-		{ "GG",     RGB(28, 30, 36), RGB(15, 16, 20), RGB(218, 64, 68),  RGB(58, 142, 224) },
-		{ "NGP",    RGB(32, 33, 39), RGB(17, 18, 22), RGB(188, 192, 204), RGB(214, 72, 62) },
-		{ "NGPC",   RGB(24, 31, 48), RGB(12, 16, 28), RGB(232, 82, 62),  RGB(68, 188, 102) },
-		{ "WS",     RGB(33, 35, 40), RGB(18, 19, 23), RGB(152, 164, 182), RGB(108, 144, 196) },
-		{ "WSC",    RGB(24, 33, 49), RGB(12, 18, 29), RGB(240, 196, 68), RGB(76, 192, 226) },
-		{ "LYNX",   RGB(30, 31, 35), RGB(16, 17, 20), RGB(226, 128, 48), RGB(204, 88, 44) },
-		{ "PICO8",  RGB(22, 28, 48), RGB(12, 16, 29), RGB(255, 42, 102), RGB(48, 182, 255) },
-		{ "PKMINI", RGB(24, 34, 52), RGB(13, 19, 31), RGB(246, 206, 72), RGB(84, 208, 122) },
-		{ "NES",    RGB(32, 32, 37), RGB(17, 17, 21), RGB(210, 58, 54),  RGB(186, 188, 196) },
-		{ "SFC",    RGB(33, 31, 42), RGB(17, 16, 24), RGB(144, 114, 214), RGB(98, 134, 212) },
-		{ "MD",     RGB(26, 28, 34), RGB(14, 15, 19), RGB(216, 58, 54),  RGB(68, 142, 218) },
-		{ "SEGACD", RGB(26, 28, 34), RGB(14, 15, 19), RGB(62, 182, 196), RGB(68, 142, 218) },
-		{ "32X",    RGB(26, 27, 32), RGB(14, 15, 18), RGB(236, 62, 58),  RGB(218, 174, 58) },
-		{ "SMS",    RGB(27, 28, 34), RGB(14, 15, 20), RGB(212, 56, 54),  RGB(178, 184, 196) },
-		{ "PCE",    RGB(32, 32, 36), RGB(17, 17, 20), RGB(236, 124, 52), RGB(214, 78, 54) },
-		{ "PS1",    RGB(33, 35, 40), RGB(18, 19, 23), RGB(76, 188, 156), RGB(92, 142, 218) },
-		{ "N64",    RGB(27, 29, 36), RGB(15, 16, 21), RGB(224, 68, 58),  RGB(62, 182, 98) },
-		{ "SATURN", RGB(26, 28, 36), RGB(14, 16, 21), RGB(82, 138, 224), RGB(128, 164, 230) },
-		{ "DC",     RGB(32, 34, 40), RGB(17, 19, 23), RGB(242, 118, 48), RGB(92, 144, 218) },
-		{ "ARCADE", RGB(24, 26, 32), RGB(13, 14, 18), RGB(242, 194, 62), RGB(224, 76, 68) },
-		{ "MAME",   RGB(24, 26, 32), RGB(13, 14, 18), RGB(242, 194, 62), RGB(92, 164, 224) },
-		{ "NEOGEO", RGB(26, 26, 30), RGB(14, 14, 17), RGB(228, 182, 62), RGB(214, 68, 54) },
-		{ "NEOCD",  RGB(26, 26, 32), RGB(14, 14, 18), RGB(228, 182, 62), RGB(76, 174, 218) },
-		{ "NAOMI",  RGB(26, 28, 35), RGB(14, 15, 20), RGB(242, 142, 52), RGB(88, 164, 228) },
-		{ "AW",     RGB(26, 29, 36), RGB(14, 16, 21), RGB(72, 172, 226), RGB(238, 132, 58) },
+		/* Classic matte dark charcoal DMG with blue + magenta stripes & red BATTERY LED */
+		{ "GB",     RGB(22, 22, 24), RGB(12, 12, 14), RGB(80, 98, 208),  RGB(194, 66, 142), RGB(236, 48, 42),  true  },
+		{ "GBA",    RGB(20, 19, 26), RGB(11, 11, 15), RGB(116, 98, 214), RGB(88, 132, 218), RGB(72, 214, 92),  false },
+		{ "GG",     RGB(20, 21, 24), RGB(11, 12, 14), RGB(214, 62, 66),  RGB(56, 138, 218), RGB(234, 54, 46),  true  },
+		{ "NGP",    RGB(22, 22, 26), RGB(12, 12, 15), RGB(178, 182, 194),RGB(208, 68, 58),  RGB(232, 56, 48),  true  },
+		{ "NGPC",   RGB(19, 22, 28), RGB(10, 12, 16), RGB(224, 78, 58),  RGB(66, 184, 98),  RGB(232, 56, 48),  true  },
+		{ "WS",     RGB(22, 23, 26), RGB(12, 13, 15), RGB(144, 156, 174),RGB(102, 136, 188),RGB(232, 56, 48),  true  },
+		{ "WSC",    RGB(19, 22, 29), RGB(10, 12, 17), RGB(234, 190, 66), RGB(72, 186, 220), RGB(232, 56, 48),  true  },
+		{ "LYNX",   RGB(21, 21, 24), RGB(11, 12, 14), RGB(220, 124, 46), RGB(198, 84, 42),  RGB(240, 168, 48), true  },
+		{ "PICO8",  RGB(18, 21, 28), RGB(10, 12, 17), RGB(248, 42, 100), RGB(48, 178, 248), RGB(62, 218, 96),  false },
+		{ "PKMINI", RGB(19, 23, 29), RGB(10, 13, 17), RGB(240, 200, 68), RGB(80, 202, 118), RGB(68, 214, 102), true  },
+		{ "NES",    RGB(22, 22, 25), RGB(12, 12, 14), RGB(208, 56, 52),  RGB(172, 176, 186),RGB(234, 48, 44),  false },
+		{ "SFC",    RGB(22, 21, 26), RGB(12, 12, 15), RGB(132, 104, 206),RGB(92, 126, 208), RGB(234, 52, 46),  false },
+		{ "MD",     RGB(19, 20, 24), RGB(10, 11, 14), RGB(212, 56, 52),  RGB(64, 136, 212), RGB(234, 50, 44),  false },
+		{ "SEGACD", RGB(19, 20, 24), RGB(10, 11, 14), RGB(60, 176, 190), RGB(64, 136, 212), RGB(72, 210, 108), false },
+		{ "32X",    RGB(19, 20, 23), RGB(10, 11, 13), RGB(230, 58, 54),  RGB(212, 168, 54), RGB(234, 50, 44),  false },
+		{ "SMS",    RGB(20, 20, 24), RGB(11, 11, 14), RGB(208, 54, 52),  RGB(168, 174, 186),RGB(234, 50, 44),  false },
+		{ "PCE",    RGB(22, 22, 24), RGB(12, 12, 14), RGB(232, 120, 50), RGB(210, 74, 52),  RGB(242, 152, 46), false },
+		{ "PS1",    RGB(22, 23, 26), RGB(12, 13, 15), RGB(72, 182, 152), RGB(86, 136, 212), RGB(68, 212, 104), false },
+		{ "N64",    RGB(20, 21, 24), RGB(11, 12, 14), RGB(220, 64, 56),  RGB(58, 176, 94),  RGB(236, 48, 42),  false },
+		{ "SATURN", RGB(19, 20, 25), RGB(11, 11, 15), RGB(78, 132, 218), RGB(122, 158, 222),RGB(72, 210, 108), false },
+		{ "DC",     RGB(22, 23, 26), RGB(12, 13, 15), RGB(236, 114, 46), RGB(86, 138, 212), RGB(242, 126, 44), false },
+		{ "ARCADE", RGB(19, 20, 23), RGB(10, 11, 13), RGB(236, 188, 58), RGB(218, 72, 64),  RGB(242, 184, 52), false },
+		{ "MAME",   RGB(19, 20, 23), RGB(10, 11, 13), RGB(236, 188, 58), RGB(88, 158, 218), RGB(242, 184, 52), false },
+		{ "NEOGEO", RGB(20, 20, 22), RGB(11, 11, 13), RGB(224, 178, 58), RGB(210, 64, 52),  RGB(236, 52, 44),  false },
+		{ "NEOCD",  RGB(20, 20, 23), RGB(11, 11, 13), RGB(224, 178, 58), RGB(72, 168, 212), RGB(236, 52, 44),  false },
+		{ "NAOMI",  RGB(19, 20, 24), RGB(11, 11, 14), RGB(236, 138, 50), RGB(84, 158, 220), RGB(242, 154, 48), false },
+		{ "AW",     RGB(19, 21, 24), RGB(11, 12, 14), RGB(68, 168, 220), RGB(232, 128, 56), RGB(242, 154, 48), false },
+		{ "NDS",    RGB(21, 22, 26), RGB(12, 12, 15), RGB(154, 168, 196),RGB(108, 148, 212),RGB(72, 212, 108), false },
 	};
-	/* Six Game Boy Color variants matching CGB.color_name[] */
+	/* Six Game Boy Color variants matching CGB.color_name[], kept dark & calm */
 	static const struct {
 		hf_rgb body, edge, a1, a2;
 	} GBC_VAR[6] = {
-		{ RGB(38, 34, 24), RGB(20, 18, 12), RGB(240, 198, 66),  RGB(122, 194, 78) },  /* yellow */
-		{ RGB(40, 25, 30), RGB(21, 13, 16), RGB(224, 68, 92),   RGB(240, 158, 68) },  /* red / berry */
-		{ RGB(30, 27, 44), RGB(16, 14, 24), RGB(126, 106, 232), RGB(68, 184, 224) },  /* purple / grape */
-		{ RGB(26, 38, 24), RGB(14, 20, 13), RGB(126, 218, 66),  RGB(62, 188, 144) },  /* green / kiwi */
-		{ RGB(23, 35, 42), RGB(12, 19, 24), RGB(56, 184, 210),  RGB(126, 214, 132) }, /* teal */
-		{ RGB(33, 28, 42), RGB(17, 14, 23), RGB(186, 156, 224), RGB(114, 188, 228) }, /* clear_purple */
+		{ RGB(26, 24, 18), RGB(14, 13, 10), RGB(236, 192, 62),  RGB(118, 188, 76) },  /* yellow */
+		{ RGB(27, 19, 21), RGB(15, 11, 12), RGB(218, 66, 88),   RGB(234, 152, 64) },  /* red / berry */
+		{ RGB(22, 20, 28), RGB(12, 11, 16), RGB(122, 102, 226), RGB(64, 178, 218) },  /* purple / grape */
+		{ RGB(19, 25, 19), RGB(11, 14, 11), RGB(122, 212, 64),  RGB(60, 184, 140) },  /* green / kiwi */
+		{ RGB(18, 24, 27), RGB(10, 13, 16), RGB(56, 180, 206),  RGB(122, 208, 128) }, /* teal */
+		{ RGB(24, 20, 28), RGB(13, 11, 16), RGB(182, 152, 218), RGB(110, 182, 222) }, /* clear_purple */
 	};
 	size_t i;
 
@@ -352,6 +353,8 @@ void hf_bezel_theme_for(const char *tag, int color, unsigned cfg_accent, hf_beze
 		out->edge = GBC_VAR[c].edge;
 		out->accent1 = GBC_VAR[c].a1;
 		out->accent2 = GBC_VAR[c].a2;
+		out->led = (hf_rgb)RGB(236, 48, 42);
+		out->battery_label = true;
 		return;
 	}
 	for (i = 0; tag && i < sizeof T / sizeof T[0]; i++) {
@@ -360,27 +363,33 @@ void hf_bezel_theme_for(const char *tag, int color, unsigned cfg_accent, hf_beze
 			out->edge = T[i].edge;
 			out->accent1 = T[i].a1;
 			out->accent2 = T[i].a2;
+			out->led = T[i].led;
+			out->battery_label = T[i].battery;
 			return;
 		}
 	}
-	/* Clean matte dark fallback derived from systems.cfg accent color */
+	/* Calm matte charcoal fallback derived subtly from systems.cfg accent */
 	if (cfg_accent <= 0xFFFFFFu) {
 		const hf_rgb ac = {
 			(uint8_t)((cfg_accent >> 16) & 255),
 			(uint8_t)((cfg_accent >> 8) & 255),
 			(uint8_t)(cfg_accent & 255)
 		};
-		const hf_rgb base = RGB(28, 30, 36);
-		const hf_rgb hi = RGB(230, 235, 245);
-		const hf_rgb cool = RGB(140, 170, 220);
-		out->body = mix_rgb(base, ac, 0.14f);
-		out->edge = scale_rgb(out->body, 0.54f);
-		out->accent1 = mix_rgb(ac, hi, 0.18f);
+		const hf_rgb base = RGB(21, 22, 25);
+		const hf_rgb hi = RGB(210, 216, 228);
+		const hf_rgb cool = RGB(130, 156, 206);
+		out->body = mix_rgb(base, ac, 0.08f);
+		out->edge = scale_rgb(out->body, 0.56f);
+		out->accent1 = mix_rgb(ac, hi, 0.16f);
 		out->accent2 = mix_rgb(ac, cool, 0.28f);
+		out->led = (hf_rgb)RGB(234, 54, 46);
+		out->battery_label = false;
 		return;
 	}
-	out->body = (hf_rgb)RGB(30, 32, 38);
-	out->edge = (hf_rgb)RGB(16, 17, 21);
-	out->accent1 = (hf_rgb)RGB(146, 162, 194);
-	out->accent2 = (hf_rgb)RGB(114, 146, 196);
+	out->body = (hf_rgb)RGB(22, 22, 25);
+	out->edge = (hf_rgb)RGB(12, 12, 14);
+	out->accent1 = (hf_rgb)RGB(120, 140, 186);
+	out->accent2 = (hf_rgb)RGB(168, 96, 148);
+	out->led = (hf_rgb)RGB(234, 54, 46);
+	out->battery_label = false;
 }
