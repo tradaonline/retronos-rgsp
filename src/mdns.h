@@ -68,6 +68,7 @@
 #include <stdint.h>
 
 #define MDNS_BASE      "retronosflip"
+#define MDNS_DOMAIN    MDNS_BASE ".local"
 #define MDNS_HOST_MAX  32       /* "retronosflip-99" and room to spare */
 #define MDNS_PORT      5353
 #define MDNS_TTL       120      /* seconds, RFC 6762's for an A record */
