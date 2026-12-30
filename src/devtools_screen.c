@@ -440,7 +440,7 @@ static int mkdir_p(const char *dir)
 static void snap_text(FILE *f)
 {
 	fprintf(f, "%s, Developer Tools: %s\n", plat_profile()->name, devtools_page_name(page_on()));
-	fprintf(f, "ZyperOS %s\n\n", ZYPEROS_VERSION);
+	fprintf(f, "Retronos %s\n\n", ZYPEROS_VERSION);
 	ops()->snap(f);
 }
 

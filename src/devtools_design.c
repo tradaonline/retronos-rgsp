@@ -18,7 +18,7 @@
 #include <math.h>
 #include <string.h>
 
-static const char *const SECTION[] = { "Colors", "Type", "Motion", "Zyper" };
+static const char *const SECTION[] = { "Colors", "Type", "Motion", "Emblem" };
 #define DS_SECTIONS ((int)(sizeof SECTION / sizeof SECTION[0]))
 
 static const struct { const char *name; int ms; } MOTION[] = {
@@ -74,9 +74,8 @@ static const struct {
 	{ "Try It \xc2\xb7 Wake", ZG_BODY, ZB_WAKE, "Try It's secret: waking, the play bow, a yawn, the stretch" },
 	{ "Try It \xc2\xb7 Cape", ZG_BODY, ZB_CAPE, "Try It's secret: his cape, the accent you chose" },
 	{ "Try It \xc2\xb7 Fly", ZG_BODY, ZB_FLY, "Try It's secret: flying in his cape" },
-	{ "Loading", ZG_LOOP, 0, "A port's and a resume's loading loop: res/loading/zyper-00.png to -11.png, "
-	  "12 frames a second" },
-	{ "About", ZG_PHOTO, 0, "About, The Name: the photo of Zyper himself (res/zyper.png)" },
+	{ "Loading", ZG_LOOP, 0, "Retronos loading loop (upstream mascot artwork omitted)" },
+	{ "About", ZG_PHOTO, 0, "About page (upstream mascot photo omitted)" },
 };
 #define ZG_N ((int)(sizeof ZYPERS / sizeof ZYPERS[0]))
 #define ZG_FRAMES 12
@@ -156,7 +155,7 @@ static void type_draw(app *a, const SDL_Rect *box)
 
 		if (y + h > box->y + box->h) break;
 		snprintf(line, sizeof line, "%s \xc2\xb7 %d", TYPE[i].name, TYPE[i].size);
-		ui_text(a->r, ui_font(TYPE[i].role), "Zyper 0123", box->x + DT_ROW_IN, ui_line_y(TYPE[i].role, y), -1,
+		ui_text(a->r, ui_font(TYPE[i].role), "Retronos 0123", box->x + DT_ROW_IN, ui_line_y(TYPE[i].role, y), -1,
 		        dt_col(i == g_ds.sel ? t->text : t->text_soft));
 		dt_line_draw(a, box->x + box->w - DT_ROW_IN, y + (h - ui_font_line(UI_F_META)) / 2, line, t->text_dim, 1);
 		y += h + DS_GRID;
@@ -193,34 +192,15 @@ static void motion_draw(app *a, const SDL_Rect *box, unsigned now)
 	}
 }
 
-/* A picture of the card's, else the repository's (a computer's shots) */
-static SDL_Texture *picture(app *a, const char *rel)
-{
-	char path[1024];
-	SDL_Texture *t;
-
-	snprintf(path, sizeof path, "%s/%s", P_ROOT, rel);
-	if (!(t = IMG_LoadTexture(a->r, path))) {
-		snprintf(path, sizeof path, "res/%s", rel);
-		t = IMG_LoadTexture(a->r, path);
-	}
-	if (t) SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
-	return t;
-}
-
 static void pictures_load(app *a)
 {
 	int i;
 
+	(void)a;
 	if (g_ds.loaded) return;
 	g_ds.loaded = true;
-	for (i = 0; i < ZG_FRAMES; i++) {
-		char rel[64];
-
-		snprintf(rel, sizeof rel, "loading/zyper-%02d.png", i);
-		g_ds.loop[i] = picture(a, rel);
-	}
-	g_ds.photo = picture(a, "zyper.png");
+	for (i = 0; i < ZG_FRAMES; i++) g_ds.loop[i] = NULL;
+	g_ds.photo = NULL;
 }
 
 static void pictures_free(void)
@@ -532,7 +512,7 @@ static void snap(FILE *f)
 	fprintf(f, "\nType: title %d, label %d, menu %d, meta %d\n", DS_TYPE_TITLE, DS_TYPE_LABEL, DS_TYPE_MENU,
 	        DS_TYPE_META);
 	for (i = 0; i < DS_MOTIONS; i++) fprintf(f, "%s\t%d ms\n", MOTION[i].name, MOTION[i].ms);
-	fprintf(f, "\nZyper, %d in the gallery:\n", ZG_N);
+	fprintf(f, "\nEmblems, %d in the gallery:\n", ZG_N);
 	for (i = 0; i < ZG_N; i++) fprintf(f, "%s\t%s\n", ZYPERS[i].label, ZYPERS[i].where);
 }
 

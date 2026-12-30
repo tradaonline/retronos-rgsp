@@ -232,15 +232,15 @@ vi = Về dự án
 
 [about.story]
 note = About, page 3, beside a photo of Zyper: my words about my dog Zyper, who died, after whom ZyperOS is named. Warm and plain; review: my own words, pt-BR above all. "zippy" and "hyper" are the two English words in the name: keep them in English and say what they mean. Signed "Tarik".
-en = Retronos is an open-source firmware for the TrimUI Smart Pro S (TG5050), based on ZyperOS by Tarik Caramanico.\n\nIt pairs fast cold boot, smart power & fan profiles, native Wi-Fi OTA updates and full Vietnamese support with a clean 60 fps retro launcher.
-zh-Hans = Retronos 是基于 Tarik Caramanico 开发的 ZyperOS 打造的 TrimUI Smart Pro S (TG5050) 开源固件。\n\n它将快速启动、智能功耗与风扇策略、原生 Wi-Fi OTA 更新以及完整本地化融入简洁的 60 帧复古启动器中。
-es = Retronos es un firmware libre para TrimUI Smart Pro S (TG5050), basado en ZyperOS de Tarik Caramanico.\n\nCombina arranque rápido, perfiles inteligentes de energía y ventilador, actualizaciones OTA por Wi-Fi e interfaz fluida a 60 fps.
-pt-BR = Retronos é um firmware aberto para o TrimUI Smart Pro S (TG5050), baseado no ZyperOS de Tarik Caramanico.\n\nEle une inicialização rápida, perfis inteligentes de energia e ventoinha, atualizações OTA por Wi-Fi e interface fluida a 60 fps.
-fr = Retronos est un firmware libre pour la TrimUI Smart Pro S (TG5050), basé sur ZyperOS de Tarik Caramanico.\n\nIl associe démarrage rapide, profils intelligents d'énergie et de ventilation, mises à jour OTA en Wi-Fi et interface fluide à 60\u00a0ips.
-de = Retronos ist eine Open-Source-Firmware für den TrimUI Smart Pro S (TG5050), basierend auf ZyperOS von Tarik Caramanico.\n\nSie verbindet schnellen Kaltstart, clevere Energie- und Lüfterprofile sowie native WLAN-OTA-Updates mit einem flüssigen 60-fps-Launcher.
-ja = Retronos は Tarik Caramanico 氏の ZyperOS をベースにした TrimUI Smart Pro S (TG5050) 向けオープンソースファームウェアです。\n\n高速起動、電源・ファン制御、Wi-Fi OTA 更新、滑らかな 60 fps ランチャーを備えています。
-it = Retronos è un firmware open-source per TrimUI Smart Pro S (TG5050), basato su ZyperOS di Tarik Caramanico.\n\nUnisce avvio rapido, profili intelligenti per energia e ventola, aggiornamenti OTA via Wi-Fi e un launcher fluido a 60 fps.
-vi = Retronos là hệ điều hành mã nguồn mở cho TrimUI Smart Pro S (TG5050), phát triển dựa trên nền tảng ZyperOS của tác giả gốc Tarik Caramanico.\n\nDự án kết hợp tốc độ khởi động nhanh, tối ưu hiệu năng/tản nhiệt thông minh, cập nhật OTA qua Wi-Fi và Tiếng Việt đầy đủ trên giao diện 60 fps.
+en = Retronos is an open-source firmware for the Anbernic RG SP, based on ZyperOS by Tarik Caramanico.\n\nIt pairs fast cold boot, smart power & fan profiles, native Wi-Fi OTA updates and full Vietnamese support with a clean 60 fps retro launcher.
+zh-Hans = Retronos 是基于 Tarik Caramanico 开发的 ZyperOS 打造的 Anbernic RG SP 开源固件。\n\n它将快速启动、智能功耗与风扇策略、原生 Wi-Fi OTA 更新以及完整本地化融入简洁的 60 帧复古启动器中。
+es = Retronos es un firmware libre para Anbernic RG SP, basado en ZyperOS de Tarik Caramanico.\n\nCombina arranque rápido, perfiles inteligentes de energía y ventilador, actualizaciones OTA por Wi-Fi e interfaz fluida a 60 fps.
+pt-BR = Retronos é um firmware aberto para o Anbernic RG SP, baseado no ZyperOS de Tarik Caramanico.\n\nEle une inicialização rápida, perfis inteligentes de energia e ventoinha, atualizações OTA por Wi-Fi e interface fluida a 60 fps.
+fr = Retronos est un firmware libre pour la Anbernic RG SP, basé sur ZyperOS de Tarik Caramanico.\n\nIl associe démarrage rapide, profils intelligents d'énergie et de ventilation, mises à jour OTA en Wi-Fi et interface fluide à 60\u00a0ips.
+de = Retronos ist eine Open-Source-Firmware für den Anbernic RG SP, basierend auf ZyperOS von Tarik Caramanico.\n\nSie verbindet schnellen Kaltstart, clevere Energie- und Lüfterprofile sowie native WLAN-OTA-Updates mit einem flüssigen 60-fps-Launcher.
+ja = Retronos は Tarik Caramanico 氏の ZyperOS をベースにした Anbernic RG SP 向けオープンソースファームウェアです。\n\n高速起動、電源・ファン制御、Wi-Fi OTA 更新、滑らかな 60 fps ランチャーを備えています。
+it = Retronos è un firmware open-source per Anbernic RG SP, basato su ZyperOS di Tarik Caramanico.\n\nUnisce avvio rapido, profili intelligenti per energia e ventola, aggiornamenti OTA via Wi-Fi e un launcher fluido a 60 fps.
+vi = Retronos là hệ điều hành mã nguồn mở cho Anbernic RG SP, phát triển dựa trên nền tảng ZyperOS của tác giả gốc Tarik Caramanico.\n\nDự án kết hợp tốc độ khởi động nhanh, tối ưu hiệu năng/tản nhiệt thông minh, cập nhật OTA qua Wi-Fi và Tiếng Việt đầy đủ trên giao diện 60 fps.
 
 [about.thanks]
 note = The heading of About's last page, which scrolls: the projects ZyperOS is built on, a row each, the name and what of theirs it runs; then the people who help with other handhelds.

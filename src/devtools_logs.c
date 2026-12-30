@@ -271,7 +271,7 @@ static void read_src(void)
 			lastboot_code(&lb, code, sizeof code);
 			devtools_restart_text(code, path, g_lg.text, sizeof g_lg.text);
 		} else {
-			snprintf(g_lg.text, sizeof g_lg.text, "No restart ZyperOS made is kept (%s)\n", LASTBOOT_FILE);
+			snprintf(g_lg.text, sizeof g_lg.text, "No restart Retronos made is kept (%s)\n", LASTBOOT_FILE);
 		}
 	}
 	lines_of();

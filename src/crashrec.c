@@ -132,7 +132,7 @@ static void on_crash(int sig, siginfo_t *si, void *uc)
 	put(&head, thread);
 	put(&head, ", pid ");
 	put_dec(&head, (long)getpid());
-	put(&head, ", ZyperOS ");
+	put(&head, ", Retronos ");
 	put(&head, g_version[0] ? g_version : "?");
 	put(&head, "\n");
 	put(&bt, "crash: backtrace, each frame the binary and its offset (addr2line -e with this build):\n");

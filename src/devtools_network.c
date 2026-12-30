@@ -3,7 +3,7 @@
  * by side, then what the USB port is doing (a host, and what is plugged into
  * it; or a gadget, and what is at its far end), the cable's addresses, the name
  * zyperos.local answers on, SSH, and on A a check of the internet, one
- * fetch of zyperos.com on a thread of its own, its time or its failure.
+ * fetch of github.com on a thread of its own, its time or its failure.
  * The cheap reads twice a second; Wi-Fi's, the supplicant's, every two. */
 #include "devtools_page.h"
 
@@ -22,7 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define NW_URL       "https://zyperos.com/"
+#define NW_URL       "https://github.com/"
 #define NW_TIMEOUT_S 8
 #define NW_WIFI_MS   2000
 #define NW_ROWS      12
@@ -298,7 +298,7 @@ static void read_all(unsigned now)
 	if (g_nw.gadget[0] && g_nw.computer) ROW("Gadget State", "%s", g_nw.gadget);
 	ROW("Cable Address", "%s", g_nw.cable[0] ? g_nw.cable : "Not Connected");
 	if (g_nw.peer[0]) ROW("Computer", "%s", g_nw.peer);
-	ROW("zyperos.local", "%s", mdns_ready() ? (mdns_name()[0] ? mdns_name() : "Answers") : "Not Answering");
+	ROW(MDNS_DOMAIN, "%s", mdns_ready() ? (mdns_name()[0] ? mdns_name() : "Answers") : "Not Answering");
 	ROW("SSH", "%s", sshlink_on() ? "Listening" : "Off");
 	if (sshlink_on()) ROW("SSH Sessions", "%d", sshlink_sessions());
 	ROW("Gateway", "%s", g_nw.gw[0] ? g_nw.gw : "None");
@@ -306,7 +306,7 @@ static void read_all(unsigned now)
 	ROW("A Way Out", "%s", g_nw.way_out ? "Yes" : "No Route");
 	if (checking()) ROW("Internet", "Checking\xe2\x80\xa6");
 	else if (g_nw.ran && SDL_AtomicGet(&g_nw.ms) < 0) ROW("Internet", "No Answer");
-	else if (g_nw.ran) ROW("Internet", "zyperos.com \xc2\xb7 %d ms", SDL_AtomicGet(&g_nw.ms));
+	else if (g_nw.ran) ROW("Internet", "github.com \xc2\xb7 %d ms", SDL_AtomicGet(&g_nw.ms));
 	else ROW("Internet", "A Checks");
 #undef ROW
 	g_nw.nrows = n;

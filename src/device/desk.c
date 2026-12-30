@@ -550,7 +550,7 @@ static void shot_to_desktop(void)
 	const char *home = getenv("HOME");
 
 	strftime(stamp, sizeof stamp, "%Y-%m-%d at %H.%M.%S", localtime(&t));
-	snprintf(path, sizeof path, "%s/Desktop/ZyperOS %s.png", home ? home : ".", stamp);
+	snprintf(path, sizeof path, "%s/Desktop/Retronos %s.png", home ? home : ".", stamp);
 	fprintf(stderr, "desk: %s %s\n", save_panel(path) ? "saved" : "could not save", path);
 }
 

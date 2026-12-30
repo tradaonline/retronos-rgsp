@@ -54,7 +54,7 @@ bool phonelink_is_iphone(const char *vendor, const char *product)
 
 bool phonelink_is_handheld(const char *manufacturer)
 {
-	return manufacturer && same_word(manufacturer, "ZyperOS");
+	return manufacturer && (same_word(manufacturer, "Retronos") || same_word(manufacturer, "ZyperOS"));
 }
 
 bool phonelink_new(char last[64], const char *ifname, const char *ip)

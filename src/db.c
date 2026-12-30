@@ -1060,7 +1060,7 @@ bool db_write_boot_env(void)
 	 * default" by seeding, which is why launch.sh needs no fallback for
 	 * either. */
 	n = snprintf(body, sizeof body,
-	             "# Written by ZyperOS from the settings database. Derived, not\n"
+	             "# Written by Retronos from the settings database. Derived, not\n"
 	             "# authoritative: delete it and the next settings change\n"
 	             "# rewrites it. Read by launch.sh before zyperos.elf runs.\n"
 	             "WIFI='%d'\n"
