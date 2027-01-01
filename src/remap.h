@@ -34,6 +34,11 @@ enum {
 #define RM_STICK_HOLD   (-3)
 #define RM_IS_STICK(to) ((to) == RM_STICK_TOGGLE || (to) == RM_STICK_HOLD)
 
+/* Hold-modifier turbo (`r2:turbo` or `r2:turbo~N`): while this button is
+ * held, held face/shoulder buttons pulse; the button itself never reaches
+ * the core. */
+#define RM_TURBO_HOLD (-4)
+
 /* The half-period of a turbo, in frames, that every turbo choice uses */
 #define RM_TURBO 3
 

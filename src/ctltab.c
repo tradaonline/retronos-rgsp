@@ -149,7 +149,7 @@ static bool lossy(const ct_model *m, const rm_table *sent, int i)
 	const rm_choice c = sent->b[i];
 
 	if (!rm_changed(&m->def, &m->cur, i)) return false;
-	return c.turbo || ct_says_nothing(m, c) || RM_IS_STICK(c.to) || !same(c, m->cur.b[i]);
+	return c.turbo || ct_says_nothing(m, c) || RM_IS_STICK(c.to) || c.to == RM_TURBO_HOLD || !same(c, m->cur.b[i]);
 }
 
 /* The row each lost game button's warning goes under: the button whose
@@ -432,9 +432,12 @@ int ct_choices(const ct_model *m, int button, rm_choice *out, int max)
 {
 	int n = ctl_remap_choices(m->tag, m->ext, m->core, m->map, out, max);
 
-	if (n <= 0 || !m->stick_offered || button == RM_SELECT) return n;
-	if (n < max) out[n++] = (rm_choice){ RM_STICK_TOGGLE, 0 };
-	if (n < max) out[n++] = (rm_choice){ RM_STICK_HOLD, 0 };
+	if (n <= 0 || button == RM_SELECT) return n;
+	if (m->stick_offered) {
+		if (n < max) out[n++] = (rm_choice){ RM_STICK_TOGGLE, 0 };
+		if (n < max) out[n++] = (rm_choice){ RM_STICK_HOLD, 0 };
+	}
+	if (n < max) out[n++] = (rm_choice){ RM_TURBO_HOLD, 0 };
 	return n;
 }
 

@@ -1430,6 +1430,10 @@ void ctl_remap_say(const char *tag, const char *ext, const char *core, rm_choice
 		snprintf(out, n, "%s", T(c.to == RM_STICK_TOGGLE ? S_CONTROLS_STICK_TOGGLE : S_CONTROLS_STICK_HOLD));
 		return;
 	}
+	if (c.to == RM_TURBO_HOLD) {
+		snprintf(out, n, "%s", T(S_CONTROLS_TURBO_HOLD));
+		return;
+	}
 	if (!pd || p < 0 || !remap_label(&pd->pad[p])) {
 		snprintf(out, n, "%s", "");
 		return;

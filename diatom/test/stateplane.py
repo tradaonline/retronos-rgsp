@@ -202,6 +202,21 @@ for bad, why in (("x:a~0",    "a zero period is a plain binding in a costume"),
 send("SETMAP\tmap=identity")
 check("identity clears turbo too", drain(), ["MAP\tmap=identity"])
 
+send("SETMAP\tmap=r2:turbo")
+check("hold-modifier turbo echoes canonically", drain(), ["MAP\tmap=r2:turbo"])
+
+send("SETMAP\tmap=r2:turbo~5")
+check("hold-modifier turbo echoes custom period", drain(), ["MAP\tmap=r2:turbo~5"])
+
+for bad, why in (("r2:turbo~0",  "zero period on hold-modifier turbo"),
+                 ("r2:turbo~31", "period above ceiling on hold-modifier turbo")):
+    send("SETMAP\tmap=" + bad); got = drain()
+    check("refused, unchanged: " + why, got,
+          ["ERROR\tcode=bad_map\tmsg=" + bad, "MAP\tmap=r2:turbo~5"])
+
+send("SETMAP\tmap=identity")
+check("identity clears hold-modifier turbo too", drain(), ["MAP\tmap=identity"])
+
 # Display mode. RUNNING already emitted one, so drain before asking.
 drain(0.5)
 send("DISPLAY"); got = drain()

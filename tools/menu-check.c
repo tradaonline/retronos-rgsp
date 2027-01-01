@@ -2982,11 +2982,18 @@ static void ctl_tab(void)
 	ck(k > 0 && rows[k].live && !strcmp(val(&rows[k]), "Stick On/Off") && !vcol[k],
 	   "ct_stick_psp: R2 is a live row, Stick On/Off, its default and so not changed");
 	nch = ct_choices(&m, RM_R2, ch, 32);
-	ck(nch == 15 && ch[13].to == RM_STICK_TOGGLE && ch[14].to == RM_STICK_HOLD && ch[12].to == RM_NONE,
-	   "R2's choices: four faces, L, R, Start, Select, four turbos, Nothing, then the stick's two");
-	ck(ct_choices(&m, RM_SELECT, ch, 32) == 13, "SELECT is offered no stick: it holds the hotkeys");
+	ck(nch == 16 && ch[13].to == RM_STICK_TOGGLE && ch[14].to == RM_STICK_HOLD &&
+	   ch[15].to == RM_TURBO_HOLD && ch[12].to == RM_NONE,
+	   "R2's choices: four faces, L, R, Start, Select, four turbos, Nothing, the stick's two, then Turbo While Held");
+	{
+		char tsay[64];
+		ctl_remap_say("PSP", NULL, NULL, ch[15], tsay, sizeof tsay);
+		ck(!strcmp(tsay, "Turbo While Held"), "Turbo While Held label");
+	}
+	ck(ct_choices(&m, RM_SELECT, ch, 32) == 13, "SELECT is offered no stick or turbo hold: it holds the hotkeys");
 	m.stick_offered = false;
-	ck(ct_choices(&m, RM_R2, ch, 32) == 13, "and a system with no stick offers none");
+	nch = ct_choices(&m, RM_R2, ch, 32);
+	ck(nch == 14 && ch[13].to == RM_TURBO_HOLD, "and a system with no stick offers Turbo While Held alone");
 	m.stick_offered = true;
 	ck(ct_step(&m, CT_BUTTON + RM_R2, +1) && m.cur.b[RM_R2].to == RM_STICK_HOLD,
 	   "Right on R2: Stick While Held");

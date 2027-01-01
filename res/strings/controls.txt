@@ -1732,6 +1732,18 @@ ja = 押す間スティック
 it = Levetta se tenuto
 vi = Giữ: cần analog
 
+[controls.turbo_hold]
+note = A choice for a button on the Controls tab, beside controls.stick_hold: while the button is held, any held action button fires repeatedly (turbo), and stops as soon as either is released.
+en = Turbo While Held
+zh-Hans = 按住连发
+es = Mantén: turbo
+pt-BR = Segure: turbo
+fr = Turbo si maintenu
+de = Turbo beim Halten
+ja = 押す間連射
+it = Turbo se tenuto
+vi = Giữ: Turbo
+
 [controls.pick_gives]
 note = The foot of a button's list of choices on the Controls tab, under a rule, for the choice under the cursor: the first %s the handheld's button as printed (Y), the second the choice (Cross, Turbo B, Nothing). One line, the panel's width (about 760 units).
 en = %s gives %s.

@@ -159,6 +159,47 @@ static void stick_choices(void)
 	       "stick_choices");
 }
 
+/* Hold-modifier turbo (`r2:turbo` / `r2:turbo~N`) */
+static void turbo_hold_map(void)
+{
+	rm_table def, t;
+	int targets[RT_COUNT];
+	char out[256];
+	bool ok;
+
+	t = parsed("r2:turbo");
+	ok = t.b[RM_R2].to == RM_TURBO_HOLD && t.b[RM_R2].turbo == 0;
+	rm_format(&t, out, sizeof out);
+	ok = ok && !strcmp(out, "r2:turbo");
+	t = parsed("r2:turbo~3");
+	rm_format(&t, out, sizeof out);
+	ok = ok && t.b[RM_R2].to == RM_TURBO_HOLD && t.b[RM_R2].turbo == 0 && !strcmp(out, "r2:turbo");
+	t = parsed("r2:turbo~5");
+	rm_format(&t, out, sizeof out);
+	ok = ok && t.b[RM_R2].to == RM_TURBO_HOLD && t.b[RM_R2].turbo == 5 && !strcmp(out, "r2:turbo~5");
+	ok = ok && !rm_parse("r2:turbo~0", &t) && !rm_parse("r2:turbo~31", &t) && !rm_parse("r2:turbos", &t);
+	/* store / load round-trip */
+	rm_identity(&def);
+	t = parsed("r2:turbo");
+	rm_store(&def, &t, out, sizeof out);
+	ok = ok && !strcmp(out, "1;r2:turbo") && rm_load(&def, out, &t) && t.b[RM_R2].to == RM_TURBO_HOLD;
+	t = parsed("l2:turbo~5");
+	rm_store(&def, &t, out, sizeof out);
+	ok = ok && !strcmp(out, "1;l2:turbo~5") && rm_load(&def, out, &t) &&
+	     t.b[RM_L2].to == RM_TURBO_HOLD && t.b[RM_L2].turbo == 5;
+	/* clearing r2:turbo loses no game button */
+	def = parsed("r2:turbo");
+	rm_set(&t, &def, RM_R2, (rm_choice){ RM_NONE, 0 });
+	ok = ok && rm_unreached(&def, &t, targets, RT_COUNT) == 0;
+	/* PICO-8 pad line ignores RM_TURBO_HOLD */
+	{
+		const dev_sdl_pad pad = PIXEL2_SDL_PAD;
+		ok = ok && p8_pad_line(&def, &pad, out, sizeof out) && !strstr(out, "turbo") &&
+		     !strstr(out, "righttrigger:b7");
+	}
+	report(ok, "turbo_hold_map");
+}
+
 /* Two buttons on one game button (issue #305): rm_share gives a button a
  * target with no swap, a step off a shared row swaps as ever, and a game
  * button no button gives still warns */
@@ -908,6 +949,7 @@ int main(void)
 	steps_do_not_pile();
 	none_warns();
 	stick_choices();
+	turbo_hold_map();
 	share_rules();
 	store_equal_is_empty();
 	store_load_roundtrip();

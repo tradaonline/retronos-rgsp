@@ -72,6 +72,24 @@ static bool read_pair(const char *p, size_t n, int *button, rm_choice *c)
 		c->to = tn == 5 ? RM_STICK_TOGGLE : RM_STICK_HOLD;
 		return true;
 	}
+	/* Hold-modifier turbo (`r2:turbo` or `r2:turbo~N`) */
+	if (tn == 5 && !strncmp(to, "turbo", 5)) {
+		if (tilde) {
+			char num[8];
+			size_t dn = n - (size_t)(tilde + 1 - p);
+			char *end;
+			long v;
+
+			if (dn == 0 || dn >= sizeof num) return false;
+			memcpy(num, tilde + 1, dn);
+			num[dn] = '\0';
+			v = strtol(num, &end, 10);
+			if (*end || v < 1 || v > TURBO_MAX) return false;
+			c->turbo = (unsigned char)(v == RM_TURBO ? 0 : v);
+		}
+		c->to = RM_TURBO_HOLD;
+		return true;
+	}
 	t = index_of(TO, RT_COUNT, to, tn);
 	if (t < 0) return false;
 	if (tilde) {
@@ -161,7 +179,12 @@ static size_t put_pair(char *out, size_t n, size_t at, int button, rm_choice c)
 	int w;
 
 	if (at >= n) return at;
-	if (c.to == RM_NONE || RM_IS_STICK(c.to))
+	if (c.to == RM_TURBO_HOLD) {
+		if (c.turbo && c.turbo != RM_TURBO)
+			w = snprintf(out + at, n - at, "%s%s:turbo~%d", at ? "," : "", FROM[button], c.turbo);
+		else
+			w = snprintf(out + at, n - at, "%s%s:turbo", at ? "," : "", FROM[button]);
+	} else if (c.to == RM_NONE || RM_IS_STICK(c.to))
 		w = snprintf(out + at, n - at, "%s%s:%s", at ? "," : "", FROM[button],
 		             c.to == RM_NONE ? "none" : c.to == RM_STICK_TOGGLE ? "stick" : "stickhold");
 	else if (c.turbo)

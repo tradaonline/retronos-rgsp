@@ -985,6 +985,36 @@ static int  turbo_period[DIATOM_BTN_COUNT];
 static long turbo_anchor[DIATOM_BTN_COUNT];
 static uint32_t turbo_prev;      /* held mask at the previous poll, for edges */
 
+/* Hold-modifier turbo (`r2:turbo` or `r2:turbo~N`): while this button is held
+ * (and not hidden by a SELECT hotkey chord), eligible held action buttons
+ * pulse at `turbo_mod_period` half-period frames and the modifier itself is
+ * hidden from the core. D-pad, START, SELECT, MENU, and analog clicks are
+ * excluded so movement and pause never stutter. */
+#define TURBO_MOD_DEFAULT 3
+#define TURBO_MOD_ELIGIBLE ( \
+	DIATOM_BIT(DIATOM_BTN_A) | DIATOM_BIT(DIATOM_BTN_B) | \
+	DIATOM_BIT(DIATOM_BTN_X) | DIATOM_BIT(DIATOM_BTN_Y) | \
+	DIATOM_BIT(DIATOM_BTN_L1) | DIATOM_BIT(DIATOM_BTN_R1) | \
+	DIATOM_BIT(DIATOM_BTN_L2) | DIATOM_BIT(DIATOM_BTN_R2))
+static int turbo_mod_period[DIATOM_BTN_COUNT];
+
+static int active_turbo_mod_period(uint32_t state)
+{
+	int b;
+
+	for (b = 0; b < DIATOM_BTN_COUNT; b++)
+		if (turbo_mod_period[b] && (state & DIATOM_BIT(b)))
+			return turbo_mod_period[b];
+	return 0;
+}
+
+static int effective_turbo_period(int b, int mod_p)
+{
+	if (turbo_period[b]) return turbo_period[b];
+	if (mod_p && (TURBO_MOD_ELIGIBLE & DIATOM_BIT(b))) return mod_p;
+	return 0;
+}
+
 /* Advanced once per frame by cb_input_poll, which libretro guarantees is called
  * once per retro_run before any input_state query. That makes it exactly the
  * right clock for pulsing input, and means no frame number has to be plumbed in
@@ -1089,11 +1119,21 @@ static void turbo_tick(void)
 		g_stick_sel = stick_turn(&g_stick, pad, g_stick_was);
 		g_stick_was = pad;
 	}
-	for (b = 0; b < DIATOM_BTN_COUNT; b++)
-		if (turbo_period[b] &&
-		    (held & DIATOM_BIT(b)) && !(turbo_prev & DIATOM_BIT(b)))
-			turbo_anchor[b] = g_input_frame;
-	turbo_prev = held;
+	{
+		int mod_p = active_turbo_mod_period(held);
+		uint32_t next_prev = 0;
+
+		for (b = 0; b < DIATOM_BTN_COUNT; b++) {
+			int eff_p = effective_turbo_period(b, mod_p);
+
+			if (eff_p && (held & DIATOM_BIT(b))) {
+				next_prev |= DIATOM_BIT(b);
+				if (!(turbo_prev & DIATOM_BIT(b)))
+					turbo_anchor[b] = g_input_frame;
+			}
+		}
+		turbo_prev = next_prev;
+	}
 }
 
 /* RUN resets the map. Diatom is resident, so without this a table sent for one
@@ -1108,6 +1148,7 @@ void diatom_input_reset_map(void)
 	g_stick_tog_keys = g_stick_hold_keys = 0;
 	g_stick_holding = false;
 	memset(turbo_period, 0, sizeof turbo_period);
+	memset(turbo_mod_period, 0, sizeof turbo_mod_period);
 	memset(turbo_anchor, 0, sizeof turbo_anchor);
 	turbo_prev = 0;
 	relabel();
@@ -1165,7 +1206,7 @@ uint32_t diatom_input_stick_keys(uint32_t *hold)
  * is hard to diagnose, so a single bad pair rejects the message. */
 bool diatom_input_set_map(const char *spec)
 {
-	int next[DIATOM_BTN_COUNT], next_period[DIATOM_BTN_COUNT];
+	int next[DIATOM_BTN_COUNT], next_period[DIATOM_BTN_COUNT], next_mod[DIATOM_BTN_COUNT];
 	int next_shift[DIATOM_BTN_COUNT], next_src = -1;
 	bool next_set[DIATOM_BTN_COUNT];
 	uint32_t next_tog = 0, next_hold = 0;
@@ -1182,6 +1223,7 @@ bool diatom_input_set_map(const char *spec)
 	 * neither the requested map nor the one the launcher still believes in. */
 	memcpy(next, identity_map, sizeof next);
 	memset(next_period, 0, sizeof next_period);
+	memset(next_mod, 0, sizeof next_mod);
 	memset(next_set, 0, sizeof next_set);
 	memset(next_shift, 0, sizeof next_shift);
 	snprintf(buf, sizeof buf, "%s", spec);
@@ -1257,6 +1299,13 @@ bool diatom_input_set_map(const char *spec)
 			else          next_tog |= DIATOM_BIT(from);
 			continue;
 		}
+		/* Hold-modifier turbo (`r2:turbo` or `r2:turbo~N`): hidden from the
+		 * core, pulses held action buttons while held */
+		if (!strcmp(colon + 1, "turbo")) {
+			next[from] = -1;
+			next_mod[from] = period ? period : TURBO_MOD_DEFAULT;
+			continue;
+		}
 		to = button_by_name(colon + 1);
 		if (to < 0 || to == DIATOM_BTN_MENU) return false;
 		next[from] = identity_map[to];
@@ -1265,6 +1314,7 @@ bool diatom_input_set_map(const char *spec)
 
 	memcpy(button_map, next, sizeof button_map);
 	memcpy(turbo_period, next_period, sizeof turbo_period);
+	memcpy(turbo_mod_period, next_mod, sizeof turbo_mod_period);
 	g_stick_tog_keys = next_tog;
 	g_stick_hold_keys = next_hold;
 	if (!next_hold) g_stick_holding = false;
@@ -1307,7 +1357,17 @@ void diatom_input_emit_map(void)
 		const char *to = "none";
 		int t;
 
-		if (button_map[b] == identity_map[b] && !turbo_period[b]) continue;
+		if (button_map[b] == identity_map[b] && !turbo_period[b] && !turbo_mod_period[b]) continue;
+		if (turbo_mod_period[b]) {
+			if (turbo_mod_period[b] == TURBO_MOD_DEFAULT)
+				n += (size_t)snprintf(out + n, sizeof out - n, "%s%s:turbo",
+				                      n ? "," : "", button_names[b]);
+			else
+				n += (size_t)snprintf(out + n, sizeof out - n, "%s%s:turbo~%d",
+				                      n ? "," : "", button_names[b], turbo_mod_period[b]);
+			if (n >= sizeof out) break;
+			continue;
+		}
 		for (t = 0; t < DIATOM_BTN_COUNT; t++)
 			if (button_map[b] >= 0 && identity_map[t] == button_map[b]) {
 				to = button_names[t];
@@ -1370,9 +1430,10 @@ uint16_t diatom_env_local_joypad_mask(void)
 	int b;
 
 	if (g_stick_on && !stick_dpad_now() && !g_stick_both) state &= ~STICK_DPAD;
+	const int mod_p = active_turbo_mod_period(state);
 	layer = shift_src >= 0 && (state & DIATOM_BIT(shift_src));
 	for (b = 0; b < DIATOM_BTN_COUNT; b++) {
-		int target;
+		int target, p;
 		if (layer && shift_set[b]) {
 			target = shift_map[b];
 			if (target >= 0 && target <= 15 && (state & DIATOM_BIT(b)))
@@ -1381,7 +1442,8 @@ uint16_t diatom_env_local_joypad_mask(void)
 		}
 		target = button_map[b];
 		if (target < 0 || target > 15 || !(state & DIATOM_BIT(b))) continue;
-		if (!turbo_period[b] || (((g_input_frame - turbo_anchor[b]) / turbo_period[b]) % 2 == 0))
+		p = effective_turbo_period(b, mod_p);
+		if (!p || (((g_input_frame - turbo_anchor[b]) / p) % 2 == 0))
 			mask |= (uint16_t)(1u << target);
 	}
 	return mask;
@@ -1488,16 +1550,20 @@ static int16_t cb_input_state(unsigned port, unsigned device,
 	 */
 	{
 		/* The layer, while its button is held as the game sees it */
+		const int mod_p = active_turbo_mod_period(state);
 		const bool layer = shift_src >= 0 && (state & DIATOM_BIT(shift_src));
 
 		for (b = 0; b < DIATOM_BTN_COUNT; b++) {
+			int p;
+
 			if (layer && shift_set[b]) {
 				if (shift_map[b] == (int)id && (state & DIATOM_BIT(b))) return 1;
 				continue;
 			}
 			if (button_map[b] != (int)id || !(state & DIATOM_BIT(b))) continue;
-			if (!turbo_period[b]) return 1;
-			if (((g_input_frame - turbo_anchor[b]) / turbo_period[b]) % 2 == 0)
+			p = effective_turbo_period(b, mod_p);
+			if (!p) return 1;
+			if (((g_input_frame - turbo_anchor[b]) / p) % 2 == 0)
 				return 1;
 		}
 	}
