@@ -1,0 +1,99 @@
+Skip redundant full-buffer glClear(GL_DEPTH_BUFFER_BIT) calls when the depth
+buffer has already been cleared and nothing has drawn into, bound, deleted,
+modified attachments of, or blitted into the active framebuffer since.
+
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_ContextImpl.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_ContextImpl.cpp
+@@ -28,6 +28,8 @@
+ 
+ using namespace opengl;
+ 
++static bool s_depthClean = false;
++
+ ContextImpl::ContextImpl()
+ 	: m_clampMode(graphics::ClampMode::ClippingEnabled)
+ {
+@@ -40,6 +42,7 @@
+ 
+ void ContextImpl::init()
+ {
++	s_depthClean = false;
+ 	m_clampMode = graphics::ClampMode::ClippingEnabled;
+ 	m_glInfo.init();
+ 
+@@ -85,6 +88,7 @@
+ 
+ void ContextImpl::destroy()
+ {
++	s_depthClean = false;
+ 	m_createTexture.reset();
+ 	m_init2DTexture.reset();
+ 	m_set2DTextureParameters.reset();
+@@ -207,14 +211,17 @@
+ 
+ void ContextImpl::clearDepthBuffer()
+ {
++	if (s_depthClean)
++		return;
+ 	CachedEnable * enableScissor = m_cachedFunctions->getCachedEnable(graphics::enable::SCISSOR_TEST);
+ 	CachedDepthMask * depthMask = m_cachedFunctions->getCachedDepthMask();
+ 	enableScissor->enable(false);
+ 
+ 	depthMask->setDepthMask(true);
+ 	glClear(GL_DEPTH_BUFFER_BIT);
+ 
+ 	enableScissor->enable(true);
++	s_depthClean = true;
+ }
+ 
+ void ContextImpl::setPolygonOffset(f32 _factor, f32 _units)
+@@ -328,6 +335,7 @@
+ 
+ void ContextImpl::deleteFramebuffer(graphics::ObjectHandle _name)
+ {
++	s_depthClean = false;
+ 	u32 fbo(_name);
+ 	if (fbo != 0) {
+ 		glDeleteFramebuffers(1, &fbo);
+@@ -337,6 +345,7 @@
+ 
+ void ContextImpl::bindFramebuffer(graphics::BufferTargetParam _target, graphics::ObjectHandle _name)
+ {
++	s_depthClean = false;
+ 	if (m_glInfo.renderer == Renderer::VideoCore) {
+ 		CachedDepthMask * depthMask = m_cachedFunctions->getCachedDepthMask();
+ 		depthMask->setDepthMask(true);
+@@ -357,11 +366,13 @@
+ 
+ void ContextImpl::addFrameBufferRenderTarget(const graphics::Context::FrameBufferRenderTarget & _params)
+ {
++	s_depthClean = false;
+ 	m_addFramebufferRenderTarget->addFrameBufferRenderTarget(_params);
+ }
+ 
+ bool ContextImpl::blitFramebuffers(const graphics::Context::BlitFramebuffersParams & _params)
+ {
++	s_depthClean = false;
+ 	return m_blitFramebuffers->blitFramebuffers(_params);
+ }
+ 
+@@ -495,16 +506,19 @@
+ 
+ void ContextImpl::drawTriangles(const graphics::Context::DrawTriangleParameters & _params)
+ {
++	s_depthClean = false;
+ 	m_graphicsDrawer->drawTriangles(_params);
+ }
+ 
+ void ContextImpl::drawRects(const graphics::Context::DrawRectParameters & _params)
+ {
++	s_depthClean = false;
+ 	m_graphicsDrawer->drawRects(_params);
+ }
+ 
+ void ContextImpl::drawLine(f32 _width, SPVertex * _vertices)
+ {
++	s_depthClean = false;
+ 	m_graphicsDrawer->drawLine(_width, _vertices);
+ }
+ 

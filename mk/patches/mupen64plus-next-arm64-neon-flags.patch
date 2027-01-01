@@ -1,0 +1,37 @@
+Enable NEON vector optimizations (3DMathNeon, gSPNeon, -D__NEON_OPT) on
+arm64_cortex_a53_gles3 while keeping out the 32-bit-only ARM flags
+(-mvectorize-with-neon-quad) and 32-bit ARM audio assembly (.S) files.
+
+--- a/Makefile
++++ b/Makefile
+@@ -361,6 +361,7 @@
+    LDFLAGS += -shared -Wl,--version-script=$(LIBRETRO_DIR)/link.T -Wl,--no-undefined -ldl
+    GL_LIB := -lGLESv2
+    WITH_DYNAREC := aarch64
++   HAVE_NEON = 1
+    CPUFLAGS += -mcpu=cortex-a53 -mtune=cortex-a53
+    GLES3 = 1
+    COREFLAGS += -DOS_LINUX
+@@ -639,7 +640,7 @@
+ 
+ ifeq ($(HAVE_NEON), 1)
+    COREFLAGS += -DHAVE_NEON -D__ARM_NEON__ -D__NEON_OPT -ftree-vectorize -funsafe-math-optimizations -fno-finite-math-only -DUSE_SSE2NEON
+-   ifeq (,$(filter $(platform),ios-arm64 tvos-arm64))
++   ifeq (,$(filter $(platform),ios-arm64 tvos-arm64 arm64_cortex_a53_gles3))
+       COREFLAGS += -mvectorize-with-neon-quad -ftree-vectorizer-verbose=2
+    endif
+ endif
+--- a/Makefile.common
++++ b/Makefile.common
+@@ -477,9 +477,11 @@
+ 	SOURCES_CXX   += $(VIDEODIR_GLIDEN64)/src/Neon/3DMathNeon.cpp \
+ 						  $(VIDEODIR_GLIDEN64)/src/Neon/gSPNeon.cpp
+ 
++ifeq (,$(filter $(platform),arm64_cortex_a53_gles3))
+ 	SOURCES_ASM += $(LIBRETRO_COMM_DIR)/audio/conversion/float_to_s16_neon.S \
+ 						$(LIBRETRO_COMM_DIR)/audio/conversion/s16_to_float_neon.S \
+ 						$(LIBRETRO_COMM_DIR)/audio/resampler/drivers/sinc_resampler_neon.S
++endif
+ else
+ 	SOURCES_CXX   += $(VIDEODIR_GLIDEN64)/src/3DMath.cpp
+ endif

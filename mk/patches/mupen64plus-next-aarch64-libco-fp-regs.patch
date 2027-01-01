@@ -1,0 +1,46 @@
+Save and restore AAPCS64 callee-saved floating-point registers d8-d15 across
+libco coroutine switches. Without them, floating-point state held across
+co_switch() in mupen64plus-next on AArch64 is silently clobbered.
+
+co_active_buffer has 64 uint64_t slots (512 bytes) and co_create allocates
+size + 512 bytes, so d8-d15 fit cleanly at byte offsets 176..239.
+
+--- a/libretro-common/libco/aarch64.c
++++ b/libretro-common/libco/aarch64.c
+@@ -39,6 +39,10 @@
+       "  stp x28, x29, [x1, #144]\n"
+       "  mov x16, sp\n"
+       "  stp x16, x30, [x1, #160]\n"
++      "  stp d8,  d9,  [x1, #176]\n"
++      "  stp d10, d11, [x1, #192]\n"
++      "  stp d12, d13, [x1, #208]\n"
++      "  stp d14, d15, [x1, #224]\n"
+ 
+       "  ldp x8,  x9,  [x0]\n"
+       "  ldp x10, x11, [x0, #16]\n"
+@@ -50,6 +54,10 @@
+       "  ldp x26, x27, [x0, #128]\n"
+       "  ldp x28, x29, [x0, #144]\n"
+       "  ldp x16, x17, [x0, #160]\n"
++      "  ldp d8,  d9,  [x0, #176]\n"
++      "  ldp d10, d11, [x0, #192]\n"
++      "  ldp d12, d13, [x0, #208]\n"
++      "  ldp d14, d15, [x0, #224]\n"
+       "  mov sp, x16\n"
+       "  br x17\n"
+     );
+@@ -100,6 +108,14 @@
+    ptr[20] = (uintptr_t)ptr + size + 512 - 16; /* x30, stack pointer */
+    ptr[19] = ptr[20]; /* x29, frame pointer */
+    ptr[21] = (uintptr_t)entrypoint; /* PC (link register x31 gets saved here). */
++   ptr[22] = 0; /* d8  */
++   ptr[23] = 0; /* d9  */
++   ptr[24] = 0; /* d10 */
++   ptr[25] = 0; /* d11 */
++   ptr[26] = 0; /* d12 */
++   ptr[27] = 0; /* d13 */
++   ptr[28] = 0; /* d14 */
++   ptr[29] = 0; /* d15 */
+    return handle;
+ }
+ 

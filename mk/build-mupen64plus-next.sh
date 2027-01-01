@@ -30,11 +30,11 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SRC=${1:-/tmp/zyperos-mupen64plus-next}
 PIN=f275caf4b2bfa1e6d1c51636746ea793f3d80320   # libretro/mupen64plus-libretro-nx, ROCKNIX's mupen64plus-nx-lr pin
 TAR_SHA=1810b7bbdc4abfdeee8a9f7f99c4a91dab601a228935802317c25a43d7cf9dbb
-SHA=4d54a1878e98a4d2ea6ca3795762d3994a772440e2ea44558f1594913d156b45
+SHA=178dd1b3fbb05346bda518bc5f4b5deb289cdea23bd5b7854603c081f6454bf7
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
 command -v curl   >/dev/null || { echo "need curl" >&2; exit 1; }
-docker build --platform linux/arm64 -q -f "$ROOT/mk/flycast2021.Dockerfile" -t zyperos-flycast2021 "$ROOT/mk" >/dev/null
+docker build -q -f "$ROOT/mk/cmake-cores-cross.Dockerfile" -t zyperos-cmake-cores-cross "$ROOT/mk" >/dev/null
 
 mkdir -p "$SRC"
 TAR="$SRC/mupen64plus-libretro-nx-$PIN.tar.gz"
@@ -44,21 +44,25 @@ GOT=$(shasum -a 256 "$TAR" | cut -d' ' -f1)
 rm -rf "$SRC/mupen64plus-libretro-nx-$PIN"
 tar -xzf "$TAR" -C "$SRC"
 (cd "$SRC/mupen64plus-libretro-nx-$PIN" &&
- patch -s -p1 < "$ROOT/mk/patches/mupen64plus-next-new-frame-swap.patch")
+ for p in "$ROOT/mk/patches/mupen64plus-next-"*.patch; do
+ 	patch -s -p1 < "$p"
+ done)
 
-docker run --rm --platform linux/arm64 -v "$SRC/mupen64plus-libretro-nx-$PIN:/src" -w /src \
-	zyperos-flycast2021 bash -c '
+docker run --rm --init --cpus=4 -v "$SRC/mupen64plus-libretro-nx-$PIN:/src" -w /src \
+	zyperos-cmake-cores-cross nice -n 15 bash -c '
 set -e
-make -j3 platform=arm64_cortex_a53_gles3 GIT_VERSION=" f275caf" >/dev/null
+make -j4 platform=arm64_cortex_a53_gles3 \
+	CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ AR=aarch64-linux-gnu-ar \
+	GIT_VERSION=" f275caf" >/dev/null
 so=mupen64plus_next_libretro.so
-strip --strip-unneeded $so
+aarch64-linux-gnu-strip --strip-unneeded $so
 # OpenGL ES and EGL functions are unversioned and come from libGLESv2 and
 # libEGL, which the core names (NEEDED: GLideN64 looks its GL functions up
 # with eglGetProcAddress); anything else unversioned would not resolve
-[ "$(nm -D -u $so | grep -v " w " | grep -v "@" | grep -vc " e\{0,1\}gl[A-Z]")" = 0 ] \
-  || { nm -D -u $so | grep -v " w " | grep -v "@" | grep -v " e\{0,1\}gl[A-Z]" >&2;
+[ "$(aarch64-linux-gnu-nm -D -u $so | grep -v " w " | grep -v "@" | grep -vc " e\{0,1\}gl[A-Z]")" = 0 ] \
+  || { aarch64-linux-gnu-nm -D -u $so | grep -v " w " | grep -v "@" | grep -v " e\{0,1\}gl[A-Z]" >&2;
        echo "!! undefined symbols - the core will not dlopen" >&2; exit 1; }
-'
+' < /dev/null
 SO="$SRC/mupen64plus-libretro-nx-$PIN/mupen64plus_next_libretro.so"
 GOT=$(shasum -a 256 "$SO" | cut -d' ' -f1)
 if [ "$GOT" != "$SHA" ]; then

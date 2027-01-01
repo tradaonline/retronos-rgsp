@@ -3082,6 +3082,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * the clocks it holds at their tops for the rest of the game, and the
 	 * port's count at the game's start, for the summary */
 	flipwatch fw;
+	pace_even even;
 	bool     held = false;
 	unsigned missed0 = 0;
 	long     locked_at = 0;     /* frame the current rect was computed on */
@@ -3520,6 +3521,7 @@ static int run_session_inner(const diatom_session *sn)
 	step_t0 = t_start;
 	missed0 = diatom_port_refreshes_missed();
 	flipwatch_begin(&fw, missed0, t_start);
+	pace_even_reset(&even);
 	step_drop0 = diatom_audio_dropped();
 	/* What runs, for a tool on the device (now.h): from here until
 	 * run_session's end, paused or not */
@@ -3544,7 +3546,10 @@ static int run_session_inner(const diatom_session *sn)
 		 * what presenting costs, whichever comes first. The present cost is the
 		 * running average, so a cheaper display mode buys speed by itself. */
 		const bool fast = g_speed_ix > 0 && !diatom_netplay_busy();
-		const int periods = fast ? 2 : 1;
+		const bool even_ok = !fast && !sound_paced && diatom_hw_active() &&
+		                     !diatom_netplay_busy() && !g_dual;
+		if (!even_ok) pace_even_reset(&even);
+		int periods = fast ? 2 : (even_ok ? pace_even_batch(&even) : 1);
 		double np_pace_adj = 0.0;
 		bool np_skip_frame = false;
 		/* Fast, at the top clock; see diatom_port_fast_clock. Every ceiling
@@ -3763,6 +3768,7 @@ static int run_session_inner(const diatom_session *sn)
 			if (shown) shown_us = shown_us > 0.0 ? shown_us + (cost - shown_us) / 8.0 : cost;
 			else       unshown_us = unshown_us + (cost - unshown_us) / 8.0;
 			if (unshown_us <= 0.0) unshown_us = shown_us;
+			if (even_ok) pace_even_note(&even, g_frame_pic, cost, frame_us);
 
 			if (skips) {
 				if (!shown) fast_unshown++;
@@ -3770,7 +3776,13 @@ static int run_session_inner(const diatom_session *sn)
 			} else {
 				double spent;
 
-				if (!fast || ran >= speed_half()) break;
+				if (!fast) {
+					if (ran >= periods || g_frame_pic || pace_even_batch(&even) <= 1 ||
+					    (sn->limit > 0 && frames >= sn->limit))
+						break;
+					continue;
+				}
+				if (ran >= speed_half()) break;
 				if (sn->limit > 0 && frames >= sn->limit) break;
 				/* The turn's periods first, as above: a step the device
 				 * cannot reach runs at 1x, never under it */
@@ -3779,6 +3791,7 @@ static int run_session_inner(const diatom_session *sn)
 				if (spent + spent / ran > budget) break;
 			}
 		}
+		if (!fast && ran > 0) periods = ran;
 		step_frames += ran;
 		turn_short = fast && ran < speed_half();
 		if (fast) step_sleep.turns++;
@@ -4202,6 +4215,7 @@ static int run_session_inner(const diatom_session *sn)
 					 * loop believes it is thousands of frames late and spends the
 					 * next second catching up. */
 					next_us = (double)diatom_port_now_us();
+					pace_even_reset(&even);
 					g_turn_sound = 0;
 					sound_debt_us = 0.0;
 					{

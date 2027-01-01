@@ -112,4 +112,28 @@ double pace_lock_ratio(double refresh_hz, double core_fps);
 double pace_phase_step(double start_us, double vblank_us, double period_us,
                        double target_us, double gain, double max_us);
 
+/* Even-beat pacing for heavy 30/20 fps GPU games: when a game steadily
+ * produces one new picture every 2 or 3 frames and each picture frame takes
+ * >85% of a refresh, run `gap` frames per turn so the heavy picture gets the
+ * full multi-refresh window instead of straddling vblank boundaries (1-3-1-3
+ * judder). Disengages below 60% cost or on any cadence change so light games
+ * keep single-frame input latency. */
+#define PACE_EVEN_STEADY   4
+#define PACE_EVEN_GAP_MAX  3
+#define PACE_EVEN_HEAVY    0.85
+#define PACE_EVEN_LIGHT    0.60
+#define PACE_EVEN_CAP      2.0
+
+typedef struct {
+	int    gap;
+	int    same;
+	int    since;
+	double pic_us;
+	bool   on;
+} pace_even;
+
+void pace_even_reset(pace_even *e);
+void pace_even_note(pace_even *e, bool pic, double cost_us, double period_us);
+int  pace_even_batch(const pace_even *e);
+
 #endif

@@ -1,0 +1,20 @@
+From: Retronos
+Subject: [PATCH] alsa: disable SDL_ALSA_HOTPLUG_THREAD
+
+SDL's ALSA backend spawns SDLHotplugALSA in every process that initializes
+audio, waking every 100 ms and re-enumerating PCM hints every 5 s. On fixed
+handheld hardware with a single audio codec (Bluetooth routed via default
+PCM), disabling the hotplug thread eliminates ~10 wakeups/s and idle CPU
+overhead while keeping startup device detection intact.
+
+--- a/src/audio/alsa/SDL_alsa_audio.c
++++ b/src/audio/alsa/SDL_alsa_audio.c
+@@ -28,7 +28,7 @@
+ 
+ /* without the thread, you will detect devices on startup, but will not get futher hotplug events. But that might be okay. */
+ #ifndef SDL_ALSA_HOTPLUG_THREAD
+-#define SDL_ALSA_HOTPLUG_THREAD 1
++#define SDL_ALSA_HOTPLUG_THREAD 0
+ #endif
+ 
+ /* Allow access to a raw mixing buffer */

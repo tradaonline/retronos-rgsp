@@ -447,6 +447,68 @@ int main(void)
 	ck(!pace_present_undrawn(true, true, true), "fast forward: only a turn's last frame, as before");
 	ck(!pace_present_undrawn(true, false, false), "no frameskip=late: as before");
 
+	/* Even-beat pacing for heavy 30/20 fps GPU games */
+	{
+		const double P = 16666.7;
+		pace_even ev;
+		int i;
+
+		/* 60 fps heavy: never activates */
+		pace_even_reset(&ev);
+		for (i = 0; i < 12; i++) pace_even_note(&ev, true, 15500.0, P);
+		ck(pace_even_batch(&ev) == 1, "even: 60 fps heavy stays batch 1");
+
+		/* 30 fps light: never activates */
+		pace_even_reset(&ev);
+		for (i = 0; i < 12; i++) {
+			pace_even_note(&ev, true, 5000.0, P);
+			pace_even_note(&ev, false, 1000.0, P);
+		}
+		ck(pace_even_batch(&ev) == 1, "even: 30 fps light stays batch 1");
+
+		/* 30 fps heavy: activates after steady cadence, stays on */
+		pace_even_reset(&ev);
+		for (i = 0; i < 6; i++) {
+			pace_even_note(&ev, true, 15000.0, P);
+			pace_even_note(&ev, false, 1000.0, P);
+		}
+		ck(pace_even_batch(&ev) == 2, "even: 30 fps heavy activates batch 2");
+
+		/* Cooling down below 60% period disengages */
+		for (i = 0; i < 60; i++) {
+			pace_even_note(&ev, true, 5000.0, P);
+			pace_even_note(&ev, false, 1000.0, P);
+		}
+		ck(pace_even_batch(&ev) == 1, "even: cooling down disengages to batch 1");
+
+		/* 20 fps heavy: activates batch 3 */
+		pace_even_reset(&ev);
+		for (i = 0; i < 6; i++) {
+			pace_even_note(&ev, true, 15000.0, P);
+			pace_even_note(&ev, false, 1000.0, P);
+			pace_even_note(&ev, false, 1000.0, P);
+		}
+		ck(pace_even_batch(&ev) == 3, "even: 20 fps heavy activates batch 3");
+
+		/* Sudden switch from 20 fps to 60 fps disengages immediately */
+		pace_even_note(&ev, true, 15000.0, P);
+		pace_even_note(&ev, true, 15000.0, P);
+		ck(pace_even_batch(&ev) == 1, "even: cadence switch disengages immediately");
+
+		/* Single loading stall is clamped to 2 * period and preserves cadence */
+		pace_even_reset(&ev);
+		for (i = 0; i < 6; i++) {
+			pace_even_note(&ev, true, 15000.0, P);
+			pace_even_note(&ev, false, 1000.0, P);
+		}
+		ck(pace_even_batch(&ev) == 2, "even: steady 30 fps heavy before stall");
+		pace_even_note(&ev, true, 200000.0, P);
+		ck(ev.pic_us <= P * PACE_EVEN_CAP + 1.0, "even: stall cost clamped to 2 * period");
+		pace_even_note(&ev, false, 1000.0, P);
+		pace_even_note(&ev, true, 15000.0, P);
+		ck(pace_even_batch(&ev) == 2, "even: cadence preserved across single stall");
+	}
+
 	printf("%d passed, %d failed\n", g_pass, g_fail);
 	return g_fail ? 1 : 0;
 }
