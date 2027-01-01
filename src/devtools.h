@@ -117,6 +117,15 @@ bool devtools_meminfo(const char *text, long *total, long *avail, long *cached);
 /* A /proc/<pid>/status: its Name and its VmRSS in kB (0 for a kernel
  * thread, which has none); false where the text has no Name */
 bool devtools_proc_status(const char *text, char *name, size_t n, long *rss);
+/* Rating of a microSD card for handheld emulation performance from measured
+ * sequential read (tenths of MB/s), sequential write (tenths of MB/s), and
+ * average 4 KB sync write latency (tenths of ms, <=0 if unmeasured). */
+typedef enum {
+	DT_CARD_POOR = 0,
+	DT_CARD_GOOD = 1,
+	DT_CARD_EXCELLENT = 2
+} dt_card_grade;
+dt_card_grade devtools_card_grade(int read10, int write10, int sync10);
 /* Microvolts, microamps or millidegrees as power_supply and thermal write
  * them, as a number: false for none */
 bool devtools_long(const char *text, long *out);

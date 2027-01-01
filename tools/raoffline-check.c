@@ -239,7 +239,7 @@ int main(int argc, char **argv)
 
 	printf("raoffline: a network back, on the shelf\n");
 	g_online = true;
-	t += 2500;
+	t += 60500;
 	ra_flush_watch(t);
 	settle();
 	CHECK(log_lines() == 3, "the three that waited are sent: %d requests", log_lines());
@@ -287,7 +287,7 @@ int main(int argc, char **argv)
 	settle();
 	CHECK(chv_pending_count() == 1, "kept: %d", chv_pending_count());
 	setenv("STANDIN", "ok", 1);
-	t += 2500;
+	t += 60500;
 	ra_flush_watch(t);                   /* the network never went away */
 	settle();
 	CHECK(chv_pending_count() == 1, "not asked again at once: %d", chv_pending_count());

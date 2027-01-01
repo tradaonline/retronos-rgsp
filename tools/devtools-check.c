@@ -292,6 +292,18 @@ static void check_reads(void)
 	CHECK(devtools_proc_status("Name:\tkworker/0:1\nState:\tI\n", name, sizeof name, &rss) && rss == 0,
 	      "a kernel thread holds none");
 	CHECK(!devtools_proc_status("State:\tS\nXName:\tx\n", name, sizeof name, &rss), "no Name line, no process");
+	CHECK(devtools_card_grade(0, 200, 50) == DT_CARD_POOR, "zero read is poor");
+	CHECK(devtools_card_grade(400, 0, 50) == DT_CARD_POOR, "zero write is poor");
+	CHECK(devtools_card_grade(120, 150, 80) == DT_CARD_POOR, "slow read is poor");
+	CHECK(devtools_card_grade(400, 50, 80) == DT_CARD_POOR, "slow write is poor");
+	CHECK(devtools_card_grade(500, 250, 450) == DT_CARD_POOR, "high 4K sync latency is poor");
+	CHECK(devtools_card_grade(250, 120, 150) == DT_CARD_GOOD, "U1/Class 10 card is good");
+	CHECK(devtools_card_grade(500, 120, 100) == DT_CARD_GOOD, "fast read moderate write is good");
+	CHECK(devtools_card_grade(180, 80, 300) == DT_CARD_GOOD, "borderline good card");
+	CHECK(devtools_card_grade(550, 280, 45) == DT_CARD_EXCELLENT, "U3/A1/A2 card is excellent");
+	CHECK(devtools_card_grade(380, 200, 80) == DT_CARD_EXCELLENT, "DDR50 top card is excellent");
+	CHECK(devtools_card_grade(350, 180, 120) == DT_CARD_EXCELLENT, "borderline excellent card");
+	CHECK(devtools_card_grade(350, 180, 0) == DT_CARD_EXCELLENT, "unmeasured sync still excellent");
 	CHECK(devtools_long("-412000\n", &t) && t == -412000, "a current out of the battery");
 	CHECK(!devtools_long("", &t) && !devtools_long(NULL, &t), "no number, none read");
 	CHECK(devtools_contrast(0x000000, 0xffffff) == 2100 && devtools_contrast(0xffffff, 0x000000) == 2100,
@@ -419,7 +431,7 @@ static void check_pages(void)
 	 * pattern, a tone; every other A reads */
 	for (i = 0; i < nacts; i++)
 		if (acts[i].kind == DT_ACT_TEST)
-			CHECK(devtools_page_group(acts[i].page) == DT_OUTPUT || acts[i].page == DT_BUTTONS,
+			CHECK(devtools_page_group(acts[i].page) == DT_OUTPUT || acts[i].page == DT_BUTTONS || acts[i].page == DT_MEMORY,
 			      "%s's A is a test outside Output", devtools_page_name(acts[i].page));
 	/* GPIO reads only, as its page says (Read Only) */
 	for (i = 0; i < nacts; i++)

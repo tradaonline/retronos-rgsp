@@ -53,22 +53,22 @@ static void reset(void)
  * The dirty result is the request to draw; a stable state must not emit it. */
 static void deadlines(unsigned step, uint32_t start)
 {
-	for (unsigned phase = 1; phase <= 250; phase++) {
+	for (unsigned phase = 1; phase <= 1000; phase += 5) {
 		for (int plugged = 0; plugged <= 1; plugged++) {
 			battery_poll b = { 0 };
 			unsigned at = 0, draws = 0;
 			reset();
 			online = !plugged;
 			battery_poll_update(&b, start, read_battery);
-			for (unsigned t = step; t <= 1500; t += step) {
+			for (unsigned t = step; t <= 2500; t += step) {
 				if (t >= phase) online = plugged;
 				if (battery_poll_update(&b, start + t, read_battery)) {
 					draws++;
 					if (!at) at = t;
 				}
 			}
-			CHECK(at >= phase && at - phase <= 250,
-			      "plug/unplug redraw missed the 250 ms deadline");
+			CHECK(at >= phase && at - phase <= 1050,
+			      "plug/unplug redraw missed the 1050 ms deadline");
 			CHECK(draws == 1, "one cable change must request exactly one redraw");
 			CHECK(b.charging == (bool)plugged, "cached charger state is stale");
 			CHECK(capacity_reads == 1, "charger polling read capacity again");
@@ -92,9 +92,9 @@ static void stable(void)
 			draws += battery_poll_update(&b, t, read_battery);
 		}
 		CHECK(draws == 0, "stable battery requested extra redraws");
-		CHECK(capacity_reads == 3, "capacity did not keep its five-second interval");
-		CHECK(charger_reads > 3 && charger_reads <= 51,
-		      "charger reads must be frequent and bounded to five per second");
+		CHECK(capacity_reads == 2, "capacity did not keep its ten-second interval");
+		CHECK(charger_reads >= 2 && charger_reads <= 11,
+		      "charger reads must be bounded to one per second");
 	}
 }
 
@@ -104,27 +104,27 @@ static void capacity_and_errors(void)
 	reset();
 	battery_poll_update(&b, 0, read_battery);
 	capacity = 2;
-	CHECK(!battery_poll_update(&b, 4999, read_battery), "capacity changed before five seconds");
+	CHECK(!battery_poll_update(&b, 9999, read_battery), "capacity changed before ten seconds");
 	CHECK(b.pct == 50, "capacity cache was bypassed");
-	CHECK(battery_poll_update(&b, 5000, read_battery), "low capacity did not request a redraw");
+	CHECK(battery_poll_update(&b, 10000, read_battery), "low capacity did not request a redraw");
 	CHECK(b.valid && b.pct == 2 && !b.charging, "low battery reading was lost");
 	online = true;
-	CHECK(battery_poll_update(&b, 5200, read_battery), "plug did not clear the low battery mark");
+	CHECK(battery_poll_update(&b, 11000, read_battery), "plug did not clear the low battery mark");
 	CHECK(b.charging && b.pct == 2, "plug changed the cached capacity");
 	charger_ok = false;
-	CHECK(battery_poll_update(&b, 5400, read_battery), "failed read retained charging");
+	CHECK(battery_poll_update(&b, 12000, read_battery), "failed read retained charging");
 	CHECK(!b.charging && b.valid && b.pct == 2, "failed charger read hid the low battery");
-	CHECK(!battery_poll_update(&b, 5600, read_battery), "repeated failure requested another redraw");
+	CHECK(!battery_poll_update(&b, 13000, read_battery), "repeated failure requested another redraw");
 	charger_ok = true;
-	CHECK(battery_poll_update(&b, 5800, read_battery), "charger recovery did not request a redraw");
+	CHECK(battery_poll_update(&b, 14000, read_battery), "charger recovery did not request a redraw");
 	capacity_ok = false;
-	CHECK(battery_poll_update(&b, 10000, read_battery), "missing capacity did not clear the mark");
+	CHECK(battery_poll_update(&b, 20000, read_battery), "missing capacity did not clear the mark");
 	CHECK(!b.valid && b.charging, "missing capacity blocked the charger read");
 	online = false;
-	CHECK(battery_poll_update(&b, 10200, read_battery), "capacity failure blocked unplug");
+	CHECK(battery_poll_update(&b, 21000, read_battery), "capacity failure blocked unplug");
 	CHECK(!b.charging, "capacity failure left Auto Off on the charger");
 	capacity_ok = true;
-	CHECK(battery_poll_update(&b, 15000, read_battery), "capacity recovery did not request a redraw");
+	CHECK(battery_poll_update(&b, 30000, read_battery), "capacity recovery did not request a redraw");
 	CHECK(b.valid && b.pct == 2, "capacity did not recover");
 }
 

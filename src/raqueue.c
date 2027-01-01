@@ -413,7 +413,7 @@ int ra_flush_take_sent(void)
 /* How often the shelf looks, and how often it tries again while a network is
  * up and the last pass stopped short (RetroAchievements down, a network with
  * no way out - the USB link to a computer is an address too) */
-#define WATCH_MS  2000u
+#define WATCH_MS  60000u
 #define RETRY_MS  (5u * 60u * 1000u)
 
 /* A pass handed over and not yet applied: one more would only be noted for
@@ -430,14 +430,21 @@ bool ra_flush_in_flight(void)
 	return busy;
 }
 
+static unsigned g_watch_last;
+
+void ra_flush_wake(void)
+{
+	g_watch_last = 0;
+}
+
 void ra_flush_watch(unsigned now_ms)
 {
-	static unsigned last, tried;
+	static unsigned tried;
 	static bool was_online;
 	bool online;
 
-	if (last && now_ms - last < WATCH_MS) return;
-	last = now_ms ? now_ms : 1;
+	if (g_watch_last && now_ms - g_watch_last < WATCH_MS) return;
+	g_watch_last = now_ms ? now_ms : 1;
 	if (!ra_signed_in() || chv_pending_count() == 0) { was_online = false; return; }
 	online = net_online();
 	/* The pass that follows a game is on its way: this one would be the

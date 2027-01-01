@@ -160,7 +160,7 @@ const char *aout_bt_sink(void)
 
 	/* Half a second. Plugging a cable in should feel immediate; a stat that
 	 * often is nothing, but there is no reason to do it 120 times a second. */
-	if (primed && now - last < 500) return sink;
+	if (primed && now - last < 2000) return sink;
 	primed = true;
 	last = now;
 	sink[0] = g_bt_link[0] = '\0';
@@ -185,7 +185,7 @@ aout_state aout_now(void)
 	 * a path through /proc/asound, and this is asked on every pass of the
 	 * shelf's loop, where it was most of aout_apply's 106 us (2026-11-07).
 	 * The cable is an ioctl, and stays live. */
-	if (!usb_primed || now - usb_at >= 500) {
+	if (!usb_primed || now - usb_at >= 2000) {
 		usb = plat_usb_audio_present();
 		usb_at = now;
 		usb_primed = true;

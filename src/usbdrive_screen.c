@@ -947,7 +947,7 @@ void phone_link_follow(void)
 	char ifname[32], ip[64];
 	usb_power p = { 0 };
 
-	if (looked && now - looked < 500u) return;
+	if (looked && now - looked < ((g_phone_plug || acted || via) ? 500u : 2000u)) return;
 	looked = now ? now : 1;
 	if (net_via_phone() != via) {
 		via = !via;
@@ -1031,7 +1031,7 @@ void power_follow(void)
 	unsigned now = plat_now_ms(), plug;
 	usb_power p;
 
-	if (looked && now - looked < 200u) return;
+	if (looked && now - looked < ((g_usb_wait || g_replug.on) ? 250u : 1000u)) return;
 	looked = now ? now : 1;
 	if (!plat_usb_power(&p)) { replug_off(); g_usb_wait = 0; return; }
 	ulog_follow(&p);

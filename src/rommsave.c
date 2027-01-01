@@ -390,10 +390,40 @@ static rommsave_result sync_one(const game *g, const char *saves_dir, int timeou
 /* Each game's last sync: when, and whether it ended well or waits on the
  * player (both changed, decided later), for Save Sync's Latest */
 #define K_DONE "romm.synced."
+#define K_MATCH "romm.sm."
 
 static void wait_key(const char *tag, const char *file, char *out, size_t n)
 {
 	snprintf(out, n, K_WAIT "%s/%s", tag, file);
+}
+
+static void match_key(const char *tag, const char *file, char *out, size_t n)
+{
+	snprintf(out, n, K_MATCH "%s/%s", tag, file);
+}
+
+static bool save_matches(const char *tag, const char *file, long long mtime, long long bytes)
+{
+	char k[16 + 8 + ROMM_FILE_MAX], v[64];
+	long long mt = 0, sz = 0;
+
+	wait_key(tag, file, k, sizeof k);
+	db_get_str(db_dev(), k, v, sizeof v, "");
+	if (v[0]) return false;
+	match_key(tag, file, k, sizeof k);
+	db_get_str(db_dev(), k, v, sizeof v, "");
+	return sscanf(v, "%lld	%lld", &mt, &sz) == 2 && mt == mtime && sz == bytes;
+}
+
+static void save_match_set(const char *tag, const char *file, const char *srm)
+{
+	char k[16 + 8 + ROMM_FILE_MAX], v[64];
+	struct stat st;
+
+	if (!srm || !srm[0] || stat(srm, &st) != 0) return;
+	match_key(tag, file, k, sizeof k);
+	snprintf(v, sizeof v, "%lld	%lld", (long long)st.st_mtime, (long long)st.st_size);
+	db_set_str(db_dev(), k, v);
 }
 
 static void mark_waiting(const char *tag, const char *core, const char *file, const char *saves_dir)
@@ -414,7 +444,7 @@ static void done_mark(const char *tag, const char *file, char state)
 	if (!db_set_str(db_dev(), k, v)) fprintf(stderr, "romm: %s's sync not noted\n", file);
 }
 
-static void synced(const char *tag, const char *file)
+static void synced(const char *tag, const char *file, const char *srm)
 {
 	char k[16 + 8 + ROMM_FILE_MAX];
 
@@ -422,6 +452,7 @@ static void synced(const char *tag, const char *file)
 	db_del(db_dev(), k);
 	db_set_int(db_dev(), K_LAST, (int)time(NULL));
 	done_mark(tag, file, 'k');
+	save_match_set(tag, file, srm);
 }
 
 void rommsave_later(const char *tag, const char *file)
@@ -539,7 +570,7 @@ rommsave_result rommsave_pull(const char *tag, const char *core, const char *fil
 	 * refusal is not waited on (it would be refused again), and a conflict
 	 * is asked about before the game starts. */
 	if (r == ROMMSAVE_OFFLINE) mark_waiting(tag, core, file, saves_dir);
-	else if (r != ROMMSAVE_CONFLICT && r != ROMMSAVE_FAILED) synced(tag, file);
+	else if (r != ROMMSAVE_CONFLICT && r != ROMMSAVE_FAILED) synced(tag, file, g.srm);
 	return r;
 }
 
@@ -558,7 +589,7 @@ rommsave_result rommsave_resolve(const char *tag, const char *core, const char *
 	res = keep_server ? fetch(&g, save_id, session, saves_dir, ROMMSAVE_PULL_S)
 	                  : send(&g, session, true, ROMMSAVE_PULL_S);
 	complete(session, res == ROMMSAVE_FETCHED || res == ROMMSAVE_SENT, ROMMSAVE_PULL_S);
-	if (res == ROMMSAVE_FETCHED || res == ROMMSAVE_SENT) synced(tag, file);
+	if (res == ROMMSAVE_FETCHED || res == ROMMSAVE_SENT) synced(tag, file, g.srm);
 	return res;
 }
 
@@ -588,6 +619,7 @@ bool rommsave_push_start(const char *tag, const char *core, const char *file,
 	/* Save Sync's After a Game: Don't Send. Left on the card, not marked. */
 	if (!rommopt_push_saves()) return false;
 	if (!game_of(&g_push, tag, core, file, saves_dir) || !g_push.have) return false;
+	if (save_matches(tag, file, g_push.mtime, g_push.bytes)) return false;
 	if (!net_online() || !rommopt_saves_now()) {
 		mark_waiting(tag, core, file, saves_dir);
 		return false;
@@ -627,7 +659,7 @@ rommsave_result rommsave_push_poll(void)
 		fprintf(stderr, "romm: %s's save not sent: %s\n", g_push_file,
 		        r == ROMMSAVE_CONFLICT ? "it changed on RomM too, asked at its next start" : "refused");
 	} else {
-		synced(g_push.tag, g_push_file);
+		synced(g_push.tag, g_push_file, g_push.srm);
 	}
 	return (rommsave_result)r;
 }

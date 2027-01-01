@@ -90,7 +90,7 @@ static const dt_act ACTS[] = {
 	 * read for its speed on the third */
 	{ DT_POWER,   "Nothing",    DT_ACT_READ, NULL },
 	{ DT_CLOCKS,  "Nothing",    DT_ACT_READ, NULL },
-	{ DT_MEMORY,  "Measure Card", DT_ACT_READ, NULL },
+	{ DT_MEMORY,  "Measure Card", DT_ACT_TEST, NULL },
 	/* System's: the internet asked, a crash report opened */
 	{ DT_NETWORK, "Check Internet", DT_ACT_READ, NULL },
 	{ DT_LOGS,    "Open",       DT_ACT_READ, NULL },
@@ -166,6 +166,16 @@ bool devtools_proc_status(const char *text, char *name, size_t n, long *rss)
 	*rss = field(text, "VmRSS:");
 	if (*rss < 0) *rss = 0;
 	return true;
+}
+
+dt_card_grade devtools_card_grade(int read10, int write10, int sync10)
+{
+	if (read10 <= 0 || write10 <= 0) return DT_CARD_POOR;
+	if (read10 >= 350 && write10 >= 180 && (sync10 <= 0 || sync10 <= 120))
+		return DT_CARD_EXCELLENT;
+	if (read10 >= 180 && write10 >= 80 && (sync10 <= 0 || sync10 <= 300))
+		return DT_CARD_GOOD;
+	return DT_CARD_POOR;
 }
 
 long devtools_tail(const char *path, char *buf, size_t cap)

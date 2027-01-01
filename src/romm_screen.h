@@ -29,6 +29,8 @@ void romm_shot(app *a);
 /* Every frame from the shelf's loop: a save sent behind it settled, and
  * what waited for the network started once it is back */
 void romm_tick(void);
+/* Mark queued RomM sync/download work pending so romm_tick wakes on the shelf */
+void romm_queue_wake(void);
 
 /* Drop the cached view of which RomM games are on the card (after a game
  * is deleted or the shelves are rescanned) so the next draw re-stats disk. */

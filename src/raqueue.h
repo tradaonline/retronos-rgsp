@@ -20,6 +20,8 @@ void ra_flush_stop(void);
  * waiting sends them, and one that stays up tries again every few minutes
  * after a pass that stopped short. Cheap between looks: a compare. */
 void ra_flush_watch(unsigned now_ms);
+/* Reset the shelf watch throttle so a new Wi-Fi connection flushes at once */
+void ra_flush_wake(void);
 /* A pass handed to the worker whose answers are not applied yet */
 bool ra_flush_in_flight(void);
 /* How many unlocks that had waited - earned offline, or owed from before -

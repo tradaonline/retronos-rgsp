@@ -1729,11 +1729,13 @@ static void gp_draw(app *a, void *ctx, unsigned now)
 					if (dot && !strcasecmp(dot, ".cue") && !cover_at) cover_at = j;
 				}
 				for (j = 0; j < nf; j++)
-					if (!rommdl_add(g->want_files, f[j].id, p->tag,
-					                j == cover_at && sc ? sc->folder : NULL,
-					                dir, f[j].name, r->name, f[j].bytes,
-					                j == cover_at ? r->cover_large : NULL,
-					                j == cover_at ? r->cover : NULL))
+					if (rommdl_add(g->want_files, f[j].id, p->tag,
+					               j == cover_at && sc ? sc->folder : NULL,
+					               dir, f[j].name, r->name, f[j].bytes,
+					               j == cover_at ? r->cover_large : NULL,
+					               j == cover_at ? r->cover : NULL))
+						romm_queue_wake();
+					else
 						fprintf(stderr, "romm: %s not queued\n", f[j].name);
 			}
 			g->want_files = 0;
@@ -2008,6 +2010,8 @@ static bool games_keys(app *a, void *ctx)
 		                       dir, r->file, r->name, r->bytes, r->cover_large, r->cover)) {
 			uisound_play(DS_SOUND_DENY);
 			return true;
+		} else {
+			romm_queue_wake();
 		}
 		uisound_play(DS_SOUND_ACCEPT);
 	}
@@ -2436,6 +2440,7 @@ static bool sync_keys(app *a, void *ctx)
 	if (!a->in.pressed[IN_ACCEPT]) return true;
 	if (!net_online()) { reach_page(a, ROMM_E_WIFI, 0, false); return true; }
 	g_offline_at = 0;
+	romm_queue_wake();
 	rommsave_clear_fresh();
 	rommstate_clear_fresh();
 	if (rommcat_poll() != ROMMCAT_RUNNING) rommcat_refresh();
@@ -2562,11 +2567,20 @@ void romm_hub_panel(app *a, int px, int top, int colw, int h)
 	}
 }
 
-/* Every frame, from the shelf's loop: a save sent behind it settled; and
- * once in a while, with the network back, what waited for it started */
+static bool     g_queue_dirty = true;
+static unsigned g_tick_last;
+
+void romm_queue_wake(void)
+{
+	g_queue_dirty = true;
+	g_tick_last = 0;
+}
+
+/* Every frame, from the shelf's loop: settle active background jobs, and
+ * drain queued work only when something is dirty (at most once a minute). */
 void romm_tick(void)
 {
-	static unsigned last, saves_at, states_at, ra_at;
+	static unsigned saves_at, states_at, ra_at;
 	unsigned now = SDL_GetTicks();
 	rommsave_result sr;
 	rommstate_result str;
@@ -2579,15 +2593,17 @@ void romm_tick(void)
 	    str == ROMMSTATE_SENT || str == ROMMSTATE_SAME)
 		g_offline_at = 0;
 	if (str == ROMMSTATE_OFFLINE) states_at = now ? now : 1;
+	if (!romm_paired()) return;
 	/* When a save push just settled, start the waiting state right away
-	 * instead of waiting for the 2s tick */
-	if (sr != ROMMSAVE_NONE && romm_paired() && net_online() &&
+	 * instead of waiting for the 60s tick */
+	if (sr != ROMMSAVE_NONE && net_online() &&
 	    !rommsave_pushing() && !rommsave_waiting() && !rommstate_busy() &&
 	    !dlq_running(DLQ_ROMM) && (!states_at || now - states_at >= 60000) && rommstate_waiting())
 		rommstate_step();
-	if (now - last < 2000) return;
-	last = now;
-	if (!romm_paired() || !net_online()) return;
+	if (!g_queue_dirty) return;
+	if (g_tick_last && now - g_tick_last < 60000u) return;
+	g_tick_last = now ? now : 1;
+	if (!net_online()) return;
 	/* Downloads that waited for the Wi-Fi: it is back */
 	if (rommdl_waiting(true)) rommdl_retry(false);
 	/* Saves that waited for RomM: once a minute at most, so a RomM that
@@ -2607,6 +2623,10 @@ void romm_tick(void)
 	else if (!rommsave_pushing() && !rommstate_busy() && !rommra_busy() && !dlq_running(DLQ_ROMM) &&
 	         (!ra_at || now - ra_at >= 60000) && rommra_is_due() && rommra_step())
 		ra_at = now ? now : 1;
+	if (!rommdl_waiting(true) && !rommsave_pushing() && !rommsave_waiting() &&
+	    !rommstate_busy() && !rommstate_waiting() && !rommra_busy() && !rommra_is_due() &&
+	    !dlq_running(DLQ_ROMM))
+		g_queue_dirty = false;
 }
 
 /* ---- the account: Settings > RomM ------------------------------------------------ */
@@ -2701,6 +2721,7 @@ static void loading_frame(app *a, const system_cfg *s, const char *file, const c
 	char name[ROMM_NAME_MAX], *dot, path[600];
 	SDL_Texture *t = NULL;
 	SDL_Rect q = { cx - 150, 140, 300, 400 };
+	int tw = 0, th = 0;
 	struct stat st;
 
 	if (!rommcat_when()) rommcat_load();
@@ -2713,6 +2734,13 @@ static void loading_frame(app *a, const system_cfg *s, const char *file, const c
 	if (r) cover_path(r->id, path, sizeof path);
 	if (r && stat(path, &st) == 0 && st.st_size > 0) t = IMG_LoadTexture(a->r, path);
 	if (!t) t = ui_make_card(a->r, name, s->accent, &gw, &gh);
+	if (t && SDL_QueryTexture(t, NULL, NULL, &tw, &th) == 0 && tw > 0 && th > 0) {
+		float k = fminf(400.0f / (float)tw, 400.0f / (float)th);
+		int dw = (int)(tw * k + 0.5f), dh = (int)(th * k + 0.5f);
+
+		SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear);
+		q = (SDL_Rect){ cx - dw / 2, 140 + (400 - dh) / 2, dw, dh };
+	}
 	ui_lift(a->r, &q, CFG_NO_COLOR, UI_LIFT_FOCUS);
 	if (t) SDL_RenderCopy(a->r, t, NULL, &q);
 	tx_cut(a->r, 49, true, name, cx, 592, 0, W - 128, COL(text));
@@ -2867,6 +2895,7 @@ bool romm_before_game(app *a, const system_cfg *s, const char *file, const char 
 	if (saves && rommopt_pull_saves() && rommopt_saves_now() && !rommsave_is_fresh(s->tag, file, now)) {
 		if (!save_before_game(a, s, file, saves_dir, &got_save)) {
 			g_offline_at = time(NULL);
+			romm_queue_wake();
 			return false;
 		}
 		g_offline_at = 0;
@@ -2880,8 +2909,11 @@ bool romm_before_game(app *a, const system_cfg *s, const char *file, const char 
 		loading_frame(a, s, file, T(S_ROMM_GETTING_STATE), false);
 		sr = rommstate_pull(s->tag, s->core, file, state_path);
 		if (sr == ROMMSTATE_FETCHED) got_state = true;
-		if (sr == ROMMSTATE_OFFLINE) g_offline_at = time(NULL);
-		else if (sr != ROMMSTATE_FAILED) g_offline_at = 0;
+		if (sr == ROMMSTATE_OFFLINE) { g_offline_at = time(NULL); romm_queue_wake(); }
+		else {
+			if (sr == ROMMSTATE_KEPT) romm_queue_wake();
+			if (sr != ROMMSTATE_FAILED) g_offline_at = 0;
+		}
 	}
 	return got_save && !got_state;
 }
@@ -2893,6 +2925,8 @@ void romm_after_game(const system_cfg *s, const char *file, const char *saves_di
 	if (rommsave_shelf_ok(s->tag, s->core)) rommsave_push_start(s->tag, s->core, file, saves_dir);
 	/* The state is only marked: it goes from the shelf, after the save */
 	if (rommstate_shelf_ok(s->tag, s->core)) rommstate_after(s->tag, s->core, file, state_path);
+	if (rommsave_pushing() || rommsave_waiting() || rommstate_waiting())
+		romm_queue_wake();
 }
 
 /* ---- shots ------------------------------------------------------------------------- */

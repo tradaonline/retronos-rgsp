@@ -3081,12 +3081,28 @@ void free_all_textures(app *a)
  * Written the moment it changes rather than at shutdown, because a handheld
  * is switched off by holding a button or by running the battery flat, and
  * neither of those is a chance to save anything. */
+static unsigned g_wifi_next;
+static unsigned g_net_inet_at;
+static unsigned g_net_phone_at;
+static unsigned g_up_tick_last;
+static bool     g_up_checked_boot;
+static bool     g_up_wake;
+
+static void up_network_wake(void)
+{
+	g_up_tick_last = 0;
+	g_up_wake = true;
+}
+
 void wifi_pref_save(bool on)
 {
 	db_set_int(db_dev(), "wifi", on ? 1 : 0);
 	/* launch.sh reads this one before the launcher exists, so the export has
 	 * to follow the write rather than wait for a tidy shutdown. */
 	db_write_boot_env();
+	g_wifi_next = 0;
+	g_net_inet_at = 0;
+	g_net_phone_at = 0;
 }
 
 
@@ -3651,7 +3667,7 @@ static void on_cheevo_unlocked(int id)
 	chv_earned_save();
 	/* RomM brings the account's progress again once RetroAchievements has
 	 * it, back on the shelf (src/rommra.h): only marked here, in a game */
-	if (romm_paired()) rommra_due();
+	if (romm_paired()) { rommra_due(); romm_queue_wake(); }
 
 	/* And say so, on screen, now. This process owns no display while a game
 	 * runs, so it renders the line and Diatom composites it.
@@ -4080,7 +4096,7 @@ static int status_signal(void)
 		char out[512];
 		int dbm;
 
-		next = now + 2000;
+		next = now + 10000;
 		steps = wifi_signal_poll(out, sizeof out) && status_rssi_dbm(out, &dbm)
 		      ? status_wifi_steps(dbm) : STATUS_WIFI_FULL;
 	}
@@ -4103,7 +4119,7 @@ static bool charge_held(void)
 	ch_reading r;
 
 	if (!g_charge_limit) return false;
-	if (!primed || now - at >= 2000) {
+	if (!primed || now - at >= 5000) {
 		primed = true;
 		at = now;
 		held = plat_charge_read(&r) && r.held;
@@ -4159,7 +4175,7 @@ static corner_view corner_view_now(const status_marks *m)
 		cable_since = now;
 		primed = false;
 	}
-	if (!primed || now - at >= 2000) {
+	if (!primed || now - at >= (m->charging ? 5000u : 10000u)) {
 		primed = true;
 		at = now;
 		ok = plat_charge_read(&r);
@@ -4824,15 +4840,21 @@ char g_scraper_val[32];
  * wifi_status directly from a per-frame path again. */
 wifi_state menu_wifi(char *ssid, int cap)
 {
-	static unsigned   next;
 	static wifi_state st = WIFI_OFF;
 	static char       name[WIFI_SSID_MAX];
 	unsigned now = plat_now_ms();
 
-	if (next == 0 || now >= next) {
+	if (g_wifi_next == 0 || now >= g_wifi_next) {
+		wifi_state prev = st;
+
 		st = wifi_status(name, sizeof name, NULL, 0);
-		next = now + 2000;
+		g_wifi_next = now + 5000;
 		g_wifi_asked_at = now;
+		if (st == WIFI_CONNECTED && prev != WIFI_CONNECTED) {
+			romm_queue_wake();
+			ra_flush_wake();
+			up_network_wake();
+		}
 	}
 	if (ssid && cap) snprintf(ssid, (size_t)cap, "%s", name);
 	return st;
@@ -4848,11 +4870,10 @@ wifi_state menu_wifi(char *ssid, int cap)
  * menus ask every frame (menu_wifi's cache keeps Wi-Fi's cheap). */
 bool net_internet(bool *metered)
 {
-	static unsigned at;
 	static bool out, meter;
 	unsigned now = plat_now_ms();
 
-	if (!at || now - at >= 500u) {
+	if (!g_net_inet_at || now - g_net_inet_at >= 2000u) {
 		char route[4096];     /* about 30 routes; a line is 128 bytes */
 		FILE *f = fopen("/proc/net/route", "r");
 		size_t n = f ? fread(route, 1, sizeof route - 1, f) : 0;
@@ -4860,7 +4881,7 @@ bool net_internet(bool *metered)
 		if (f) fclose(f);
 		route[n] = '\0';
 		out = phonelink_way_out(menu_wifi(NULL, 0) == WIFI_CONNECTED, route, &meter);
-		at = now ? now : 1;
+		g_net_inet_at = now ? now : 1;
 	}
 	if (metered) *metered = out && meter;
 	return out;
@@ -4869,15 +4890,13 @@ bool net_internet(bool *metered)
 /* Online through a phone's USB tethering: the route out to the internet
  * with the lowest metric is the phone's link (phonelink_way_out's metered),
  * Wi-Fi or not. The top bar's link mark (#481). /proc/net/route alone, no
- * fork, so it may be asked on every draw; read again at most twice a
- * second, as net_internet's is. */
+ * fork, so it may be asked on every draw; cached for 2 s. */
 bool net_via_phone(void)
 {
-	static unsigned at;
 	static bool via;
 	unsigned now = plat_now_ms();
 
-	if (!at || now - at >= 500u) {
+	if (!g_net_phone_at || now - g_net_phone_at >= 2000u) {
 		char route[4096];
 		FILE *f = fopen("/proc/net/route", "r");
 		size_t n = f ? fread(route, 1, sizeof route - 1, f) : 0;
@@ -4885,7 +4904,7 @@ bool net_via_phone(void)
 		if (f) fclose(f);
 		route[n] = '\0';
 		phonelink_way_out(false, route, &via);
-		at = now ? now : 1;
+		g_net_phone_at = now ? now : 1;
 	}
 	return via;
 }
@@ -5269,14 +5288,19 @@ static void dl_news_watch(void)
  * (src/sysupdate.h), and the news, once per release */
 void tick_update_daily(bool in_game)
 {
-	static unsigned last;
 	static su_auto au;
 	unsigned t = plat_now_ms();
+	bool running;
 	const su_view *v;
 
-	if (last && t - last < 2000) return;
-	last = t ? t : 1;
+	if (in_game) return;
 	if (t - t_boot0 < 30000 || !up_have()) return;
+	running = up_running();
+	if (g_up_tick_last && t - g_up_tick_last < (running ? 5000u : 60000u)) return;
+	g_up_tick_last = t ? t : 1;
+	if (!running && g_up_checked_boot && !g_up_wake && !up_network()) return;
+	g_up_checked_boot = true;
+	g_up_wake = false;
 	v = up_view(true);
 	if (v->st.state == SU_UNSUPPORTED) return;
 	/* The news: a release found, and one ready */
@@ -9116,12 +9140,12 @@ int main(int argc, char *argv[])
 	/* A gap this long between two passes means something else had the screen -
 	 * a menu, a game, the art scraper - and whatever it drew is not the shelf.
 	 * Catching it here covers every one of them without a list to keep. */
-	const Uint32 AWAY_MS = 100;
+	const Uint32 AWAY_MS = 350;
 	/* Drawn at least this often regardless. A backstop, not a mechanism: if some
 	 * animation is ever added without telling g_redraw_at, it shows as a screen
 	 * updating once a second, which is visibly wrong, rather than one that has
 	 * silently frozen. */
-	const Uint32 HEARTBEAT_MS = 1000;
+	const Uint32 HEARTBEAT_MS = 5000;
 	/* A still shelf rests longer between passes: until the next thing due -
 	 * a frame, a focus frame, the heartbeat - and at most this, where a pass
 	 * every IDLE_POLL_MS was 58 wake-ups a second on the home with nothing
@@ -9132,7 +9156,7 @@ int main(int argc, char *argv[])
 	 * every pass anyway. A press ends the rest at once all the same:
 	 * plat_input_wait polls the buttons' own devices. Under AWAY_MS, which a
 	 * gap between two passes would read as another screen's. */
-	const Uint32 IDLE_REST_MS = 80;
+	const Uint32 IDLE_REST_MS = 250;
 	/* How long the shelf sits still, nothing pressed and no art decoding,
 	 * before the memory goes down to its slower clock. See the end of the
 	 * loop. */

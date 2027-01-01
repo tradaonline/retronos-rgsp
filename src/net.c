@@ -2,9 +2,11 @@
 /* See net.h for why this shells out to curl and why the request is a file. */
 #include <errno.h>
 #include <fcntl.h>
+#ifndef __linux__
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <netinet/in.h>
+#endif
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -899,18 +901,40 @@ int net_async_exit(void) { return A->exit; }
 
 bool net_online(void)
 {
+	if (!curl_bin()) return false;
+#ifdef __linux__
+	FILE *f = fopen("/proc/net/route", "r");
+	char line[256];
+	bool up = false;
+
+	if (!f) return false;
+	while (fgets(line, sizeof line, f)) {
+		char ifc[32];
+		unsigned long dest, gw, flags;
+
+		if (sscanf(line, "%31s %lx %lx %lx", ifc, &dest, &gw, &flags) != 4)
+			continue;
+		if (dest != 0 || !(flags & 1ul)) continue;
+		if (!strcmp(ifc, "lo") || !strcmp(ifc, "usb0")) continue;
+		up = true;
+		break;
+	}
+	fclose(f);
+	return up;
+#else
 	struct ifaddrs *ifa, *p;
 	bool up = false;
 
-	if (!curl_bin()) return false;
 	if (getifaddrs(&ifa) != 0) return false;
 	for (p = ifa; p; p = p->ifa_next) {
 		if (!p->ifa_addr || p->ifa_addr->sa_family != AF_INET) continue;
-		if (!(p->ifa_flags & IFF_UP)) continue;
+		if (!(p->ifa_flags & IFF_UP) || !(p->ifa_flags & IFF_RUNNING)) continue;
 		if (p->ifa_flags & IFF_LOOPBACK) continue;
+		if (p->ifa_name && !strcmp(p->ifa_name, "usb0")) continue;
 		up = true;
 		break;
 	}
 	freeifaddrs(ifa);
 	return up;
+#endif
 }

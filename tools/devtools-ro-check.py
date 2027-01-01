@@ -33,7 +33,10 @@ ASKED = set()
 # A test's writes, which A alone starts and which end as they began
 # (devtools_acts' DT_ACT_TEST): Hardware Check's lights, each LED's level
 # through the LED class, every lit one back to 0 as the walk ends
-TESTED = {"src/devtools_hwcheck.c": {"act"}}
+TESTED = {"src/devtools_hwcheck.c": {"act"},
+          # Memory and Card's A runs a 32 MB R/W + 4K sync benchmark on a
+          # temporary .retronos-card-bench.tmp file, unlinked on exit/done.
+          "src/devtools_memory.c": {"write_all", "card_bench", "leave"}}
 
 WRITES = [
     (re.compile(r'\bfopen\s*\([^;]*?,\s*"[wa+]'), "a file opened to write"),
