@@ -380,7 +380,7 @@ def write_c(strs):
         lits, offs, size = blob(texts)
         ident = code.replace("-", "_").lower()
         o.append("/* %s: %d bytes */\n" % (code, size))
-        o.append("static const char blob_%s[%d] =\n%s;\n" % (ident, size, "\n".join(lits)))
+        o.append("static const char blob_%s[] =\n%s;\n" % (ident, "\n".join(lits)))
         o.append("static const uint32_t off_%s[S_COUNT] = {\n" % ident)
         for i in range(0, len(offs), 10):
             o.append("\t" + ", ".join(str(x) for x in offs[i:i + 10]) + ",\n")

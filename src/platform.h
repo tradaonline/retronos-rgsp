@@ -189,6 +189,10 @@ bool plat_save_screen(const char *path);   /* optional: false */
 SDL_Texture *plat_shown(void);   /* optional: NULL */
 /* The same file, with nothing shown: the panel keeps what it had */
 bool plat_save_screen_hidden(const char *path);   /* optional: false */
+/* The active output surface in landscape pixels (e.g. 1280x720 or 1920x1080
+ * on HDMI, 720x480 on the built-in panel). False where the device always
+ * uses its profile's panel dimensions. */
+bool plat_display_surface(int *w, int *h);   /* optional: false */
 /* plat_save_screen's opposite: a picture of the panel as the panel shows it,
  * src/portmenu.h's still (a port's frame, saved by portkeys under the in-game
  * menu), turned back into the landscape this process draws in, as a texture

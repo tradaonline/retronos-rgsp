@@ -113,10 +113,18 @@ void shader_demo_draw(app *a, int shader, int strength, int x, int y, int w, int
 {
 	const SDL_Rect screen = { x, y, w, h };
 	SDL_Rect in = ds_preview_screen_begin(a->r, &screen);
-	int sw, sh, tw = 0, th = 0;
+	const device_profile *p = plat_profile();
+	int sw = p ? p->screen.panel_w : 0;
+	int sh = p ? p->screen.panel_h : 0;
+	int tw = 0, th = 0;
 	SDL_Texture *t;
 
-	dmode_surface(&sw, &sh);
+	if (p && p->screen.turn % 180) {
+		int tmp = sw;
+		sw = sh;
+		sh = tmp;
+	}
+	if (sw <= 0 || sh <= 0) dmode_surface(&sw, &sh);
 	if ((t = shader_demo_texture(a->r, shader, strength, sw, sh)) &&
 	    SDL_QueryTexture(t, NULL, NULL, &tw, &th) == 0) {
 		/* One picture pixel to one of the panel's: the close-up's top left,

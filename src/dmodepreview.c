@@ -23,6 +23,11 @@ void dmode_surface(int *w, int *h)
 		*h = sh;
 		return;
 	}
+	if (plat_display_surface(&sw, &sh) && sw > 0 && sh > 0) {
+		*w = sw;
+		*h = sh;
+		return;
+	}
 	*w = p ? p->screen.panel_w : ZYPEROS_SCREEN_W;
 	*h = p ? p->screen.panel_h : ZYPEROS_SCREEN_H;
 	if (p && p->screen.turn % 180) {

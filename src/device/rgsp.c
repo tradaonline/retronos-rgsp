@@ -54,6 +54,7 @@ static SDL_Window *win;
 static SDL_Renderer *ren;
 static SDL_Texture *screen_tex;
 static SDL_Rect screen_dst;
+static int surf_w, surf_h;
 static struct { bool on, has_src; SDL_Texture *tex; SDL_Rect src, dst; SDL_Color bg; } under;
 
 #define BITS_PER_LONG   (8 * (int)sizeof(long))
@@ -282,6 +283,14 @@ void plat_present(void)
 void plat_draw_to_screen(void) { SDL_SetRenderTarget(ren, screen_target()); }
 SDL_Texture *plat_shown(void) { return window_target(); }
 
+bool plat_display_surface(int *w, int *h)
+{
+	if (surf_w <= 0 || surf_h <= 0) return false;
+	*w = surf_w;
+	*h = surf_h;
+	return true;
+}
+
 void plat_video_under(SDL_Texture *tex, const SDL_Rect *src, const SDL_Rect *dst, SDL_Color bg)
 {
 	SDL_BlendMode mode;
@@ -425,6 +434,8 @@ bool plat_video_init(void)
 	bool scaled = !headless && (pw != ZYPEROS_SCREEN_W || ph != ZYPEROS_SCREEN_H);
 	int ww = scaled ? pw : ZYPEROS_SCREEN_W;
 	int wh = scaled ? ph : ZYPEROS_SCREEN_H;
+	surf_w = pw;
+	surf_h = ph;
 
 	win = SDL_CreateWindow("ZyperOS", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, ww, wh,
 	                       headless ? SDL_WINDOW_HIDDEN : SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN);
@@ -477,6 +488,7 @@ void plat_video_quit(void)
 	under.on = false;
 	if (ren) { SDL_DestroyRenderer(ren); ren = NULL; }
 	if (win) { SDL_DestroyWindow(win); win = NULL; }
+	surf_w = surf_h = 0;
 	SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
